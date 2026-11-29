@@ -128,11 +128,8 @@ module.exports = function (User) {
 			.map((exists, idx) => exists ? remoteIds[idx] : null)
 			.filter(Boolean);
 		if (remoteCids.length) {
-			let categoryData = await categories.getCategoriesFields(remoteCids, ['cid', 'slug', 'name', 'backgroundImage']);
-			categoryData = categoryData.reduce((map, categoryObj) => {
-				map.set(categoryObj.cid, categoryObj);
-				return map;
-			}, new Map());
+			const categoryObjs = await categories.getCategoriesFields(remoteCids, ['cid', 'slug', 'name', 'backgroundImage']);
+			const categoryData = new Map(categoryObjs.map(categoryObj => [categoryObj.cid, categoryObj]));
 			users = users.map((userObj, idx) => {
 				const cid = combinedUids[idx];
 				if (remoteCids.includes(cid)) {
