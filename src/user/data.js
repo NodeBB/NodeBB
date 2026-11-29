@@ -97,8 +97,9 @@ module.exports = function (User) {
 		fields = fields.slice();
 		ensureRequiredFields(fields, fieldsToRemove);
 
-		const uniqueUids = _.uniq(uids).filter(uid => isFinite(uid) && uid > 0);
-		const remoteIds = _.uniq(uids).filter(uid => !isFinite(uid));
+		const uniqueIds = _.uniq(uids);
+		const uniqueUids = uniqueIds.filter(uid => isFinite(uid) && uid > 0);
+		const remoteIds = uniqueIds.filter(uid => !isFinite(uid));
 
 		if (!customFieldWhiteList) {
 			await User.reloadCustomFieldWhitelist();
