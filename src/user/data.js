@@ -114,15 +114,16 @@ module.exports = function (User) {
 			fields = fields.filter(value => value !== 'password');
 		}
 
-		let users = await db.getObjectsFields(
-			uniqueUids.map(uid => `user:${uid}`).concat(remoteIds.map(id => `userRemote:${id}`)),
-			fields
-		);
-
 		// Handle when some remoteIds are group actors
 		const combinedUids = uniqueUids.concat(remoteIds);
-		let remoteCids = await categories.exists(remoteIds);
-		remoteCids = remoteCids
+		let [users, remoteExists] = await Promise.all([
+			db.getObjectsFields([
+				uniqueUids.map(uid => `user:${uid}`).concat(remoteIds.map(id => `userRemote:${id}`)),
+				fields
+			),
+			categories.exists(remoteIds),
+		]);
+		const remoteCids = remoteExists
 			.map((exists, idx) => exists ? remoteIds[idx] : null)
 			.filter(Boolean);
 		if (remoteCids.length) {
