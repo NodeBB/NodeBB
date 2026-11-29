@@ -8,6 +8,7 @@ const privileges = require('../privileges');
 const groups = require('../groups');
 const plugins = require('../plugins');
 const events = require('../events');
+const logger = require('../logger');
 const postsCache = require('../posts/cache');
 const user = require('../user');
 
@@ -20,6 +21,53 @@ adminApi.updateSetting = async (caller, { setting, value }) => {
 	}
 
 	await meta.configs.set(setting, value);
+};
+
+adminApi.removeSetting = async (caller, { setting }) => {
+	const ok = await privileges.admin.can('admin:settings', caller.uid);
+	if (!ok) {
+		throw new Error('[[error:no-privileges]]');
+	}
+
+	await meta.configs.remove(setting);
+};
+
+adminApi.setMultiple = async (caller, data) => {
+	if (!data || typeof data !== 'object') {
+		throw new Error('[[error:invalid-data]]');
+	}
+
+	const ok = await privileges.admin.can('admin:settings', caller.uid);
+	if (!ok) {
+		throw new Error('[[error:no-privileges]]');
+	}
+
+	const changes = {};
+	const newData = meta.configs.serialize(data);
+	const oldData = meta.configs.serialize(meta.config);
+	Object.keys(newData).forEach((key) => {
+		if (newData[key] !== oldData[key]) {
+			changes[key] = newData[key];
+			changes[`${key}_old`] = meta.config[key];
+		}
+	});
+	await meta.configs.setMultiple(data);
+
+	const ioServer = require('../socket.io').server;
+	for (const [key, value] of Object.entries(data)) {
+		const setting = { key, value };
+		plugins.hooks.fire('action:config.set', setting);
+		if (ioServer) {
+			logger.monitorConfig({ io: ioServer }, setting);
+		}
+	}
+
+	if (Object.keys(changes).length) {
+		changes.type = 'config-change';
+		changes.uid = caller.uid;
+		changes.ip = caller.ip;
+		await events.log(changes);
+	}
 };
 
 adminApi.users = {};
