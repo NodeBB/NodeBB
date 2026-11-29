@@ -117,7 +117,7 @@ module.exports = function (User) {
 		// Handle when some remoteIds are group actors
 		const combinedUids = uniqueUids.concat(remoteIds);
 		let [users, remoteExists] = await Promise.all([
-			db.getObjectsFields([
+			db.getObjectsFields(
 				uniqueUids.map(uid => `user:${uid}`).concat(remoteIds.map(id => `userRemote:${id}`)),
 				fields
 			),
