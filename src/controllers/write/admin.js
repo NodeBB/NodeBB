@@ -38,6 +38,19 @@ Admin.updateSetting = async (req, res) => {
 	helpers.formatApiResponse(200, res);
 };
 
+Admin.removeSetting = async (req, res) => {
+	await api.admin.removeSetting(req, {
+		setting: req.params.setting,
+	});
+	helpers.formatApiResponse(200, res);
+};
+
+Admin.setMultipleSettings = async (req, res) => {
+	await api.admin.setMultiple(req, req.body);
+
+	helpers.formatApiResponse(200, res);
+};
+
 Admin.saveCustomUserFields = async (req, res) => {
 	await api.admin.users.saveCustomFields(req, { fields: req.body.fields });
 

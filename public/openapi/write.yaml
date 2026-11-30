@@ -284,6 +284,8 @@ paths:
     $ref: 'write/search/chats/roomId/messages.yaml'
   /intents/query/{handle}:
     $ref: 'write/intents/query/handle.yaml'
+  /admin/settings:
+    $ref: 'write/admin/settings.yaml'
   /admin/settings/{setting}:
     $ref: 'write/admin/settings/setting.yaml'
   /admin/users/custom-fields:

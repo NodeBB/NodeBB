@@ -1,0 +1,30 @@
+put:
+  tags:
+    - admin
+  summary: update multiple configuration settings
+  description: This operation updates one or more configuration settings in the backend. The request body is an object whose keys are backend setting ids and whose values are the new setting values. The calling user must have the `admin:settings` privilege (or be a superadmin) in order for this call to proceed.
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          properties: {}
+          additionalProperties:
+            type: string
+          example:
+            maximumRelatedTopics: '2'
+            submitPluginUsage: '1'
+  responses:
+    '200':
+      description: configuration settings updated
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              status:
+                $ref: ../../components/schemas/Status.yaml#/Status
+              response:
+                type: object
+                properties: {}

@@ -11,6 +11,8 @@ module.exports = function () {
 	const middlewares = [middleware.ensureLoggedIn, middleware.admin.checkPrivileges];
 
 	setupApiRoute(router, 'put', '/settings/:setting', [...middlewares, middleware.checkRequired.bind(null, ['value'])], controllers.write.admin.updateSetting);
+	setupApiRoute(router, 'delete', '/settings/:setting', [...middlewares], controllers.write.admin.removeSetting);
+	setupApiRoute(router, 'put', '/settings', [...middlewares], controllers.write.admin.setMultipleSettings);
 
 	setupApiRoute(router, 'put', '/users/custom-fields', [...middlewares, middleware.checkRequired.bind(null, ['fields'])], controllers.write.admin.saveCustomUserFields);
 
