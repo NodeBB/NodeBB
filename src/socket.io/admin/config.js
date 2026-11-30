@@ -1,6 +1,5 @@
 'use strict';
 
-const meta = require('../../meta');
 const sockets = require('../index');
 const api = require('../../api');
 
