@@ -21,6 +21,12 @@ ajaxify.widgets = { render: render };
 	ajaxify.count = 0;
 	ajaxify.currentPage = null;
 	ajaxify.requestedPage = null;
+
+	// support for browsers w/o view transitions API support
+	if (!('startViewTransition' in document)) {
+		document.documentElement.classList.add('no-view-transitions');
+	}
+
 	// disables scroll to top when back button is clicked
 	// https://developer.chrome.com/blog/history-api-scroll-restoration/
 	if ('scrollRestoration' in history) {
@@ -264,8 +270,24 @@ ajaxify.widgets = { render: render };
 		hooks.fire('action:ajaxify.loadingTemplates', {});
 		benchpress.render(tpl_url, data)
 			.then(function (html) {
-				$('body').removeClass(previousBodyClass).addClass(data.bodyClass);
-				$('#content').html(html);
+				const applyUpdate = () => {
+					$('body').removeClass(previousBodyClass).addClass(data.bodyClass);
+					$('#content').html(html);
+				};
+
+				if ('startViewTransition' in document) {
+					// The View Transition API crossfades the old and new page states.
+					// Scroll to top inside the callback so the "after" snapshot is
+					// taken at the top of the new page, not the old scroll position.
+					document.startViewTransition(() => {
+						if (!ajaxify.isCold()) {
+							window.scrollTo(0, 0);
+						}
+						applyUpdate();
+					});
+				} else {
+					applyUpdate();
+				}
 
 				ajaxify.end(url, tpl_url);
 
