@@ -97,10 +97,10 @@
 	"modal-confirm-rescind": "Annuler le signalement ?",
 
 	"bulk-actions": "Actions groupées",
-	"bulk-resolve": "Resolve Flags",
-	"confirm-purge": "{count, plural, one {Are you sure you want to permanently delete this flag?} other {Are you sure you want to permanently delete these flags?}}",
+	"bulk-resolve": "Résoudre les signalements",
+	"confirm-purge": "{count, plural, one {Êtes-vous sûr de vouloir supprimer définitivement ce signalement ?} many {Êtes-vous sûr de vouloir supprimer définitivement ces signalements ?} other {Êtes-vous sûr de vouloir supprimer définitivement ces signalements ?}}",
 	"purge-cancelled": "Purge des signalements annulée",
-	"bulk-purge": "Purge Flags",
+	"bulk-purge": "Purger les signalements",
 	"bulk-success": "%1 signalements mis à jour",
 	"flagged-timeago": "Signalé <span class=\"timeago\" title=\"%1\"></span>",
   	"auto-flagged": "[Signalé automatiquement] A reçu %1 votes négatifs."
