@@ -97,10 +97,10 @@
 	"modal-confirm-rescind": "Trekke tilbake rapporten?",
 
 	"bulk-actions": "Massehandlingar",
-	"bulk-resolve": "Resolve Flags",
-	"confirm-purge": "{count, plural, one {Are you sure you want to permanently delete this flag?} other {Are you sure you want to permanently delete these flags?}}",
+	"bulk-resolve": "Løys rapportar",
+	"confirm-purge": "{count, plural, one {Er du sikker på at du vil slette denne rapporten permanent?} other {Er du sikker på at du vil slette desse rapportane permanent?}}",
 	"purge-cancelled": "Merking sletting avbroten",
-	"bulk-purge": "Purge Flags",
+	"bulk-purge": "Slett rapportar permanent",
 	"bulk-success": "Alle vart handsama med suksess",
 	"flagged-timeago": "Rapportert for %1 sidan",
   	"auto-flagged": "Automatisk rapportert"
