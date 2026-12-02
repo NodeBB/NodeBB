@@ -273,6 +273,17 @@ ajaxify.widgets = { render: render };
 				const applyUpdate = () => {
 					$('body').removeClass(previousBodyClass).addClass(data.bodyClass);
 					$('#content').html(html);
+					ajaxify.end(url, tpl_url);
+
+					if (typeof callback === 'function') {
+						callback();
+					}
+
+					$('#content, #footer').removeClass('ajaxifying');
+
+					// Only executed on ajaxify. Otherwise these'd be in ajaxify.end()
+					updateTitle(data.title);
+					updateTags();
 				};
 
 				if ('startViewTransition' in document) {
@@ -288,18 +299,6 @@ ajaxify.widgets = { render: render };
 				} else {
 					applyUpdate();
 				}
-
-				ajaxify.end(url, tpl_url);
-
-				if (typeof callback === 'function') {
-					callback();
-				}
-
-				$('#content, #footer').removeClass('ajaxifying');
-
-				// Only executed on ajaxify. Otherwise these'd be in ajaxify.end()
-				updateTitle(data.title);
-				updateTags();
 			});
 	}
 
