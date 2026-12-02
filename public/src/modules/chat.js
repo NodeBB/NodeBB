@@ -404,11 +404,24 @@ define('chat', [
 
 				function gotoChats() {
 					const text = chatModal.find('[component="chat/input"]').val();
+					const chatContent = chatModal.find('[component="chat/message/content"]');
+					let url = `user/${app.user.userslug}/chats/${roomId}`;
+					if (chatContent.length && !ChatsMessages.isAtBottom(chatContent, 1)) {
+						const containerTop = chatContent.offset().top;
+						const mid = chatContent.children('[data-mid]').filter(function () {
+							const message = $(this);
+							return message.offset().top + message.outerHeight() > containerTop;
+						}).first().attr('data-mid');
+						if (mid) {
+							// Resolve the message's current index, including messages received live.
+							url = `message/${mid}`;
+						}
+					}
 					$(window).one('action:ajaxify.end', function () {
 						components.get('chat/main-wrapper').find('[component="chat/input"]').val(text);
 					});
 
-					ajaxify.go(`user/${app.user.userslug}/chats/${roomId}`);
+					ajaxify.go(url);
 					Chat.close(uuid);
 				}
 
