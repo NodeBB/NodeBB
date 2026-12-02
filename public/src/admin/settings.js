@@ -179,7 +179,7 @@ define('admin/settings', [
 	}
 
 	Settings.remove = function (key) {
-		socket.emit('admin.config.remove', key);
+		api.del(`/admin/settings/${key}`).catch(alerts.error);
 	};
 
 	function saveFields(fields, callback) {
