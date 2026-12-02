@@ -10,7 +10,6 @@ const pagination = require('../pagination');
 const privileges = require('../privileges');
 const helpers = require('./helpers');
 const api = require('../api');
-const utils = require('../utils');
 
 const usersController = module.exports;
 
@@ -167,7 +166,6 @@ usersController.getUsersAndCount = async function (set, uid, start, stop) {
 			const count = parseInt(stop, 10) === -1 ? stop : stop - start + 1;
 			const data = await db.getSortedSetRevRangeByScoreWithScores(set, start, count, '+inf', Date.now() - 86400000);
 			const uids = data.map(d => d.value);
-			const scores = data.map(d => d.score);
 			const [userStatus, userData] = await Promise.all([
 				db.getObjectsFields(uids.map(uid => `user:${uid}`), ['status']),
 				user.getUsers(uids, uid),
@@ -175,8 +173,6 @@ usersController.getUsersAndCount = async function (set, uid, start, stop) {
 
 			userData.forEach((user, i) => {
 				if (user) {
-					user.lastonline = scores[i];
-					user.lastonlineISO = utils.toISOString(user.lastonline);
 					user.userStatus = userStatus[i].status || 'online';
 				}
 			});

@@ -257,6 +257,11 @@ module.exports = function (User) {
 	};
 
 	async function modifyUserData(users, requestedFields, fieldsToRemove) {
+		const localUids = users.filter(user => user && user.hasOwnProperty('status') && utils.isNumber(user.uid) && user.uid > 0)
+			.map(user => String(user.uid));
+		const onlineTimes = localUids.length ? await db.sortedSetScores('users:online', localUids) : [];
+		const onlineTimeByUid = new Map(localUids.map((uid, index) => [uid, onlineTimes[index]]));
+
 		if (!requestedFields.length || requestedFields.includes('fullname')) {
 			await parseDisplayNames(users);
 		}
@@ -324,7 +329,7 @@ module.exports = function (User) {
 			}
 
 			if (user.hasOwnProperty('status') && user.hasOwnProperty('lastonline')) {
-				user.status = User.getStatus(user);
+				user.status = User.getStatus(user, onlineTimeByUid.get(String(user.uid)));
 			}
 
 			if (user.hasOwnProperty('joindate')) {
