@@ -479,6 +479,22 @@ describe('authentication', () => {
 	});
 
 
+	it('should preserve hidden users last activity when logging out', async () => {
+		const username = 'hidden-logout-activity';
+		const password = 'hidden-logout-password';
+		const uid = await user.create({ username, password });
+		const { jar: hiddenJar } = await helpers.loginUser(username, password);
+		const lastonline = Date.now() - (3 * 86400000);
+		await user.setUserFields(uid, { status: 'offline', lastonline });
+
+		const { response } = await helpers.logoutUser(hiddenJar);
+		assert.strictEqual(response.statusCode, 200);
+		assert.strictEqual(await user.getUserField(uid, 'lastonline'), lastonline);
+		assert.strictEqual(await user.getUserField(uid, 'status'), 'offline');
+		assert.strictEqual(await user.isOnline(uid), false);
+		assert.strictEqual(await db.getObjectField(`user:${uid}`, 'status'), 'offline');
+	});
+
 	it('should revoke all sessions', async () => {
 		const socketAdmin = require('../src/socket.io/admin');
 		let sessionCount = await db.sortedSetCard(`uid:${regularUid}:sessions`);
