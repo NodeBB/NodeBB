@@ -490,7 +490,7 @@ authenticationController.logout = async function (req, res) {
 		res.clearCookie(nconf.get('sessionKey'), meta.configs.cookie.get());
 
 		const now = Date.now();
-		await user.setUserField(uid, 'lastonline', now);
+		await user.setUserFields(uid, { lastonline: now, 'lastonline:offline': 1 });
 		// Expire presence without backdating the user's actual last activity.
 		await db.sortedSetAdd('users:online', now - (meta.config.onlineCutoff * 60000), uid);
 		await plugins.hooks.fire('static:user.loggedOut', { req, res, uid, sessionID });

@@ -98,11 +98,11 @@ User.getUsers = async function (uids, uid) {
 	return User.hidePrivateData(userData, uid);
 };
 
-User.getStatus = function (userData, onlineTime = userData.lastonline) {
-	if (userData.uid <= 0) {
+User.getStatus = function (userData) {
+	if (userData.uid <= 0 || parseInt(userData['lastonline:offline'], 10) === 1) {
 		return 'offline';
 	}
-	const isOnline = (Date.now() - onlineTime) < (meta.config.onlineCutoff * 60000);
+	const isOnline = (Date.now() - userData.lastonline) < (meta.config.onlineCutoff * 60000);
 	let status = isOnline ? (userData.status || 'online') : 'offline';
 	if (!User.allowedStatus.includes(status)) {
 		status = 'offline';

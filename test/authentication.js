@@ -415,7 +415,17 @@ describe('authentication', () => {
 			assert(userData.lastonline >= beforeLogout && userData.lastonline <= afterLogout);
 			assert(userData.lastonline >= userData.joindate);
 			assert.strictEqual(userData.status, 'offline');
-			assert.strictEqual(await user.getUserField(uid, 'status'), 'offline');
+			assert.strictEqual(userData['lastonline:offline'], undefined);
+			const sortedSetScores = db.sortedSetScores;
+			db.sortedSetScores = async function (key, values) {
+				assert.notStrictEqual(key, 'users:online', 'loading user status must not query presence scores');
+				return await sortedSetScores.call(this, key, values);
+			};
+			try {
+				assert.strictEqual(await user.getUserField(uid, 'status'), 'offline');
+			} finally {
+				db.sortedSetScores = sortedSetScores;
+			}
 			assert.strictEqual(await user.isOnline(uid), false);
 			assert(!(await user.getUidsFromSet('users:online', 0, -1)).map(String).includes(String(uid)));
 			assert.strictEqual(await db.getObjectField(`user:${uid}`, 'status'), status);
