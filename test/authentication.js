@@ -451,6 +451,7 @@ describe('authentication', () => {
 			assert.strictEqual(await user.isOnline(uid), false);
 			assert(!(await user.getUidsFromSet('users:online', 0, -1)).map(String).includes(String(uid)));
 			assert.strictEqual(await db.getObjectField(`user:${uid}`, 'status'), status);
+			assert.deepStrictEqual(await api.users.getStatus({ uid: regularUid }, { uid }), { status });
 
 			const usersController = require('../src/controllers/users');
 			const { users } = await usersController.getUsersAndCount('users:online', uid, 0, -1);
