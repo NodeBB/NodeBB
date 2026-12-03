@@ -56,6 +56,28 @@ describe('Topic\'s', () => {
 		};
 	});
 
+	describe('public post last activity', () => {
+		['topic', 'reply'].forEach((type) => {
+			it(`should include current last activity when a hidden user publishes a ${type}`, async () => {
+				const uid = await User.create({ username: `hidden-${type}-activity` });
+				const { topicData } = await topics.post({
+					uid: adminUid, cid: categoryObj.cid, title: 'Activity test topic', content: 'Activity test content',
+				});
+				await User.setUserFields(uid, { status: 'offline', lastonline: Date.now() - (3 * 86400000) });
+				const beforePost = Date.now();
+				const result = type === 'topic' ?
+					(await topics.post({ uid, cid: categoryObj.cid, title: 'Hidden user topic', content: 'Public topic content' })).postData :
+					await topics.reply({ uid, tid: topicData.tid, content: 'Public reply content' });
+				assert(result.user.lastonline >= beforePost, 'live post data must include the new last activity');
+				const storedTime = await User.getUserField(uid, 'lastonline');
+				assert(storedTime >= beforePost, 'the saved last activity must reflect the public post');
+				assert.strictEqual(result.user.lastonline, storedTime);
+				assert.strictEqual(result.user.status, 'offline');
+				assert.strictEqual(await db.getObjectField(`user:${uid}`, 'status'), 'offline');
+			});
+		});
+	});
+
 	describe('.post', () => {
 		it('should fail to create topic with invalid data', async () => {
 			try {
