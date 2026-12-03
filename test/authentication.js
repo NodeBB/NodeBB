@@ -405,6 +405,27 @@ describe('authentication', () => {
 			const { jar: userJar } = await helpers.loginUser(username, password);
 			await user.setUserField(uid, 'status', status);
 			assert.strictEqual(await user.getUserField(uid, 'status'), status);
+			const messaging = require('../src/messaging');
+			const socketUser = require('../src/socket.io/user');
+			const roomId = await messaging.newRoom(regularUid, { uids: [uid], roomName: username });
+
+			async function assertSocketAndChatStatus(expected) {
+				assert.strictEqual(await socketUser.checkStatus({ uid: regularUid }, uid), expected);
+				const results = [
+					await messaging.getRecentChats(regularUid, regularUid, 0, -1),
+					await messaging.searchRecentChats(regularUid, regularUid, username),
+				];
+				for (const { rooms } of results) {
+					const room = rooms.find(room => room.roomId === roomId);
+					assert(room);
+					const chatUser = room.users.find(user => user.uid === uid);
+					assert(chatUser);
+					assert.strictEqual(chatUser.status, expected);
+					assert.strictEqual(chatUser['lastonline:offline'], undefined);
+				}
+			}
+
+			await assertSocketAndChatStatus(status);
 
 			const beforeLogout = Date.now();
 			const { response } = await helpers.logoutUser(userJar);
@@ -416,6 +437,7 @@ describe('authentication', () => {
 			assert(userData.lastonline >= userData.joindate);
 			assert.strictEqual(userData.status, 'offline');
 			assert.strictEqual(userData['lastonline:offline'], undefined);
+			await assertSocketAndChatStatus('offline');
 			const sortedSetScores = db.sortedSetScores;
 			db.sortedSetScores = async function (key, values) {
 				assert.notStrictEqual(key, 'users:online', 'loading user status must not query presence scores');
@@ -451,6 +473,7 @@ describe('authentication', () => {
 			await helpers.loginUser(username, password);
 			assert.strictEqual(await user.isOnline(uid), true);
 			assert.strictEqual(await user.getUserField(uid, 'status'), status);
+			await assertSocketAndChatStatus(status);
 		});
 	});
 
