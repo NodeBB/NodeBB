@@ -59,6 +59,7 @@ categoriesController.list = async function (req, res) {
 		res.locals.metaTags.push({
 			property: 'og:title',
 			content: '[[pages:categories]]',
+			translate: true,
 		});
 	}
 
