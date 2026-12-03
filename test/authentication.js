@@ -397,6 +397,87 @@ describe('authentication', () => {
 		assert.notStrictEqual(newSid, sid);
 	});
 
+	['online', 'away', 'dnd'].forEach((status) => {
+		it(`should retain real last activity and restore ${status} presence after logout and login`, async () => {
+			const username = `logout-presence-${status}`;
+			const password = 'logout-test-password';
+			const uid = await user.create({ username, password });
+			const { jar: userJar } = await helpers.loginUser(username, password);
+			await user.setUserField(uid, 'status', status);
+			assert.strictEqual(await user.getUserField(uid, 'status'), status);
+			const messaging = require('../src/messaging');
+			const socketUser = require('../src/socket.io/user');
+			const roomId = await messaging.newRoom(regularUid, { uids: [uid], roomName: username });
+
+			async function assertSocketAndChatStatus(expected) {
+				assert.strictEqual(await socketUser.checkStatus({ uid: regularUid }, uid), expected);
+				const results = [
+					await messaging.getRecentChats(regularUid, regularUid, 0, -1),
+					await messaging.searchRecentChats(regularUid, regularUid, username),
+				];
+				for (const { rooms } of results) {
+					const room = rooms.find(room => room.roomId === roomId);
+					assert(room);
+					const chatUser = room.users.find(user => user.uid === uid);
+					assert(chatUser);
+					assert.strictEqual(chatUser.status, expected);
+					assert.strictEqual(chatUser['lastonline:offline'], undefined);
+				}
+			}
+
+			await assertSocketAndChatStatus(status);
+
+			const beforeLogout = Date.now();
+			const { response } = await helpers.logoutUser(userJar);
+			const afterLogout = Date.now();
+			assert.strictEqual(response.statusCode, 200);
+
+			const userData = await user.getUserData(uid);
+			assert(userData.lastonline >= beforeLogout && userData.lastonline <= afterLogout);
+			assert(userData.lastonline >= userData.joindate);
+			assert.strictEqual(userData.status, 'offline');
+			assert.strictEqual(userData['lastonline:offline'], undefined);
+			await assertSocketAndChatStatus('offline');
+			const sortedSetScores = db.sortedSetScores;
+			db.sortedSetScores = async function (key, values) {
+				assert.notStrictEqual(key, 'users:online', 'loading user status must not query presence scores');
+				return await sortedSetScores.call(this, key, values);
+			};
+			try {
+				assert.strictEqual(await user.getUserField(uid, 'status'), 'offline');
+			} finally {
+				db.sortedSetScores = sortedSetScores;
+			}
+			assert.strictEqual(await user.isOnline(uid), false);
+			assert(!(await user.getUidsFromSet('users:online', 0, -1)).map(String).includes(String(uid)));
+			assert.strictEqual(await db.getObjectField(`user:${uid}`, 'status'), status);
+			assert.deepStrictEqual(await api.users.getStatus({ uid: regularUid }, { uid }), { status });
+
+			const usersController = require('../src/controllers/users');
+			const { users } = await usersController.getUsersAndCount('users:online', uid, 0, -1);
+			const listedUser = users.find(user => user.uid === uid);
+			assert(listedUser);
+			assert.strictEqual(listedUser.lastonline, userData.lastonline);
+			assert.strictEqual(listedUser.lastonlineISO, userData.lastonlineISO);
+			assert.strictEqual(listedUser.status, 'offline');
+
+			const adminUsersController = require('../src/controllers/admin/users');
+			await adminUsersController.index({ uid, query: { sortBy: 'joindate' } }, {
+				render(template, data) {
+					const adminListedUser = data.users.find(user => user.uid === uid);
+					assert(adminListedUser);
+					assert.strictEqual(adminListedUser.lastonline, userData.lastonline);
+					assert.strictEqual(adminListedUser.lastonlineISO, userData.lastonlineISO);
+				},
+			});
+
+			await helpers.loginUser(username, password);
+			assert.strictEqual(await user.isOnline(uid), true);
+			assert.strictEqual(await user.getUserField(uid, 'status'), status);
+			await assertSocketAndChatStatus(status);
+		});
+	});
+
 
 	it('should revoke all sessions', async () => {
 		const socketAdmin = require('../src/socket.io/admin');

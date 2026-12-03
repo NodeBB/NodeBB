@@ -489,8 +489,10 @@ authenticationController.logout = async function (req, res) {
 		await destroyAsync(req);
 		res.clearCookie(nconf.get('sessionKey'), meta.configs.cookie.get());
 
-		await user.setUserField(uid, 'lastonline', Date.now() - (meta.config.onlineCutoff * 60000));
-		await db.sortedSetAdd('users:online', Date.now() - (meta.config.onlineCutoff * 60000), uid);
+		const now = Date.now();
+		await user.setUserFields(uid, { lastonline: now, 'lastonline:offline': 1 });
+		// Expire presence without backdating the user's actual last activity.
+		await db.sortedSetAdd('users:online', now - (meta.config.onlineCutoff * 60000), uid);
 		await plugins.hooks.fire('static:user.loggedOut', { req, res, uid, sessionID });
 
 		// Force session check for all connected socket.io clients with the same session id

@@ -36,6 +36,7 @@ module.exports = function (User) {
 	};
 
 	User.onUserOnline = async (uid, timestamp) => {
+		await User.setUserField(uid, 'lastonline:offline', 0);
 		await db.sortedSetAdd('users:online', timestamp, uid);
 		plugins.hooks.fire('action:user.online', { uid, timestamp });
 	};

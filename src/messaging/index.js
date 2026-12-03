@@ -277,11 +277,6 @@ async function modifyChatRooms(uid, results) {
 			room.unread = results.unread[index];
 			room.teaser = results.teasers[index];
 
-			room.users.forEach((userData) => {
-				if (userData && parseInt(userData.uid, 10)) {
-					userData.status = user.getStatus(userData);
-				}
-			});
 			room.users = room.users.filter(user => user && (parseInt(user.uid, 10) || activitypub.helpers.isUri(user.uid)));
 			room.lastUser = room.users[0];
 			room.usernames = Messaging.generateUsernames(room, uid);

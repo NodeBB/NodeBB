@@ -8,8 +8,7 @@ module.exports = function (SocketUser) {
 		if (!socket.uid) {
 			throw new Error('[[error:invalid-uid]]');
 		}
-		const userData = await user.getUserFields(uid, ['lastonline', 'status']);
-		return user.getStatus(userData);
+		return await user.getUserField(uid, 'status');
 	};
 
 	SocketUser.setStatus = async function (socket, status) {
