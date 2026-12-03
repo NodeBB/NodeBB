@@ -164,8 +164,7 @@ usersController.getUsersAndCount = async function (set, uid, start, stop) {
 	async function getUsers() {
 		if (set === 'users:online') {
 			const count = parseInt(stop, 10) === -1 ? stop : stop - start + 1;
-			const data = await db.getSortedSetRevRangeByScoreWithScores(set, start, count, '+inf', Date.now() - 86400000);
-			const uids = data.map(d => d.value);
+			const uids = await db.getSortedSetRevRangeByScore(set, start, count, '+inf', Date.now() - 86400000);
 			const [userStatus, userData] = await Promise.all([
 				db.getObjectsFields(uids.map(uid => `user:${uid}`), ['status']),
 				user.getUsers(uids, uid),
