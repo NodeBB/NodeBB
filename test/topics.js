@@ -76,6 +76,19 @@ describe('Topic\'s', () => {
 				assert.strictEqual(await db.getObjectField(`user:${uid}`, 'status'), 'offline');
 			});
 		});
+
+		it('should preserve hidden activity when scheduling a topic for later', async () => {
+			const uid = await User.create({ username: 'hidden-scheduled-activity' });
+			await groups.join('administrators', uid);
+			const lastonline = Date.now() - (3 * 86400000);
+			await User.setUserFields(uid, { status: 'offline', lastonline });
+			const { postData } = await topics.post({
+				uid, cid: categoryObj.cid, title: 'Scheduled activity test', content: 'Scheduled topic content',
+				timestamp: Date.now() + 3600000,
+			});
+			assert.strictEqual(await User.getUserField(uid, 'lastonline'), lastonline);
+			assert.strictEqual(postData.user.lastonline, lastonline);
+		});
 	});
 
 	describe('.post', () => {
