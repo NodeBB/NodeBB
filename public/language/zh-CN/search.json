@@ -1,6 +1,6 @@
 {
     "type-to-search": "输入内容进行搜索",
-    "results-matching": "{count, plural, one {{count} result matching \"%2\", (%3 seconds)} other {{count} results matching \"%2\", (%3 seconds)}}",
+    "results-matching": "{count, plural, one {找到 {count} 个与“%2”匹配的结果（用时 %3 秒）} other {找到 {count} 个与“%2”匹配的结果（用时 %3 秒）}}",
     "no-matches": "无匹配结果",
     "advanced-search": "高级搜索",
     "in": "在",
