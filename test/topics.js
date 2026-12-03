@@ -61,7 +61,7 @@ describe('Topic\'s', () => {
 			it(`should include current last activity when a hidden user publishes a ${type}`, async () => {
 				const uid = await User.create({ username: `hidden-${type}-activity` });
 				const { topicData } = await topics.post({
-					uid: adminUid, cid: categoryObj.cid, title: 'Activity test topic', content: 'Activity test content',
+					uid, cid: categoryObj.cid, title: 'Activity test topic', content: 'Activity test content',
 				});
 				await User.setUserFields(uid, { status: 'offline', lastonline: Date.now() - (3 * 86400000) });
 				const beforePost = Date.now();
