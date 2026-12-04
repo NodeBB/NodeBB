@@ -866,6 +866,71 @@ describe('Groups', () => {
 			);
 		});
 
+		it('should fail to escalate into administrators via invites/pending/ownership with only admin:groups privilege', async () => {
+			const uid = await User.create({ username: utils.generateUUID().slice(0, 8) });
+			await privileges.admin.give(['admin:groups'], uid);
+			const caller = { uid: uid, ip: '127.0.0.1' };
+
+			// ensure the administrators group exists (mirrors install-time creation)
+			if (!(await Groups.exists('administrators'))) {
+				await Groups.create({ name: 'administrators', system: true, hidden: true, private: true });
+			}
+			const slug = await Groups.getGroupField('administrators', 'slug');
+			assert(slug, 'administrators group should have a slug');
+
+			// cannot invite self into administrators
+			await assert.rejects(
+				apiGroups.issueInvite(caller, { slug: slug, uid: uid }),
+				{ message: '[[error:no-privileges]]' }
+			);
+			assert.strictEqual(await Groups.isInvited(uid, 'administrators'), false);
+
+			// cannot invite others into administrators
+			const uid2 = await User.create({ username: utils.generateUUID().slice(0, 8) });
+			await assert.rejects(
+				apiGroups.issueInvite(caller, { slug: slug, uid: uid2 }),
+				{ message: '[[error:no-privileges]]' }
+			);
+
+			// cannot approve pending membership requests for administrators
+			await Groups.requestMembership('administrators', uid2);
+			await assert.rejects(
+				apiGroups.accept(caller, { slug: slug, uid: uid2 }),
+				{ message: '[[error:no-privileges]]' }
+			);
+			assert.strictEqual(await Groups.isMember(uid2, 'administrators'), false);
+			await Groups.rejectMembership('administrators', uid2);
+
+			// cannot grant/rescind ownership of the administrators group
+			await assert.rejects(
+				apiGroups.grant(caller, { slug: slug, uid: adminUid }),
+				{ message: '[[error:no-privileges]]' }
+			);
+			await assert.rejects(
+				apiGroups.rescind(caller, { slug: slug, uid: adminUid }),
+				{ message: '[[error:no-privileges]]' }
+			);
+
+			assert.strictEqual(await Groups.isMember(uid, 'administrators'), false);
+			assert.strictEqual(await Groups.isInvited(uid, 'administrators'), false);
+		});
+
+		it('should allow an admin with admin:admins-mods to invite and accept into administrators', async () => {
+			const inviter = await User.create({ username: utils.generateUUID().slice(0, 8) });
+			await privileges.admin.give(['admin:groups', 'admin:admins-mods'], inviter);
+			const invitee = await User.create({ username: utils.generateUUID().slice(0, 8) });
+
+			await apiGroups.issueInvite({ uid: inviter, ip: '127.0.0.1' }, { slug: 'administrators', uid: invitee });
+			assert.strictEqual(await Groups.isInvited(invitee, 'administrators'), true);
+
+			await apiGroups.acceptInvite({ uid: invitee, ip: '127.0.0.1' }, { slug: 'administrators', uid: invitee });
+			assert.strictEqual(await Groups.isMember(invitee, 'administrators'), true);
+
+			// cleanup
+			await Groups.leave('administrators', invitee);
+			await privileges.admin.rescind(['admin:groups', 'admin:admins-mods'], inviter);
+		});
+
 		it('should fail to add user to group if calling uid is non-self and non-admin', async () => {
 			const uid1 = await User.create({ username: utils.generateUUID().slice(0, 8) });
 			const uid2 = await User.create({ username: utils.generateUUID().slice(0, 8) });
