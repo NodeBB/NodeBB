@@ -221,9 +221,16 @@ module.exports = function (Posts) {
 		await Promise.all(promises);
 
 		if (!meta.config.preserveOrphanedUploads) {
-			const deletePaths = (await Promise.all(
+			const postUid = await Posts.getPostField(pid, 'uid');
+			const orphanPaths = (await Promise.all(
 				filePaths.map(async filePath => (await Posts.uploads.isOrphan(filePath) ? filePath : false))
 			)).filter(Boolean);
+
+			// Only delete paths that are owned by the post's uid
+			const deletePaths = (await Promise.all(orphanPaths.map(async (filePath) => {
+				const uid = await db.getObjectField(`upload:${md5(filePath)}`, 'uid');
+				return !uid || parseInt(uid, 10) === parseInt(postUid, 10) ? filePath : false;
+			}))).filter(Boolean);
 
 			const uploaderUids = (await db.getObjectsFields(
 				deletePaths.map(path => `upload:${md5(path)}`, ['uid'])

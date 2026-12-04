@@ -200,7 +200,7 @@ Thumbs.delete = async function (tid, relativePaths) {
 
 
 	if (toRemove.length) {
-		const { mainPid } = topicData.mainPid;
+		const { mainPid } = topicData;
 		topicData.thumbs = topicData.thumbs.filter(thumb => !toRemove.includes(thumb));
 		await Promise.all([
 			topics.setTopicFields(tid, {

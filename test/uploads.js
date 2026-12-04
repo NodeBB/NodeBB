@@ -932,4 +932,66 @@ describe('Upload Controllers', () => {
 			});
 		});
 	});
+
+	describe('cross-user upload deletion via thumbs', () => {
+		const crypto = require('crypto');
+		const md5 = p => crypto.createHash('md5').update(p).digest('hex');
+		let jar;
+		let csrf_token;
+		let victimRelPath;
+
+		before(async () => {
+			meta.config.preserveOrphanedUploads = false;
+			meta.config.uploadRateLimitThreshold = 1000;
+			({ jar, csrf_token } = await helpers.loginUser('regular', 'zugzug'));
+			const { body } = await helpers.uploadFile(`${nconf.get('url')}/api/post/upload`, path.join(__dirname, '../test/files/test.png'), {}, jar, csrf_token);
+			victimRelPath = body.response.images[0].url.slice(body.response.images[0].url.indexOf('/files/'));
+		});
+
+		it('victim upload is an orphan (no pids association)', async () => {
+			assert.strictEqual(await posts.uploads.isOrphan(victimRelPath), true);
+		});
+
+		it('should not delete another user\'s orphaned upload when removed as a thumb from the attacker\'s topic', async () => {
+			// attacker creates a topic referencing the victim's upload as a thumb
+			const result = await topics.post({
+				uid: maliciousUid,
+				title: 'attacker topic',
+				content: 'attacker content',
+				cid,
+				thumbs: [victimRelPath],
+			});
+
+			// attacker removes the thumb (same code path as the UI)
+			await topics.thumbs.delete(result.topicData.tid, victimRelPath);
+
+			// the victim's upload must survive (disk + db)
+			assert.strictEqual(await file.exists(path.join(nconf.get('upload_path'), victimRelPath)), true);
+			const uploads = await db.getSortedSetRange(`uid:${regularUid}:uploads`, 0, -1);
+			assert.ok(uploads.includes(victimRelPath), 'upload still in victim\'s upload list');
+			assert.ok(await db.getObject(`upload:${md5(victimRelPath)}`), 'upload record still exists');
+		});
+
+		it('should still delete a user\'s own orphaned upload when removed as a thumb from their own topic', async () => {
+			const { body } = await helpers.uploadFile(`${nconf.get('url')}/api/post/upload`, path.join(__dirname, '../test/files/test.png'), {}, jar, csrf_token);
+			const ownRelPath = body.response.images[0].url.slice(body.response.images[0].url.indexOf('/files/'));
+
+			const result = await topics.post({
+				uid: regularUid,
+				title: 'own thumb topic',
+				content: 'own thumb content',
+				cid,
+				thumbs: [ownRelPath],
+			});
+
+			await topics.thumbs.delete(result.topicData.tid, ownRelPath);
+
+			assert.strictEqual(await file.exists(path.join(nconf.get('upload_path'), ownRelPath)), false);
+			const uploads = await db.getSortedSetRange(`uid:${regularUid}:uploads`, 0, -1);
+			assert.ok(!uploads.includes(ownRelPath), 'upload removed from owner\'s upload list');
+			// the main pid association must be cleaned up (no stale pids entry)
+			const pids = await db.getSortedSetRange(`upload:${md5(ownRelPath)}:pids`, 0, -1);
+			assert.deepStrictEqual(pids, []);
+		});
+	});
 });
