@@ -589,6 +589,51 @@ describe('ActivityPub integration', () => {
 					assert.strictEqual(response.statusCode, 404);
 				});
 			});
+
+			// Signed (HTTP-signature) federation requests carry the actor's URI as req.uid.
+			// The privilege checks expect a numeric uid, so the actor URI must be mapped
+			// onto the fediverse pseudo-user; otherwise every signed fetch 404s.
+			describe('Signed requests', () => {
+				let keyData;
+				let livePid;
+				let deletedPid;
+
+				before(async () => {
+					keyData = await activitypub.getPrivateKey('uid', uid);
+
+					const live = await topics.post({
+						uid,
+						cid,
+						title: utils.generateUUID(),
+						content: utils.generateUUID(),
+					});
+					livePid = live.postData.pid;
+
+					const deleted = await topics.post({
+						uid,
+						cid,
+						title: utils.generateUUID(),
+						content: utils.generateUUID(),
+					});
+					deletedPid = deleted.postData.pid;
+					await topics.delete(deleted.postData.tid, uid);
+				});
+
+				async function signedGet(url) {
+					const headers = await activitypub.sign(keyData, url, null);
+					return request.get(url, { headers: { ...headers, Accept: 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"' } });
+				}
+
+				it('should serve a live topic note to a signed request', async () => {
+					const { response } = await signedGet(`${nconf.get('url')}/post/${livePid}`);
+					assert.strictEqual(response.statusCode, 200);
+				});
+
+				it('should return 404 for a deleted topic note on a signed request', async () => {
+					const { response } = await signedGet(`${nconf.get('url')}/post/${deletedPid}`);
+					assert.strictEqual(response.statusCode, 404);
+				});
+			});
 		});
 	});
 

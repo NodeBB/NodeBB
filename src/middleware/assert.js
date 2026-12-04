@@ -62,7 +62,8 @@ Assert.topic = helpers.try(async (req, res, next) => {
 		return controllerHelpers.formatApiResponse(404, res, new Error('[[error:no-topic]]'));
 	}
 
-	if (!await privileges.topics.canRead(req.params.tid, req.uid)) {
+	const uid = activitypub.helpers.isUri(req.uid) ? activitypub._constants.uid : req.uid;
+	if (!await privileges.topics.canRead(req.params.tid, uid)) {
 		return controllerHelpers.formatApiResponse(404, res, new Error('[[error:no-topic]]'));
 	}
 
@@ -74,7 +75,8 @@ Assert.post = helpers.try(async (req, res, next) => {
 		return controllerHelpers.formatApiResponse(404, res, new Error('[[error:no-post]]'));
 	}
 
-	if (!await privileges.posts.canRead(req.params.pid, req.uid)) {
+	const uid = activitypub.helpers.isUri(req.uid) ? activitypub._constants.uid : req.uid;
+	if (!await privileges.posts.canRead(req.params.pid, uid)) {
 		return controllerHelpers.formatApiResponse(404, res, new Error('[[error:no-post]]'));
 	}
 
