@@ -91,7 +91,8 @@ Actors.userBySlug = async function (req, res) {
 Actors.note = async function (req, res, next) {
 	// technically a note isn't an actor, but it is here purely for organizational purposes.
 	// but also, wouldn't it be wild if you could follow a note? lol.
-	const allowed = await privileges.posts.can('topics:read', req.params.pid, activitypub._constants.uid);
+	const tid = await posts.getPostField(req.params.pid, 'tid');
+	const allowed = Boolean(tid) && await privileges.topics.canRead(tid, activitypub._constants.uid);
 	if (!allowed) {
 		return next();
 	}
@@ -125,7 +126,8 @@ Actors.note = async function (req, res, next) {
 };
 
 Actors.replies = async function (req, res, next) {
-	const allowed = utils.isNumber(req.params.pid) && await privileges.posts.can('topics:read', req.params.pid, activitypub._constants.uid);
+	const tid = utils.isNumber(req.params.pid) ? await posts.getPostField(req.params.pid, 'tid') : null;
+	const allowed = Boolean(tid) && await privileges.topics.canRead(tid, activitypub._constants.uid);
 	const exists = await posts.exists(req.params.pid);
 	if (!allowed || !exists) {
 		return res.sendStatus(404);
@@ -167,7 +169,7 @@ Actors.replies = async function (req, res, next) {
 };
 
 Actors.topic = async function (req, res, next) {
-	const allowed = await privileges.topics.can('topics:read', req.params.tid, activitypub._constants.uid);
+	const allowed = await privileges.topics.canRead(req.params.tid, activitypub._constants.uid);
 	if (!allowed) {
 		return res.sendStatus(404);
 	}
