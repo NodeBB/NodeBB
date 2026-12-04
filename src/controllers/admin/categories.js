@@ -8,6 +8,7 @@ const categories = require('../../categories');
 const analytics = require('../../analytics');
 const plugins = require('../../plugins');
 const meta = require('../../meta');
+const privileges = require('../../privileges');
 const activitypub = require('../../activitypub');
 const helpers = require('../helpers');
 const pagination = require('../../pagination');
@@ -30,18 +31,22 @@ categoriesController.get = async function (req, res, next) {
 
 	category.parent = parent[0];
 
-	const data = await plugins.hooks.fire('filter:admin.category.get', {
-		req: req,
-		res: res,
-		category: category,
-		customClasses: [],
-	});
+	const [data, canCopySettings] = await Promise.all([
+		plugins.hooks.fire('filter:admin.category.get', {
+			req: req,
+			res: res,
+			category: category,
+			customClasses: [],
+		}),
+		privileges.admin.can('admin:privileges', req.uid),
+	]);
 
 	res.render('admin/manage/category', {
 		category: data.category,
 		selectedCategory: selectedData.selectedCategory,
 		customClasses: data.customClasses,
 		postQueueEnabled: !!meta.config.postQueue,
+		canCopySettings: canCopySettings,
 	});
 };
 
