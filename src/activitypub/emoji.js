@@ -20,6 +20,53 @@ function getEmojiDir() {
 	return path.join(uploadPath, 'emoji', 'ap');
 }
 
+function normalizeMediaType(mediaType) {
+	if (typeof mediaType !== 'string') {
+		return null;
+	}
+	const first = mediaType.split(',')[0].trim().toLowerCase();
+	if (!/^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/.test(first)) {
+		return null;
+	}
+	return first;
+}
+
+function sniffMediaType(buffer) {
+	if (!Buffer.isBuffer(buffer) || buffer.length < 12) {
+		return null;
+	}
+	if (buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) {
+		return 'image/png';
+	}
+	if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+		return 'image/jpeg';
+	}
+	const head6 = buffer.toString('ascii', 0, 6);
+	if (head6 === 'GIF87a' || head6 === 'GIF89a') {
+		return 'image/gif';
+	}
+	if (buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP') {
+		return 'image/webp';
+	}
+	if (buffer.toString('ascii', 4, 8) === 'ftyp') {
+		const brand = buffer.toString('ascii', 8, 12);
+		if (brand === 'avif' || brand === 'avis') {
+			return 'image/avif';
+		}
+	}
+	// SVG is text-based: the document must start with an XML prolog, an SVG
+	// doctype, or the <svg> root element itself.
+	const head = buffer.toString('utf8', 0, Math.min(buffer.length, 2048)).replace(/^\uFEFF/, '');
+	const trimmed = head.trimStart().toLowerCase();
+	if (trimmed.startsWith('<svg') ||
+		(trimmed.startsWith('<?xml') && head.toLowerCase().includes('<svg')) ||
+		(trimmed.startsWith('<!doctype svg') && head.toLowerCase().includes('<svg')))
+	{
+		return 'image/svg+xml';
+	}
+	return null;
+}
+
 /**
  * Extract hostname from an emoji's icon URL or id.
  */
@@ -103,33 +150,14 @@ async function cacheEmoji(emojiTag) {
 		return existing;
 	}
 
-	let ext = (mime.getExtension(icon.mediaType || '') || path.extname(new URL(icon.url).pathname).slice(1) || 'png').toLowerCase();
-	if (!ALLOWED_EMOJI_EXTS.has(ext)) {
-		ext = 'png';
-	}
-
 	const cleanName = shortcode.replace(/^:+|:+$/g, '').replace(/[/\\]+/g, '_').replace(/\0/g, '');
 	if (!cleanName) {
 		return null;
 	}
-	const filename = `${cleanName}.${ext}`;
 	const baseDir = getEmojiDir();
 	const dirPath = path.join(baseDir, hostname);
-	const localPath = path.join(dirPath, filename);
-
-	const resolvedBase = path.resolve(baseDir);
-	const resolved = path.resolve(localPath);
-	if (resolved !== resolvedBase && !resolved.startsWith(resolvedBase + path.sep)) {
-		return null;
-	}
 
 	try {
-		// Ensure directory exists
-		await fs.mkdir(dirPath, { recursive: true });
-
-		// Fetch the remote image through the SSRF-protected request layer. This
-		// pins DNS to the already-validated address (no rebind TOCTOU),
-		// revalidates every redirect hop, and caps the response size.
 		let buffer;
 		let response;
 		try {
@@ -143,9 +171,33 @@ async function cacheEmoji(emojiTag) {
 			return null;
 		}
 
+		// Verify the downloaded content by sniffing its magic bytes. The
+		// declared media type is untrusted: it may be a malformed
+		// comma-separated list (e.g. "image/png, text/html") or simply lie
+		// about the content. Only cache what we can verify is an image.
+		const mediaType = sniffMediaType(buffer);
+		if (!mediaType) {
+			winston.warn(`[activitypub:emoji] Refusing to cache ${shortcode} from ${hostname}: content is not a recognized image (declared: ${normalizeMediaType(icon.mediaType) || 'none'})`);
+			return null;
+		}
+
+		let ext = (mime.getExtension(mediaType) || 'png').toLowerCase();
+		if (!ALLOWED_EMOJI_EXTS.has(ext)) {
+			ext = 'png';
+		}
+		const filename = `${cleanName}.${ext}`;
+		const localPath = path.join(dirPath, filename);
+
+		const resolvedBase = path.resolve(baseDir);
+		const resolved = path.resolve(localPath);
+		if (resolved !== resolvedBase && !resolved.startsWith(resolvedBase + path.sep)) {
+			return null;
+		}
+
+		// Ensure directory exists
+		await fs.mkdir(dirPath, { recursive: true });
 		await fs.writeFile(localPath, buffer);
 
-		const mediaType = icon.mediaType || mime.getType(ext) || 'image/png';
 		// Store path relative to upload_path so it survives installation moves
 		const relPath = path.relative(nconf.get('upload_path'), localPath);
 		const metadata = {
@@ -187,7 +239,8 @@ async function processEmojiTag(emojiTag) {
 		return icon.url; // fallback to remote
 	}
 
-	const isImage = !icon.mediaType || icon.mediaType.startsWith('image/');
+	const declaredType = normalizeMediaType(icon.mediaType);
+	const isImage = !declaredType || declaredType.startsWith('image/');
 	if (!isImage) {
 		return icon.url; // not an image emoji
 	}
@@ -227,6 +280,8 @@ module.exports = {
 	extractHostname,
 	buildFieldKey,
 	normalizeShortcode,
+	normalizeMediaType,
+	sniffMediaType,
 	getEmoji,
 	cacheEmoji,
 	deleteEmoji,
