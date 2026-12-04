@@ -35,6 +35,11 @@ let sanitizeConfig = {
 };
 const allowedTypes = new Set(['default', 'plaintext', 'activitypub.note', 'activitypub.article', 'markdown']);
 
+// Tags that can frame same-origin pages (clickjacking). Never allowed in
+// untrusted content such as federated chat messages, where a remote actor
+// could otherwise embed e.g. <iframe src="/admin"> in a public room.
+const untrustedContentTags = new Set(['iframe', 'embed']);
+
 module.exports = function (Posts) {
 	Posts.urlRegex = /href="([^"]+)"/g;
 	Posts.imgRegex = /src="([^"]+)"/g;
@@ -114,6 +119,16 @@ module.exports = function (Posts) {
 	Posts.sanitize = function (content) {
 		return sanitize(content, {
 			allowedTags: sanitizeConfig.allowedTags,
+			allowedAttributes: sanitizeConfig.allowedAttributes,
+			allowedClasses: sanitizeConfig.allowedClasses,
+		});
+	};
+
+	// Sanitize untrusted (federated) content: same rules as sanitize(), but
+	// without tags that can frame same-origin pages.
+	Posts.sanitizeUntrusted = function (content) {
+		return sanitize(content, {
+			allowedTags: sanitizeConfig.allowedTags.filter(tag => !untrustedContentTags.has(tag)),
 			allowedAttributes: sanitizeConfig.allowedAttributes,
 			allowedClasses: sanitizeConfig.allowedClasses,
 		});
