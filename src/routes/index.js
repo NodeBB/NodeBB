@@ -159,11 +159,14 @@ function addAdminRoutePrivChecks(router, middleware, mounts) {
 
 		if (mount !== 'admin') {
 			const escapedMount = utils.escapeRegexChars(mount);
-			paths.push(`/+${escapedMount}`, `/+${escapedMount}/.*`);
+			const apiPrefix = prefix.startsWith('api/') ? 'api/' : '';
+			paths.push(`/+${apiPrefix}${escapedMount}`, `/+${apiPrefix}${escapedMount}/.*`);
 		}
 
 		return new RegExp(`^(?:${paths.join('|')})$`, 'i');
 	}
+
+	middleware.admin.setAdminMount(mounts.admin);
 
 	router.all(
 		getAdminRouteRegex('api/admin', mounts.admin),

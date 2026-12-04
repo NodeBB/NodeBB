@@ -8,6 +8,7 @@ const meta = require('../meta');
 const plugins = require('../plugins');
 const privileges = require('../privileges');
 const helpers = require('./helpers');
+const utils = require('../utils');
 
 const controllers = {
 	admin: require('../controllers/admin'),
@@ -15,6 +16,16 @@ const controllers = {
 };
 
 const middleware = module.exports;
+
+// The admin mount is configurable (renamed via the `filter:router.add` hook).
+// It defaults to `admin` and is updated by `setAdminMount` during route setup so
+// that privilege resolution strips the correct prefix from the request path.
+let adminMount = 'admin';
+middleware.setAdminMount = function (mount) {
+	if (typeof mount === 'string' && mount.trim()) {
+		adminMount = mount.trim();
+	}
+};
 
 middleware.isAdminPage = function (req, res, next) {
 	res.locals.isAdminPage = true;
@@ -42,7 +53,8 @@ async function doBuildHeader(req, res) {
 middleware.checkPrivileges = helpers.try(async (req, res, next) => {
 	await checkAdminPrivileges(req, res, next, async () => {
 		// Check for privilege based on page (if not in mapping, deny access)
-		const path = req.path.replace(/^(\/api)?(\/v3)?\/admin\/?/g, '');
+		const mount = utils.escapeRegexChars(adminMount);
+		const path = req.path.replace(new RegExp(`^(\\/api)?(\\/v3)?\\/${mount}\\/?`, 'g'), '');
 		if (path) {
 			const privilege = privileges.admin.resolve(path);
 			return await privileges.admin.can(privilege, req.uid);
