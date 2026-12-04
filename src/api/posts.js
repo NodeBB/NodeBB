@@ -608,6 +608,7 @@ postsAPI.editQueuedPost = async (caller, data) => {
 	) {
 		throw new Error('[[error:invalid-data]]');
 	}
+	await canEditQueue(caller.uid, data, 'edit');
 	await posts.editQueuedContent(caller.uid, data);
 	if (data.content) {
 		return await plugins.hooks.fire('filter:parse.post', { postData: data });

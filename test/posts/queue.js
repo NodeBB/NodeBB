@@ -319,4 +319,80 @@ describe('Post Queue', () => {
 			assert.deepStrictEqual(thumbs, ['https://example.org/images/primary.jpg']);
 		});
 	});
+
+	describe('queue id existence oracle', () => {
+		const api = require('../../src/api');
+		let otherUid;
+		let queueId;
+
+		before(async () => {
+			otherUid = await user.create({
+				username: 'queue oracle user',
+				password: 'testpassword',
+			});
+
+			await posts.addToQueue({
+				uid,
+				cid,
+				pid: 'https://example.org/post/oracle',
+				title: 'Oracle test',
+				timestamp: Date.now(),
+				content: '<p>oracle test content</p>',
+			});
+
+			const queue = await posts.getQueuedPosts();
+			queueId = queue.find(q => q.data.pid === 'https://example.org/post/oracle').id;
+		});
+
+		after(async () => {
+			await posts.removeFromQueue(queueId);
+		});
+
+		async function expectNoPost(promise) {
+			try {
+				await promise;
+				assert.fail('expected [[error:no-post]]');
+			} catch (e) {
+				assert.strictEqual(e.message, '[[error:no-post]]');
+			}
+		}
+
+		it('should respond no-post for a missing queue id when editing directly', async () => {
+			await expectNoPost(posts.editQueuedContent(otherUid, {
+				id: `topic-${Date.now() + 1000000}`,
+				content: 'x',
+			}));
+		});
+
+		it('should respond no-post (not no-privileges) for an existing queue id when editing directly', async () => {
+			await expectNoPost(posts.editQueuedContent(otherUid, {
+				id: queueId,
+				content: 'x',
+			}));
+		});
+
+		it('should respond no-post for a missing queue id via the API (PUT)', async () => {
+			await expectNoPost(api.posts.editQueuedPost({ uid: otherUid }, {
+				id: `topic-${Date.now() + 1000000}`,
+				content: 'x',
+			}));
+		});
+
+		it('should respond no-post (not no-privileges) for an existing queue id via the API (PUT)', async () => {
+			await expectNoPost(api.posts.editQueuedPost({ uid: otherUid }, {
+				id: queueId,
+				content: 'x',
+			}));
+		});
+
+		it('should still allow the owner to edit their own queued post', async () => {
+			await api.posts.editQueuedPost({ uid }, {
+				id: queueId,
+				content: '<p>edited by owner</p>',
+			});
+
+			const item = await posts.getFromQueue(queueId);
+			assert.strictEqual(item.data.content, '<p>edited by owner</p>');
+		});
+	});
 });

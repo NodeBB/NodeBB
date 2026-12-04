@@ -495,11 +495,8 @@ module.exports = function (Posts) {
 			Posts.canEditQueue(uid, editData, 'edit'),
 			getParsedObject(editData.id),
 		]);
-		if (!data) {
+		if (!data || !canEditQueue) {
 			throw new Error('[[error:no-post]]');
-		}
-		if (!canEditQueue) {
-			throw new Error('[[error:no-privileges]]');
 		}
 
 		if (editData.content !== undefined) {
