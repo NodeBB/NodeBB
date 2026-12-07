@@ -3,13 +3,13 @@
     "link-to-manage": "Управление метками",
     "system-tags": "Системные метки",
     "system-tags-help": "Только привилегированные пользователи могут использовать эти метки.",
-    "tags-per-topic": "Tags per topic",
+    "tags-per-topic": "Меток на тему",
     "min-per-topic": "Минимальное количество меток в теме",
     "max-per-topic": "Максимальное количество меток в теме",
     "min-length": "Минимальная длина метки",
     "max-length": "Максимальная длина метки",
-    "case-sensitive": "Case-Sensitive Tags",
-    "case-sensitive-help": "When enabled, tags will be case-sensitive (#NodeBB and #nodebb will be treated as different tags). When disabled, tags are normalized to lowercase.",
+    "case-sensitive": "Учитывать регистр в метках",
+    "case-sensitive-help": "Если включено, метки различаются по регистру (#NodeBB и #nodebb — разные метки). Если выключено, метки приводятся к нижнему регистру.",
     "related-topics": "Похожие темы",
-    "max-related-topics": "Максимальное количество похожих тем для отображения (если тема поддерживает эту настройку)"
+    "max-related-topics": "Максимальное число похожих тем (если тема оформления это поддерживает)"
 }

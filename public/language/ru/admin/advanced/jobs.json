@@ -1,9 +1,9 @@
 {
-	"jobs": "Jobs",
-	"job-name": "Job Name",
-	"schedule": "Schedule",
-	"next-run": "Next Run",
-	"last-duration": "Last Duration",
-	"running": "Running",
-	"active": "Active"
+	"jobs": "Задачи",
+	"job-name": "Название задачи",
+	"schedule": "Расписание",
+	"next-run": "Следующий запуск",
+	"last-duration": "Длительность последнего запуска",
+	"running": "Выполняется",
+	"active": "Активна"
 }

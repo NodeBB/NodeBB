@@ -1,14 +1,14 @@
 {
-    "manage-admins-and-mods": "Manage Admins & Mods",
+    "manage-admins-and-mods": "Администраторы и модераторы",
     "administrators": "Администраторы",
     "global-moderators": "Глобальные модераторы",
-    "moderators": "Moderators",
+    "moderators": "Модераторы",
     "no-global-moderators": "Нет глобальных модераторов",
-    "no-sub-categories": "No subcategories",
-    "view-children": "View children (%1)",
+    "no-sub-categories": "Нет подкатегорий",
+    "view-children": "Показать дочерние (%1)",
     "no-moderators": "Нет модераторов",
     "add-administrator": "Добавить администратора",
     "add-global-moderator": "Добавить глобального модератора",
     "add-moderator": "Добавить модератора",
-    "disabled": "Disabled"
+    "disabled": "Отключена"
 }

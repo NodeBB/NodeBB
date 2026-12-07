@@ -1,8 +1,8 @@
 {
     "category": "Категория",
     "subcategories": "Подкатегории",
-    "uncategorized": "World",
-    "uncategorized.description": "Topics from outside of this forum. Views and opinions represented here may not reflect those of this forum and its members.",
+    "uncategorized": "Мир",
+    "uncategorized.description": "Темы из-за пределов этого форума. Представленные здесь взгляды и мнения могут не совпадать с мнением форума и его участников.",
     "handle.description": "За этой категорией можно следить из открытой социальной сети, используя идентификатор %1",
     "new-topic-button": "Создать тему",
     "guest-login-post": "Авторизуйтесь, чтобы написать сообщение",
@@ -27,9 +27,9 @@
     "ignoring.message": "Вы игнорируете обновления этой категории, включая все подкатегории",
     "watched-categories": "Отслеживаемые категории",
     "x-more-categories": "Еще %1 категорий",
-    "view-original": "View Original",
-    "first-run.welcome": "Welcome to your new NodeBB forum!",
-    "first-run.description": "Your forum is ready to go. Log in to customize your categories, settings, and more.",
-    "first-run.admin-panel": "You can manage your forum via the Admin Panel",
-    "first-run.admin-panel-desc": "accessible through the gear icon in the sidebar"
+    "view-original": "Открыть оригинал",
+    "first-run.welcome": "Добро пожаловать на ваш новый форум NodeBB!",
+    "first-run.description": "Ваш форум готов к работе. Войдите, чтобы настроить категории, параметры и многое другое.",
+    "first-run.admin-panel": "Управлять форумом можно через панель администратора",
+    "first-run.admin-panel-desc": "доступную по значку шестерёнки на боковой панели"
 }
