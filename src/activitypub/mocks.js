@@ -438,6 +438,18 @@ Mocks.post = async (objects) => {
 			return null;
 		}
 
+		// Mocked post hostname must match object id
+		try {
+			const idHostname = new URL(object.id).hostname;
+			const authorHostname = new URL(object.attributedTo).hostname;
+			if (idHostname !== authorHostname) {
+				activitypub.helpers.log(`[activitypub/mocks.post] Refusing ${object.id}: attributedTo origin (${authorHostname}) does not match object origin (${idHostname}).`);
+				return null;
+			}
+		} catch (e) {
+			return null;
+		}
+
 		let {
 			id: pid,
 			url,
