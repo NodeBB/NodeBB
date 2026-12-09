@@ -176,7 +176,7 @@
         "coveralls-next": "6.0.2",
         "@eslint/js": "10.0.1",
         "@eslint/json": "2.1.2",
-        "@stylistic/eslint-plugin": "6.0.1",
+        "@stylistic/eslint-plugin": "6.1.0",
         "ajv": "8.20.0",
         "eslint-config-nodebb": "2.0.7",
         "globals": "17.15.0",
