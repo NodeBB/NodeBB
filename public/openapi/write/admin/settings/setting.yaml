@@ -35,3 +35,29 @@ put:
               response:
                 type: object
                 properties: {}
+delete:
+  tags:
+    - admin
+  summary: delete configuration setting
+  description: This operation deletes a configuration setting in the backend. The calling user must have the `admin:settings` privilege (or be a superadmin) in order for this call to proceed.
+  parameters:
+    - in: path
+      name: setting
+      schema:
+        type: string
+      required: true
+      description: backend id of the setting to delete
+      example: maximumRelatedTopics
+  responses:
+    '200':
+      description: Admin setting deleted
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              status:
+                $ref: ../../../components/schemas/Status.yaml#/Status
+              response:
+                type: object
+                properties: {}

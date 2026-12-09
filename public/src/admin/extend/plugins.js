@@ -178,13 +178,9 @@ define('admin/extend/plugins', [
 		}, 250));
 
 		$('#plugin-submit-usage').on('click', function () {
-			socket.emit('admin.config.setMultiple', {
+			api.put('/admin/settings', {
 				submitPluginUsage: $(this).prop('checked') ? '1' : '0',
-			}, function (err) {
-				if (err) {
-					return alerts.error(err);
-				}
-			});
+			}).catch(alerts.error);
 		});
 
 		$('#plugin-order').on('click', function () {

@@ -2,8 +2,8 @@
 
 
 define('admin/settings', [
-	'uploader', 'mousetrap', 'hooks', 'alerts', 'settings', 'bootstrap', 'admin/modules/relogin-timer', 'helpers',
-], function (uploader, mousetrap, hooks, alerts, settings, bootstrap, reloginTimer, helpers) {
+	'uploader', 'mousetrap', 'hooks', 'alerts', 'settings', 'bootstrap', 'admin/modules/relogin-timer', 'helpers', 'api',
+], function (uploader, mousetrap, hooks, alerts, settings, bootstrap, reloginTimer, helpers, api) {
 	const Settings = {};
 
 	Settings.populateTOC = function () {
@@ -179,7 +179,7 @@ define('admin/settings', [
 	}
 
 	Settings.remove = function (key) {
-		socket.emit('admin.config.remove', key);
+		api.del(`/admin/settings/${key}`).catch(alerts.error);
 	};
 
 	function saveFields(fields, callback) {
@@ -214,11 +214,7 @@ define('admin/settings', [
 			data[key] = value;
 		});
 
-		socket.emit('admin.config.setMultiple', data, function (err) {
-			if (err) {
-				return callback(err);
-			}
-
+		api.put('/admin/settings', data).then(() => {
 			for (const [field, value] of Object.entries(data)) {
 				app.config[field] = value;
 				if (field === 'adminReloginDuration') {
@@ -227,7 +223,7 @@ define('admin/settings', [
 			}
 
 			callback();
-		});
+		}).catch(alerts.error);
 	}
 
 	return Settings;

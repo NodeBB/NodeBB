@@ -115,6 +115,12 @@ utils.tokens.update = async (token, { uid, description }) => {
 	if (!srcUtils.isNumber(uid)) {
 		throw new Error('[[error:invalid-uid]]');
 	}
+	if (parseInt(uid, 10) !== 0) {
+		const uidExists = await user.exists(uid);
+		if (!uidExists) {
+			throw new Error('[[error:no-user]]');
+		}
+	}
 	await Promise.all([
 		db.setObject(`token:${token}`, { uid, description }),
 		db.sortedSetAdd(`tokens:uid`, uid, token),

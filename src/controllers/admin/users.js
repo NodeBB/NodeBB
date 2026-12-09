@@ -6,7 +6,6 @@ const db = require('../../database');
 const pagination = require('../../pagination');
 const events = require('../../events');
 const privileges = require('../../privileges');
-const utils = require('../../utils');
 
 const usersController = module.exports;
 
@@ -173,10 +172,9 @@ async function loadUserInfo(callerUid, uids) {
 		return uids.map((uid, index) => confirmObjs[index]);
 	}
 
-	const [isAdmin, userData, lastonline, confirmObjs, ips] = await Promise.all([
+	const [isAdmin, userData, confirmObjs, ips] = await Promise.all([
 		user.isAdministrator(uids),
 		user.getUsersWithFields(uids, userFields, callerUid),
-		db.sortedSetScores('users:online', uids),
 		getConfirmObjs(),
 		getIPs(),
 	]);
@@ -184,9 +182,6 @@ async function loadUserInfo(callerUid, uids) {
 		if (user) {
 			user.administrator = isAdmin[index];
 			user.flags = userData[index].flags || 0;
-			const timestamp = lastonline[index] || user.joindate;
-			user.lastonline = timestamp;
-			user.lastonlineISO = utils.toISOString(timestamp);
 			user.ips = ips[index];
 			user.ip = ips[index] && ips[index][0] ? ips[index][0] : null;
 			user.emailToConfirm = user.email;
