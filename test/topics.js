@@ -793,7 +793,7 @@ describe('Topic\'s', () => {
 			try {
 				await apiTopics.purge({ uid: globalModUid }, { tids: [tid1], cid: categoryObj.cid });
 			} catch (err) {
-				assert.equal(err.message, '[[error:no-privileges]]');
+				assert.equal(err.message, '[[error:no-topic]]');
 				await privileges.categories.give(['groups:purge'], categoryObj.cid, 'Global Moderators');
 				return;
 			}
@@ -855,7 +855,7 @@ describe('Topic\'s', () => {
 			try {
 				await apiTopics.restore({ uid: fooUid }, { tids: [result.topicData.tid], cid: categoryObj.cid });
 			} catch (err) {
-				return assert.strictEqual(err.message, '[[error:no-privileges]]');
+				return assert.strictEqual(err.message, '[[error:no-topic]]');
 			}
 			assert(false);
 		});
@@ -1301,6 +1301,20 @@ describe('Topic\'s', () => {
 		it('should fail if topic does not exist', async () => {
 			await assert.rejects(
 				apiTopics.markUnread({ uid: adminUid }, { tid: 1231082 }),
+				{ message: '[[error:no-topic]]' }
+			);
+		});
+
+		it('should fail with no-topic for topics that cannot be read', async () => {
+			const category = await categories.create({ name: 'private read category' });
+			await privileges.categories.rescind(['groups:topics:read'], category.cid, 'registered-users');
+			const { topicData } = await topics.post({ uid: adminUid, title: 'private topic', content: 'private content', cid: category.cid });
+			await assert.rejects(
+				apiTopics.markRead({ uid: uid }, { tid: topicData.tid }),
+				{ message: '[[error:no-topic]]' }
+			);
+			await assert.rejects(
+				apiTopics.markUnread({ uid: uid }, { tid: topicData.tid }),
 				{ message: '[[error:no-topic]]' }
 			);
 		});
@@ -1992,6 +2006,16 @@ describe('Topic\'s', () => {
 			} catch (err) {
 				assert.equal(err.message, '[[error:no-topic]]');
 			}
+		});
+
+		it('should error with no-topic for topics the user cannot read', async () => {
+			const category = await categories.create({ name: 'unreadable follow category' });
+			await privileges.categories.rescind(['groups:topics:read'], category.cid, 'registered-users');
+			const { topicData } = await topics.post({ uid: adminUid, title: 'hidden topic', content: 'hidden content', cid: category.cid });
+			await assert.rejects(
+				apiTopics.follow({ uid: followerUid }, { tid: topicData.tid }),
+				{ message: '[[error:no-topic]]' }
+			);
 		});
 
 		it('should follow topic', (done) => {

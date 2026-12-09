@@ -375,6 +375,21 @@ describe('Post\'s', () => {
 			assert(false);
 		});
 
+		it('should error with no-post for posts in topics the user cannot read', async () => {
+			const category = await categories.create({ name: 'hidden post category' });
+			await privileges.categories.rescind(['groups:topics:read'], category.cid, 'registered-users');
+			const { postData } = await topics.post({ uid: globalModUid, cid: category.cid, title: 'hidden topic', content: 'hidden content' });
+			const otherUid = await user.create({ username: 'hidden post reader' });
+			await assert.rejects(
+				apiPosts.restore({ uid: otherUid }, { pid: postData.pid }),
+				{ message: '[[error:no-post]]' }
+			);
+			await assert.rejects(
+				apiPosts.delete({ uid: otherUid }, { pid: postData.pid }),
+				{ message: '[[error:no-post]]' }
+			);
+		});
+
 		it('should delete a post', async () => {
 			await apiPosts.delete({ uid: voterUid }, { pid: replyPid, tid: tid });
 			const isDeleted = await posts.getPostField(replyPid, 'deleted');

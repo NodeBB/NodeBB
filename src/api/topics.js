@@ -26,6 +26,11 @@ topicsAPI._checkThumbPrivileges = async function ({ tid, uid }) {
 		throw new Error('[[error:no-topic]]');
 	}
 
+	const canRead = await privileges.topics.canRead(tid, uid);
+	if (!canRead) {
+		throw new Error('[[error:no-topic]]');
+	}
+
 	// While drafts are not protected, tids are
 	if (!await privileges.topics.canEdit(tid, uid)) {
 		throw new Error('[[error:no-privileges]]');
@@ -163,16 +168,24 @@ topicsAPI.unlock = async function (caller, data) {
 };
 
 topicsAPI.follow = async function (caller, data) {
-	await topics.follow(data.tid, caller.uid);
+	await setTopicWatchState(data.tid, caller.uid, topics.follow);
 };
 
 topicsAPI.ignore = async function (caller, data) {
-	await topics.ignore(data.tid, caller.uid);
+	await setTopicWatchState(data.tid, caller.uid, topics.ignore);
 };
 
 topicsAPI.unfollow = async function (caller, data) {
-	await topics.unfollow(data.tid, caller.uid);
+	await setTopicWatchState(data.tid, caller.uid, topics.unfollow);
 };
+
+async function setTopicWatchState(tid, uid, setStateFn) {
+	const canRead = await privileges.topics.canRead(tid, uid);
+	if (!canRead) {
+		throw new Error('[[error:no-topic]]');
+	}
+	await setStateFn(tid, uid);
+}
 
 topicsAPI.updateTags = async (caller, { tid, tags }) => {
 	if (!await privileges.topics.canTag(tid, caller.uid)) {
@@ -240,7 +253,7 @@ topicsAPI.reorderThumbs = async (caller, { tid, path, order }) => {
 topicsAPI.getEvents = async (caller, { tid }) => {
 	const canRead = await privileges.topics.canRead(tid, caller.uid);
 	if (!canRead) {
-		throw new Error('[[error:no-privileges]]');
+		throw new Error('[[error:no-topic]]');
 	}
 
 	return await topics.events.get(tid, caller.uid);
@@ -248,7 +261,10 @@ topicsAPI.getEvents = async (caller, { tid }) => {
 
 topicsAPI.deleteEvent = async (caller, { tid, eventId }) => {
 	const canRead = await privileges.topics.canRead(tid, caller.uid);
-	if (!canRead || !await privileges.topics.isAdminOrMod(tid, caller.uid)) {
+	if (!canRead) {
+		throw new Error('[[error:no-topic]]');
+	}
+	if (!await privileges.topics.isAdminOrMod(tid, caller.uid)) {
 		throw new Error('[[error:no-privileges]]');
 	}
 
@@ -256,6 +272,13 @@ topicsAPI.deleteEvent = async (caller, { tid, eventId }) => {
 };
 
 topicsAPI.markRead = async (caller, { tid }) => {
+	if (!tid || caller.uid <= 0) {
+		throw new Error('[[error:invalid-data]]');
+	}
+	if (!await privileges.topics.canRead(tid, caller.uid)) {
+		throw new Error('[[error:no-topic]]');
+	}
+
 	const hasMarked = await topics.markAsRead([tid], caller.uid);
 	const promises = [topics.markTopicNotificationsRead([tid], caller.uid)];
 	if (hasMarked) {
@@ -267,6 +290,9 @@ topicsAPI.markRead = async (caller, { tid }) => {
 topicsAPI.markUnread = async (caller, { tid }) => {
 	if (!tid || caller.uid <= 0) {
 		throw new Error('[[error:invalid-data]]');
+	}
+	if (!await privileges.topics.canRead(tid, caller.uid)) {
+		throw new Error('[[error:no-topic]]');
 	}
 	await topics.markUnread(tid, caller.uid);
 	topics.pushUnreadCount(caller.uid);
