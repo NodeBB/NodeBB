@@ -358,6 +358,17 @@ module.exports = function (Posts) {
 		return parseInt(uid, 10) === 0;
 	}
 
+	// A crosspost target must be a positive integer resolving to an existing category. Negative
+	// values are sentinels (e.g. `-1` for uncategorized remote topics) and `category:-1` can exist
+	// as a real database key, so `categories.exists` alone is not enough.
+	async function isValidCrosspostCid(cid) {
+		const parsed = parseInt(cid, 10);
+		return utils.isNumber(cid) &&
+			Number(cid) === parsed &&
+			parsed > 0 &&
+			await categories.exists(parsed);
+	}
+
 	async function canPost(type, data) {
 		const cid = await getCid(type, data);
 		const typeToPrivilege = {
@@ -389,8 +400,10 @@ module.exports = function (Posts) {
 					throw new Error('[[error:invalid-cid]]');
 				}
 				await activitypub.actors.assert(cid);
-			}
-			if (!(await categories.exists(cid))) {
+				if (!(await categories.exists(cid))) {
+					throw new Error('[[error:invalid-cid]]');
+				}
+			} else if (!(await isValidCrosspostCid(cid))) {
 				throw new Error('[[error:invalid-cid]]');
 			}
 
@@ -563,11 +576,10 @@ module.exports = function (Posts) {
 		// `crosspostCid` only has meaning for crosspost items. Accepting it on other types
 		// would let the owner spoof the category shown for their item in the moderator queue
 		if (editData.crosspostCid !== undefined && data.type === 'crosspost') {
-			const cid = String(editData.crosspostCid);
-			if (!utils.isNumber(cid) || !(await categories.exists(cid))) {
+			if (!(await isValidCrosspostCid(editData.crosspostCid))) {
 				throw new Error('[[error:invalid-cid]]');
 			}
-			data.data.crosspostCid = cid;
+			data.data.crosspostCid = String(editData.crosspostCid);
 		}
 		await db.setObjectField(`post:queue:${editData.id}`, 'data', JSON.stringify(data.data));
 		cache.del('post-queue');

@@ -465,7 +465,7 @@ describe('Post Queue', () => {
 		});
 
 		it('should reject junk crosspostCid values', async () => {
-			const junkValues = [null, 999999, -1, 'xyz', { a: 1 }, [1, 2], true];
+			const junkValues = [null, 999999, -1, 0, '0', -1.5, 'xyz', { a: 1 }, [1, 2], true];
 			for (const junk of junkValues) {
 				// eslint-disable-next-line no-await-in-loop
 				await assert.rejects(
@@ -567,9 +567,24 @@ describe('Post Queue', () => {
 			assert.strictEqual(String(item.data.cid), String(destCid));
 		});
 
+		it('should reject negative destinations even when `category:-1` exists', async () => {
+			// ActivityPub topic creation writes `category:-1` (the uncategorized sentinel), which
+			// makes `categories.exists(-1)` truthy later in a full test run
+			await db.setObject('category:-1', { cid: -1, name: 'uncategorized' });
+			try {
+				assert.strictEqual(await categories.exists(-1), true);
+				await assert.rejects(
+					() => posts.addToQueue({ uid: 0, tid, title: 'x', crosspostCid: -1 }),
+					{ message: '[[error:invalid-cid]]' }
+				);
+			} finally {
+				await db.delete('category:-1');
+			}
+		});
+
 		it('should validate crosspostCid when editing a queued crosspost', async () => {
 			const { id } = await posts.addToQueue({ uid: 0, tid, title: 'x', crosspostCid: destCid });
-			for (const junk of [999999, 'junk', 'https://remote.example/category/2']) {
+			for (const junk of [999999, -1, 0, 'junk', 'https://remote.example/category/2']) {
 				// eslint-disable-next-line no-await-in-loop
 				await assert.rejects(
 					() => posts.editQueuedContent(adminUid, { id, crosspostCid: junk }),
