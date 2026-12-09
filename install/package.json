@@ -166,7 +166,7 @@
         "winston": "3.19.0",
         "workerpool": "10.0.3",
         "xml": "1.0.1",
-        "yargs": "18.2.0",
+        "yargs": "18.2.1",
         "zxcvbn": "4.4.2"
     },
     "devDependencies": {
