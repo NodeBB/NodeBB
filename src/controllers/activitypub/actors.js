@@ -253,6 +253,23 @@ Actors.topic = async function (req, res, next) {
 	}
 };
 
+// redirect to post's (local or remote) canonical URL
+Actors.topicPost = async function (req, res) {
+	const postIndex = parseInt(req.params.post_index, 10);
+	if (!postIndex || postIndex < 1) {
+		return res.sendStatus(404); // non-numeric / 'unread' / < 1
+	}
+
+	const pids = await topics.getPids(req.params.tid);
+	const pid = pids[postIndex - 1];
+	if (!pid) {
+		return res.sendStatus(404); // out of range
+	}
+
+	const location = utils.isNumber(pid) ? `${nconf.get('url')}/post/${pid}` : pid;
+	return res.set('Location', location).sendStatus(308);
+};
+
 Actors.category = async function (req, res, next) {
 	const [exists, allowed] = await Promise.all([
 		categories.exists(req.params.cid),

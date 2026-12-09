@@ -819,6 +819,68 @@ describe('Controllers', () => {
 		});
 	});
 
+	describe('Topic Post endpoint (post index redirect)', () => {
+		let cid;
+		let uid;
+		let topicData;
+		let replyPid;
+
+		before(async () => {
+			({ cid } = await categories.create({ name: utils.generateUUID().slice(0, 8) }));
+			const slug = slugify(utils.generateUUID().slice(0, 8));
+			uid = await user.create({ username: slug });
+			({ topicData } = await topics.post({
+				uid,
+				cid,
+				title: 'Lorem "Lipsum" Ipsum',
+				content: 'Lorem ipsum dolor sit amet',
+			}));
+			({ pid: replyPid } = await topics.reply({ uid, tid: topicData.tid, content: 'A reply post' }));
+		});
+
+		it('should 308 redirect index 1 to the main post', async () => {
+			const { response } = await request.get(`${nconf.get('url')}/topic/${topicData.slug}/1`, {
+				headers: {
+					Accept: 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"',
+				},
+				redirect: 'manual',
+			});
+			assert.strictEqual(response.statusCode, 308);
+			assert.strictEqual(response.headers.location, `${nconf.get('url')}/post/${topicData.mainPid}`);
+		});
+
+		it('should 308 redirect index 2 to the reply post', async () => {
+			const { response } = await request.get(`${nconf.get('url')}/topic/${topicData.slug}/2`, {
+				headers: {
+					Accept: 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"',
+				},
+				redirect: 'manual',
+			});
+			assert.strictEqual(response.statusCode, 308);
+			assert.strictEqual(response.headers.location, `${nconf.get('url')}/post/${replyPid}`);
+		});
+
+		it('should 404 for an out-of-range index', async () => {
+			const { response } = await request.get(`${nconf.get('url')}/topic/${topicData.slug}/999`, {
+				headers: {
+					Accept: 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"',
+				},
+				redirect: 'manual',
+			});
+			assert.strictEqual(response.statusCode, 404);
+		});
+
+		it('should 404 for a non-numeric index', async () => {
+			const { response } = await request.get(`${nconf.get('url')}/topic/${topicData.slug}/unread`, {
+				headers: {
+					Accept: 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"',
+				},
+				redirect: 'manual',
+			});
+			assert.strictEqual(response.statusCode, 404);
+		});
+	});
+
 	describe('Post Object endpoint', () => {
 		let cid;
 		let uid;

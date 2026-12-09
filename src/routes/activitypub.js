@@ -50,6 +50,7 @@ module.exports = function (app, middleware, controllers) {
 	app.get('/post/:pid/replies', [...middlewares, middleware.assert.post], helpers.tryRoute(controllers.activitypub.actors.replies));
 
 	app.get('/topic/:tid/:slug?', [...middlewares, middleware.assert.topic], helpers.tryRoute(controllers.activitypub.actors.topic));
+	app.get('/topic/:tid/:slug/:post_index', [...middlewares, middleware.assert.topic], helpers.tryRoute(controllers.activitypub.actors.topicPost));
 
 	app.get('/category/:cid/inbox', [...middlewares, middleware.assert.category], helpers.tryRoute(controllers.activitypub.getInbox));
 	app.post('/category/:cid/inbox', [...middlewares, middleware.assert.category, ...inboxMiddlewares], helpers.tryRoute(controllers.activitypub.postInbox));
