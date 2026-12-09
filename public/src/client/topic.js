@@ -492,7 +492,7 @@ define('forum/topic', [
 			return;
 		}
 
-		const newUrl = 'topic/' + ajaxify.data.slug + (index > 1 ? ('/' + index) : '');
+		const newUrl = 'topic/' + ajaxify.data.slug + '/' + index;
 		if (newUrl !== currentUrl) {
 			currentUrl = newUrl;
 
