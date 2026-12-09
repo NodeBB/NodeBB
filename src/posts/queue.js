@@ -99,6 +99,11 @@ module.exports = function (Posts) {
 		if (!postData) {
 			return;
 		}
+		// Only crosspost items render as crossposts; a stray `crosspostCid` left on any other
+		// type would spoof the category shown for that item to moderators
+		if (postData.data && postData.type !== 'crosspost' && postData.data.crosspostCid !== undefined) {
+			delete postData.data.crosspostCid;
+		}
 		postData.topic = { cid: 0 };
 		if (postData.data.crosspostCid) {
 			if (postData.data.tid) {
@@ -207,6 +212,9 @@ module.exports = function (Posts) {
 
 	function getType(data) {
 		if (data.hasOwnProperty('crosspostCid')) {
+			if (!data.tid || data.hasOwnProperty('cid')) {
+				throw new Error('[[error:invalid-type]]');
+			}
 			return 'crosspost';
 		} else if (data.hasOwnProperty('tid')) {
 			return 'reply';
@@ -345,6 +353,11 @@ module.exports = function (Posts) {
 		return null;
 	}
 
+	// The system user (uid 0) queues internal crossposts, e.g. from ActivityPub
+	function isSystemUid(uid) {
+		return parseInt(uid, 10) === 0;
+	}
+
 	async function canPost(type, data) {
 		const cid = await getCid(type, data);
 		const typeToPrivilege = {
@@ -363,8 +376,41 @@ module.exports = function (Posts) {
 			}
 		}
 
+		if (type === 'crosspost') {
+			// tid may be a numeric id or a UUID (ActivityPub topics); topics.exists accepts both
+			if (!data.tid || !(await topics.exists(data.tid))) {
+				throw new Error('[[error:no-topic]]');
+			}
+
+			// Crosspost targets are numeric local cids (see `Rules.list`); remote category URIs
+			// are only honoured for the system user, mirroring `Crossposts.add`
+			if (!utils.isNumber(cid)) {
+				if (!isSystemUid(data.uid) || !activitypub.helpers.isUri(cid)) {
+					throw new Error('[[error:invalid-cid]]');
+				}
+				await activitypub.actors.assert(cid);
+			}
+			if (!(await categories.exists(cid))) {
+				throw new Error('[[error:invalid-cid]]');
+			}
+
+			if (!isSystemUid(data.uid)) {
+				const [canCrosspost, canReadSource] = await Promise.all([
+					privileges.categories.can('topics:crosspost', cid, data.uid),
+					privileges.topics.can('topics:read', data.tid, data.uid),
+				]);
+				if (!canCrosspost || !canReadSource) {
+					throw new Error('[[error:no-privileges]]');
+				}
+			}
+		}
+
+		// The crosspost privilege is asserted above (and waived for the system user)
+		const privilegeCheck = type === 'crosspost' ?
+			true :
+			privileges.categories.can(typeToPrivilege[type], cid, data.uid);
 		const [canPost] = await Promise.all([
-			(type === 'crosspost' && data.uid === 0) || privileges.categories.can(typeToPrivilege[type], cid, data.uid),
+			privilegeCheck,
 			user.isReadyToQueue(data.uid, cid),
 		]);
 		if (!canPost) {
@@ -514,8 +560,14 @@ module.exports = function (Posts) {
 		if (Array.isArray(editData.thumbs)) {
 			data.data.thumbs = editData.thumbs.map(String);
 		}
-		if (editData.crosspostCid !== undefined) {
-			data.data.crosspostCid = String(editData.crosspostCid);
+		// `crosspostCid` only has meaning for crosspost items. Accepting it on other types
+		// would let the owner spoof the category shown for their item in the moderator queue
+		if (editData.crosspostCid !== undefined && data.type === 'crosspost') {
+			const cid = String(editData.crosspostCid);
+			if (!utils.isNumber(cid) || !(await categories.exists(cid))) {
+				throw new Error('[[error:invalid-cid]]');
+			}
+			data.data.crosspostCid = cid;
 		}
 		await db.setObjectField(`post:queue:${editData.id}`, 'data', JSON.stringify(data.data));
 		cache.del('post-queue');
@@ -537,16 +589,20 @@ module.exports = function (Posts) {
 			return true;
 		}
 
+		// A queued crosspost belongs to the destination category's moderators
 		let cid;
 		if (data.type === 'topic') {
 			cid = data.data.cid;
 		} else if (data.type === 'reply') {
 			cid = await topics.getTopicField(data.data.tid, 'cid');
+		} else if (data.type === 'crosspost') {
+			cid = data.data.crosspostCid;
 		}
 		const isModerator = await user.isModerator(uid, String(cid));
 		let isModeratorOfTargetCid = true;
-		if (editData.cid) {
-			isModeratorOfTargetCid = await user.isModerator(uid, String(editData.cid));
+		const targetCid = data.type === 'crosspost' ? editData.crosspostCid : editData.cid;
+		if (targetCid) {
+			isModeratorOfTargetCid = await user.isModerator(uid, String(targetCid));
 		}
 		return isModerator && isModeratorOfTargetCid;
 	};

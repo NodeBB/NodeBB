@@ -2967,3 +2967,88 @@ describe('Topics\'', async () => {
 		});
 	});
 });
+
+describe('Post queue crosspost bypass', () => {
+	let cid;
+	let tid;
+	let guestJar;
+	let previousPostQueue;
+
+	before(async () => {
+		previousPostQueue = meta.config.postQueue;
+		meta.config.postQueue = 1;
+		({ cid } = await categories.create({ name: 'Crosspost Bypass ' + utils.generateUUID().slice(0, 6) }));
+		const adminUid = await User.create({ username: 'xpost-admin-' + utils.generateUUID().slice(0, 6), password: 'testpassword' });
+		await groups.join('administrators', adminUid);
+		const { topicData } = await topics.post({ uid: adminUid, cid, title: 'Reply target topic', content: 'A topic to reply to for the bypass tests.' });
+		tid = topicData.tid;
+		guestJar = request.jar();
+	});
+
+	after(() => {
+		meta.config.postQueue = previousPostQueue;
+	});
+
+	beforeEach(async () => {
+		const ids = await db.getSortedSetRange('post:queue', 0, -1);
+		await Promise.all(ids.map((id) => db.delete(`post:queue:${id}`)));
+		await db.delete('post:queue');
+	});
+
+	it('should not let a guest queue a crosspost through the create route', async () => {
+		const result = await helpers.request('post', '/api/v3/topics', {
+			body: { title: 'Bypass attempt', cid, content: 'A perfectly ordinary content string', crosspostCid: 5 },
+			jar: guestJar,
+		});
+		assert.strictEqual(result.response.statusCode, 403);
+		assert.strictEqual((await db.getSortedSetRange('post:queue', 0, -1)).length, 0);
+	});
+
+	it('should not let a guest queue a crosspost through the reply route', async () => {
+		const result = await helpers.request('post', `/api/v3/topics/${tid}`, {
+			body: { content: 'A reply attempt carrying a crosspostCid', crosspostCid: 5 },
+			jar: guestJar,
+		});
+		assert.strictEqual(result.response.statusCode, 403);
+		assert.strictEqual((await db.getSortedSetRange('post:queue', 0, -1)).length, 0);
+	});
+
+	it('should still run content validation on the queued path', async () => {
+		const result = await helpers.request('post', '/api/v3/topics', {
+			body: { title: 'Valid title here', cid, content: 'x', crosspostCid: 5 },
+			jar: guestJar,
+		});
+		assert.strictEqual(result.response.statusCode, 400);
+		assert.strictEqual((await db.getSortedSetRange('post:queue', 0, -1)).length, 0);
+	});
+
+	describe('with topics:create granted to guests', () => {
+		beforeEach(() => privileges.categories.give(['groups:topics:create'], cid, 'guests'));
+		afterEach(() => privileges.categories.rescind(['groups:topics:create'], cid, 'guests'));
+
+		it('should queue a guest topic as a topic and strip crosspostCid', async () => {
+			const result = await helpers.request('post', '/api/v3/topics', {
+				body: { title: 'A queued topic', cid, content: 'A perfectly ordinary content string', crosspostCid: 5 },
+				jar: guestJar,
+			});
+			assert.strictEqual(result.response.statusCode, 202);
+			assert.strictEqual(result.body.response.queued, true);
+			assert.strictEqual(result.body.response.type, 'topic');
+			const item = await db.getObject(`post:queue:${result.body.response.id}`);
+			assert.strictEqual(item.type, 'topic');
+			assert.strictEqual(JSON.parse(item.data).crosspostCid, undefined);
+		});
+
+		it('should ignore junk crosspostCid values on the create route', async () => {
+			for (const junk of [-1, 'xyz', { a: 1 }, [1, 2], true, null]) {
+				// eslint-disable-next-line no-await-in-loop
+				const result = await helpers.request('post', '/api/v3/topics', {
+					body: { title: 'Junk crosspost', cid, content: 'A perfectly ordinary content string', crosspostCid: junk },
+					jar: guestJar,
+				});
+				assert.strictEqual(result.response.statusCode, 202);
+				assert.strictEqual(result.body.response.type, 'topic');
+			}
+		});
+	});
+});

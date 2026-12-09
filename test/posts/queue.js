@@ -11,6 +11,8 @@ const activitypub = require('../../src/activitypub');
 const categories = require('../../src/categories');
 const posts = require('../../src/posts');
 const user = require('../../src/user');
+const groups = require('../../src/groups');
+const privileges = require('../../src/privileges');
 const utils = require('../../src/utils');
 
 describe('Post Queue', () => {
@@ -393,6 +395,211 @@ describe('Post Queue', () => {
 
 			const item = await posts.getFromQueue(queueId);
 			assert.strictEqual(item.data.content, '<p>edited by owner</p>');
+		});
+	});
+
+	describe('crosspost queue hardening', () => {
+		let tid;
+		let destCid;
+		let otherCid;
+		let sourceUid;
+		let userUid;
+		let adminUid;
+		let previousPostQueue;
+
+		before(async () => {
+			previousPostQueue = meta.config.postQueue;
+			meta.config.postQueue = 1;
+			const srcCategory = await categories.create({ name: 'Crosspost Source ' + utils.generateUUID().slice(0, 6) });
+			({ cid: destCid } = await categories.create({ name: 'Crosspost Destination ' + utils.generateUUID().slice(0, 6) }));
+			({ cid: otherCid } = await categories.create({ name: 'Crosspost Other ' + utils.generateUUID().slice(0, 6) }));
+			adminUid = await user.create({ username: 'xpost-admin-' + utils.generateUUID().slice(0, 6), password: 'testpassword' });
+			await groups.join('administrators', adminUid);
+			sourceUid = await user.create({ username: 'xpost-src-' + utils.generateUUID().slice(0, 6), password: 'testpassword' });
+			const { topicData } = await topics.post({
+				uid: sourceUid,
+				cid: srcCategory.cid,
+				title: 'Crosspost source topic',
+				content: 'This is the source topic that will be crossposted.',
+			});
+			tid = topicData.tid;
+			userUid = await user.create({ username: 'xpost-user-' + utils.generateUUID().slice(0, 6), password: 'testpassword' });
+			await user.setUserField(userUid, 'joindate', Date.now() - 86400000);
+		});
+
+		after(() => {
+			meta.config.postQueue = previousPostQueue;
+		});
+
+		afterEach(async () => {
+			const ids = await db.getSortedSetRange('post:queue', 0, -1);
+			await Promise.all(ids.map((id) => db.delete(`post:queue:${id}`)));
+			await db.delete('post:queue');
+		});
+
+		it('should queue an internal system crosspost (uid 0)', async () => {
+			const result = await posts.addToQueue({ uid: 0, tid, title: 'shared topic', crosspostCid: destCid });
+			assert.strictEqual(result.queued, true);
+			assert.strictEqual(result.type, 'crosspost');
+		});
+
+		it('should queue a crosspost via topics.crossposts.queue', async () => {
+			await topics.crossposts.queue(tid, destCid, 0);
+			const queue = await posts.getQueuedPosts();
+			assert.strictEqual(queue.length, 1);
+			assert.strictEqual(queue[0].type, 'crosspost');
+		});
+
+		it('should reject a crosspost with a non-existent source topic', async () => {
+			await assert.rejects(
+				() => posts.addToQueue({ uid: 0, tid: 999999, title: 'x', crosspostCid: destCid }),
+				{ message: '[[error:no-topic]]' }
+			);
+		});
+
+		it('should reject a crosspost with a non-existent destination category', async () => {
+			await assert.rejects(
+				() => posts.addToQueue({ uid: 0, tid, title: 'x', crosspostCid: 999999 }),
+				{ message: '[[error:invalid-cid]]' }
+			);
+		});
+
+		it('should reject junk crosspostCid values', async () => {
+			const junkValues = [null, 999999, -1, 'xyz', { a: 1 }, [1, 2], true];
+			for (const junk of junkValues) {
+				// eslint-disable-next-line no-await-in-loop
+				await assert.rejects(
+					() => posts.addToQueue({ uid: 0, tid, title: 'x', crosspostCid: junk }),
+					{ message: '[[error:invalid-cid]]' },
+					`expected invalid-cid for crosspostCid=${JSON.stringify(junk)}`
+				);
+			}
+		});
+
+		it('should reject a crosspost payload without a source tid', async () => {
+			await assert.rejects(
+				() => posts.addToQueue({ uid: 0, title: 'x', crosspostCid: destCid }),
+				{ message: '[[error:invalid-type]]' }
+			);
+		});
+
+		it('should reject a payload that mixes cid and crosspostCid', async () => {
+			await assert.rejects(
+				() => posts.addToQueue({ uid: 0, tid, cid: destCid, title: 'x', crosspostCid: destCid }),
+				{ message: '[[error:invalid-type]]' }
+			);
+		});
+
+		it('should allow a queued crosspost for a user with topics:crosspost', async () => {
+			const result = await posts.addToQueue({ uid: userUid, tid, title: 'x', crosspostCid: destCid });
+			assert.strictEqual(result.queued, true);
+			assert.strictEqual(result.type, 'crosspost');
+		});
+
+		it('should reject a crosspost from a user without topics:crosspost', async () => {
+			await privileges.categories.rescind(['groups:topics:crosspost'], destCid, 'registered-users');
+			try {
+				await assert.rejects(
+					() => posts.addToQueue({ uid: userUid, tid, title: 'x', crosspostCid: destCid }),
+					{ message: '[[error:no-privileges]]' }
+				);
+			} finally {
+				await privileges.categories.give(['groups:topics:crosspost'], destCid, 'registered-users');
+			}
+		});
+
+		it('should validate the destination before checking privileges', async () => {
+			await privileges.categories.rescind(['groups:topics:crosspost'], destCid, 'registered-users');
+			try {
+				await assert.rejects(
+					() => posts.addToQueue({ uid: userUid, tid, title: 'x', crosspostCid: 999999 }),
+					{ message: '[[error:invalid-cid]]' }
+				);
+			} finally {
+				await privileges.categories.give(['groups:topics:crosspost'], destCid, 'registered-users');
+			}
+		});
+
+		it('should reject a remote category URI from a non-system user', async () => {
+			for (const uri of ['https://remote.example/category/1', 'not-a-uri', '']) {
+				// eslint-disable-next-line no-await-in-loop
+				await assert.rejects(
+					() => posts.addToQueue({ uid: userUid, tid, title: 'x', crosspostCid: uri }),
+					{ message: '[[error:invalid-cid]]' },
+					`expected invalid-cid for crosspostCid=${JSON.stringify(uri)}`
+				);
+			}
+		});
+
+		it('should let a destination category moderator act on a queued crosspost', async () => {
+			const { id } = await posts.addToQueue({ uid: 0, tid, title: 'x', crosspostCid: destCid });
+			const modUid = await user.create({ username: 'xpost-mod-' + utils.generateUUID().slice(0, 6), password: 'testpassword' });
+			await privileges.categories.give(['moderate'], destCid, [modUid]);
+			try {
+				assert.strictEqual(await posts.canEditQueue(modUid, { id }, 'accept'), true);
+			} finally {
+				await privileges.categories.rescind(['moderate'], destCid, [modUid]);
+			}
+		});
+
+		it('should not let another category\'s moderator act on a queued crosspost', async () => {
+			const { id } = await posts.addToQueue({ uid: 0, tid, title: 'x', crosspostCid: destCid });
+			const modUid = await user.create({ username: 'xpost-mod-' + utils.generateUUID().slice(0, 6), password: 'testpassword' });
+			await privileges.categories.give(['moderate'], otherCid, [modUid]);
+			try {
+				assert.strictEqual(await posts.canEditQueue(modUid, { id }, 'accept'), false);
+			} finally {
+				await privileges.categories.rescind(['moderate'], otherCid, [modUid]);
+			}
+		});
+
+		it('should ignore crosspostCid when editing a queued topic', async () => {
+			const { id } = await posts.addToQueue({
+				uid: userUid,
+				cid: destCid,
+				title: 'A queued topic',
+				content: 'A perfectly ordinary content string',
+			});
+			await posts.editQueuedContent(userUid, { id, crosspostCid: 'https://remote.example/category/2' });
+			const item = await posts.getFromQueue(id);
+			assert.strictEqual(item.type, 'topic');
+			assert.strictEqual(item.data.crosspostCid, undefined);
+			assert.strictEqual(String(item.data.cid), String(destCid));
+		});
+
+		it('should validate crosspostCid when editing a queued crosspost', async () => {
+			const { id } = await posts.addToQueue({ uid: 0, tid, title: 'x', crosspostCid: destCid });
+			for (const junk of [999999, 'junk', 'https://remote.example/category/2']) {
+				// eslint-disable-next-line no-await-in-loop
+				await assert.rejects(
+					() => posts.editQueuedContent(adminUid, { id, crosspostCid: junk }),
+					{ message: '[[error:invalid-cid]]' },
+					`expected invalid-cid for crosspostCid=${JSON.stringify(junk)}`
+				);
+			}
+			await posts.editQueuedContent(adminUid, { id, crosspostCid: otherCid });
+			const item = await posts.getFromQueue(id);
+			assert.strictEqual(item.data.crosspostCid, String(otherCid));
+		});
+
+		it('should not render a stray crosspostCid on a non-crosspost item', async () => {
+			// Simulate a queue row written before `editQueuedContent` stopped accepting it
+			const { id } = await posts.addToQueue({
+				uid: userUid,
+				cid: destCid,
+				title: 'A queued topic',
+				content: 'A perfectly ordinary content string',
+			});
+			const stored = JSON.parse(await db.getObjectField(`post:queue:${id}`, 'data'));
+			stored.crosspostCid = String(otherCid);
+			await db.setObjectField(`post:queue:${id}`, 'data', JSON.stringify(stored));
+
+			const queue = await posts.getQueuedPosts();
+			const item = queue.find(entry => entry.id === id);
+			assert.strictEqual(item.type, 'topic');
+			assert.strictEqual(item.data.crosspostCid, undefined);
+			assert.strictEqual(item.crosspostCategory, undefined);
+			assert.strictEqual(String(item.topic.cid), String(destCid));
 		});
 	});
 });
