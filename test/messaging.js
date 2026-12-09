@@ -562,7 +562,7 @@ describe('Messaging Library', () => {
 			assert.equal(normalMessages[0].fromuid, mocks.users.foo.uid);
 		});
 
-		it('should strip framing tags from remote (federated) chat messages', async () => {
+		it('should neutralize same-origin framing tags in remote (federated) chat messages', async () => {
 			// A remote message has a non-numeric (URL) mid and its raw HTML
 			// content must not be able to frame same-origin pages (CWE-601)
 			const remoteMid = `https://remote.example.org/notes/${utils.generateUUID()}`;
@@ -578,9 +578,8 @@ describe('Messaging Library', () => {
 			try {
 				const messages = await Messaging.getMessagesData([remoteMid], mocks.users.foo.uid, roomId, false);
 				assert.strictEqual(messages.length, 1);
-				assert.ok(!messages[0].content.includes('iframe'), `iframe must be stripped: ${messages[0].content}`);
-				assert.ok(!messages[0].content.includes('embed'), `embed must be stripped: ${messages[0].content}`);
-				assert.ok(!messages[0].content.includes('/admin'), `framed URL must be stripped: ${messages[0].content}`);
+				assert.ok(!messages[0].content.includes('/admin'), `same-origin iframe src must be neutralized: ${messages[0].content}`);
+				assert.ok(!messages[0].content.includes('/login'), `same-origin embed src must be neutralized: ${messages[0].content}`);
 				assert.ok(messages[0].content.includes('hello'), 'text content should be preserved');
 			} finally {
 				await db.delete(`message:${remoteMid}`);
@@ -588,13 +587,44 @@ describe('Messaging Library', () => {
 			}
 		});
 
-		it('should keep iframes in local chat messages', async () => {
-			// Local users may embed content in chat; only federated content is restricted
+		it('should keep cross-origin iframes in remote (federated) chat messages', async () => {
+			// Legitimate embeds (e.g. video) from remote actors must keep working
+			const remoteMid = `https://remote.example.org/notes/${utils.generateUUID()}`;
+			const content = 'video <iframe src="https://www.youtube.com/embed/xyz"></iframe> embed';
+			await db.setObject(`message:${remoteMid}`, {
+				mid: remoteMid,
+				content,
+				timestamp: Date.now(),
+				fromuid: mocks.users.baz.uid,
+				roomId: roomId,
+			});
+			await Messaging.addMessageToRoom(roomId, remoteMid, Date.now());
+			try {
+				const messages = await Messaging.getMessagesData([remoteMid], mocks.users.foo.uid, roomId, false);
+				assert.strictEqual(messages.length, 1);
+				assert.ok(messages[0].content.includes('youtube.com/embed/xyz'), `cross-origin iframe should be kept: ${messages[0].content}`);
+			} finally {
+				await db.delete(`message:${remoteMid}`);
+				await db.sortedSetRemove(`chat:room:${roomId}:mids`, remoteMid);
+			}
+		});
+
+		it('should keep cross-origin iframes in local chat messages', async () => {
+			// Local users may embed content in chat
 			const { body } = await callv3API('post', `/chats/${roomId}`, {
 				roomId: roomId,
 				message: 'local <iframe src="https://www.youtube.com/embed/xyz"></iframe> embed',
 			}, 'foo');
 			assert.ok(body.response.content.includes('iframe'), `local iframe should be kept: ${body.response.content}`);
+		});
+
+		it('should neutralize same-origin iframe src in local chat messages', async () => {
+			// Framing this site is never useful, only a clickjacking vector
+			const { body } = await callv3API('post', `/chats/${roomId}`, {
+				roomId: roomId,
+				message: 'local <iframe src="/admin"></iframe> embed',
+			}, 'foo');
+			assert.ok(!body.response.content.includes('/admin'), `same-origin iframe src must be neutralized: ${body.response.content}`);
 		});
 
 		it('should fail to mark read with invalid data', async () => {

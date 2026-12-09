@@ -208,9 +208,7 @@ module.exports = function (Messaging) {
 		if (message.system) {
 			return await tx.translate(posts.sanitize(message.content), userLang);
 		} else if (!utils.isNumber(message.mid)) {
-			// Remote (federated) message: untrusted content, so strip framing
-			// tags (iframe/embed) that could clickjack same-origin pages
-			return posts.sanitizeUntrusted(message.content);
+			return posts.sanitize(message.content);
 		}
 
 		return await Messaging.parse(message.content, message.fromuid, uid, roomId, isNew);
