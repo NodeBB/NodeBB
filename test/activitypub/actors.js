@@ -824,6 +824,7 @@ describe('Controllers', () => {
 		let uid;
 		let topicData;
 		let replyPid;
+		let replyPid2;
 
 		before(async () => {
 			({ cid } = await categories.create({ name: utils.generateUUID().slice(0, 8) }));
@@ -836,6 +837,7 @@ describe('Controllers', () => {
 				content: 'Lorem ipsum dolor sit amet',
 			}));
 			({ pid: replyPid } = await topics.reply({ uid, tid: topicData.tid, content: 'A reply post' }));
+			({ pid: replyPid2 } = await topics.reply({ uid, tid: topicData.tid, content: 'Another reply post' }));
 		});
 
 		it('should 308 redirect index 1 to the main post', async () => {
@@ -858,6 +860,17 @@ describe('Controllers', () => {
 			});
 			assert.strictEqual(response.statusCode, 308);
 			assert.strictEqual(response.headers.location, `${nconf.get('url')}/post/${replyPid}`);
+		});
+
+		it('should 308 redirect index 3 to the second reply post', async () => {
+			const { response } = await request.get(`${nconf.get('url')}/topic/${topicData.slug}/3`, {
+				headers: {
+					Accept: 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"',
+				},
+				redirect: 'manual',
+			});
+			assert.strictEqual(response.statusCode, 308);
+			assert.strictEqual(response.headers.location, `${nconf.get('url')}/post/${replyPid2}`);
 		});
 
 		it('should 404 for an out-of-range index', async () => {

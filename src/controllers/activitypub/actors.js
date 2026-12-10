@@ -260,8 +260,12 @@ Actors.topicPost = async function (req, res) {
 		return res.sendStatus(404); // non-numeric / 'unread' / < 1
 	}
 
-	const pids = await topics.getPids(req.params.tid);
-	const pid = pids[postIndex - 1];
+	let pid;
+	if (postIndex === 1) {
+		pid = await topics.getTopicField(req.params.tid, 'mainPid');
+	} else {
+		[pid] = await db.getSortedSetRange(`tid:${req.params.tid}:posts`, postIndex - 2, postIndex - 2);
+	}
 	if (!pid) {
 		return res.sendStatus(404); // out of range
 	}
