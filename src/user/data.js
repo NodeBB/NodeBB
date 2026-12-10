@@ -67,7 +67,8 @@ module.exports = function (User) {
 	let iconBackgrounds;
 
 	User.reloadCustomFieldWhitelist = async () => {
-		customFieldWhiteList = await User.customFields.getKeys();
+		const keys = await User.customFields.getKeys();
+		customFieldWhiteList = keys.concat(keys.map(key => `verified:${key}`)); // XFN verification timestamps
 	};
 
 	User.getUserFieldWhitelist = async function () {
@@ -281,6 +282,11 @@ module.exports = function (User) {
 			// Parse fullnameEmoji from JSON
 			if (user.hasOwnProperty('fullnameEmoji')) {
 				user.fullnameEmoji = user.fullnameEmoji ? JSON.parse(String(user.fullnameEmoji)) : [];
+			}
+
+			// Parse apType (comma-joined AP actor types) into an array
+			if (user.hasOwnProperty('apType')) {
+				user.apType = user.apType ? String(user.apType).split(',') : [];
 			}
 
 			if (user.hasOwnProperty('username')) {

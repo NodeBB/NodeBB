@@ -538,10 +538,14 @@ describe('Messaging Library', () => {
 			await db.sortedSetAdd('users:online', Date.now() - ((meta.config.onlineCutoff * 60000) + 50000), mocks.users.herp.uid);
 
 			await callv3API('post', `/chats/${roomId}`, { roomId: roomId, message: 'second chat message **bold** text' }, 'foo');
-			await sleep(3000);
-			const data = await User.notifications.get(mocks.users.herp.uid);
-			assert(data.unread[0]);
-			const notification = data.unread[0];
+			// herp has unread notifications from earlier tests in this file, so wait for the one for this room specifically
+			const isThisRoom = (n) => n.nid.startsWith(`chat_${roomId}_${mocks.users.foo.uid}_`);
+			const data = await helpers.waitFor(async () => {
+				const notifs = await User.notifications.get(mocks.users.herp.uid);
+				return notifs.unread.some(isThisRoom) ? notifs : undefined;
+			});
+			const notification = data.unread.find(isThisRoom);
+			assert(notification);
 			assert.strictEqual(notification.bodyShort, `New message in <strong>Room ${roomId}</strong>`);
 			assert(notification.nid.startsWith(`chat_${roomId}_${mocks.users.foo.uid}_`));
 			assert.strictEqual(notification.path, `${nconf.get('relative_path')}/chats/${roomId}`);
@@ -556,6 +560,71 @@ describe('Messaging Library', () => {
 			const normalMessages = messages.filter(message => !message.system);
 			assert.equal(normalMessages[0].roomId, roomId);
 			assert.equal(normalMessages[0].fromuid, mocks.users.foo.uid);
+		});
+
+		it('should neutralize same-origin framing tags in remote (federated) chat messages', async () => {
+			// A remote message has a non-numeric (URL) mid and its raw HTML
+			// content must not be able to frame same-origin pages (CWE-601)
+			const remoteMid = `https://remote.example.org/notes/${utils.generateUUID()}`;
+			const content = 'hello <iframe src="/admin"></iframe> and <embed src="/login"> world';
+			await db.setObject(`message:${remoteMid}`, {
+				mid: remoteMid,
+				content,
+				timestamp: Date.now(),
+				fromuid: mocks.users.baz.uid,
+				roomId: roomId,
+			});
+			await Messaging.addMessageToRoom(roomId, remoteMid, Date.now());
+			try {
+				const messages = await Messaging.getMessagesData([remoteMid], mocks.users.foo.uid, roomId, false);
+				assert.strictEqual(messages.length, 1);
+				assert.ok(!messages[0].content.includes('/admin'), `same-origin iframe src must be neutralized: ${messages[0].content}`);
+				assert.ok(!messages[0].content.includes('/login'), `same-origin embed src must be neutralized: ${messages[0].content}`);
+				assert.ok(messages[0].content.includes('hello'), 'text content should be preserved');
+			} finally {
+				await db.delete(`message:${remoteMid}`);
+				await db.sortedSetRemove(`chat:room:${roomId}:mids`, remoteMid);
+			}
+		});
+
+		it('should keep cross-origin iframes in remote (federated) chat messages', async () => {
+			// Legitimate embeds (e.g. video) from remote actors must keep working
+			const remoteMid = `https://remote.example.org/notes/${utils.generateUUID()}`;
+			const content = 'video <iframe src="https://www.youtube.com/embed/xyz"></iframe> embed';
+			await db.setObject(`message:${remoteMid}`, {
+				mid: remoteMid,
+				content,
+				timestamp: Date.now(),
+				fromuid: mocks.users.baz.uid,
+				roomId: roomId,
+			});
+			await Messaging.addMessageToRoom(roomId, remoteMid, Date.now());
+			try {
+				const messages = await Messaging.getMessagesData([remoteMid], mocks.users.foo.uid, roomId, false);
+				assert.strictEqual(messages.length, 1);
+				assert.ok(messages[0].content.includes('youtube.com/embed/xyz'), `cross-origin iframe should be kept: ${messages[0].content}`);
+			} finally {
+				await db.delete(`message:${remoteMid}`);
+				await db.sortedSetRemove(`chat:room:${roomId}:mids`, remoteMid);
+			}
+		});
+
+		it('should keep cross-origin iframes in local chat messages', async () => {
+			// Local users may embed content in chat
+			const { body } = await callv3API('post', `/chats/${roomId}`, {
+				roomId: roomId,
+				message: 'local <iframe src="https://www.youtube.com/embed/xyz"></iframe> embed',
+			}, 'foo');
+			assert.ok(body.response.content.includes('iframe'), `local iframe should be kept: ${body.response.content}`);
+		});
+
+		it('should neutralize same-origin iframe src in local chat messages', async () => {
+			// Framing this site is never useful, only a clickjacking vector
+			const { body } = await callv3API('post', `/chats/${roomId}`, {
+				roomId: roomId,
+				message: 'local <iframe src="/admin"></iframe> embed',
+			}, 'foo');
+			assert.ok(!body.response.content.includes('/admin'), `same-origin iframe src must be neutralized: ${body.response.content}`);
 		});
 
 		it('should fail to mark read with invalid data', async () => {
@@ -994,12 +1063,12 @@ describe('Messaging Library', () => {
 			});
 
 			it('should succeed for global moderators', async () => {
-				await Groups.join(['Global Moderators'], mocks.users.baz.uid);
+				await Groups.join([Groups.GLOBAL_MODERATORS], mocks.users.baz.uid);
 
 				await callv3API('delete', `/chats/${roomId}/messages/${mid2}/state`, {}, 'baz');
 				await callv3API('post', `/chats/${roomId}/messages/${mid2}`, {}, 'baz');
 
-				await Groups.leave(['Global Moderators'], mocks.users.baz.uid);
+				await Groups.leave([Groups.GLOBAL_MODERATORS], mocks.users.baz.uid);
 			});
 		});
 	});

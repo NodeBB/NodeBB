@@ -30,9 +30,9 @@ postsController.redirectToPost = async function (req, res, next) {
 	if (!req.loggedIn && meta.config.activitypubEnabled && !res.locals.isAPI && !utils.isNumber(pid)) {
 		return helpers.redirect(res, `/outgoing?url=${encodeURIComponent(pid)}`);
 	}
-
+	const tid = await posts.getPostField(pid, 'tid');
 	const [canRead, path] = await Promise.all([
-		privileges.posts.can('topics:read', pid, req.uid),
+		privileges.topics.canRead(tid, req.uid),
 		posts.generatePostPath(pid, req.uid),
 	]);
 	if (!path || !canRead) {

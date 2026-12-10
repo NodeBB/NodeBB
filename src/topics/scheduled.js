@@ -48,7 +48,7 @@ async function postTids(tids) {
 	await Promise.all(topicsData.map(t => topics.updateLastPostTimeFromLastPid(t.tid)));
 
 	await Promise.all([
-		sendNotifications(uids, topicsData),
+		sendNotifications(topicsData),
 		updateUserLastposttimes(uids, topicsData),
 		updateGroupPosts(topicsData),
 	]);
@@ -112,31 +112,30 @@ async function unpin(tid, topicData) {
 	]);
 }
 
-async function sendNotifications(uids, topicsData) {
-	const userData = await user.getUsersData(uids);
-	const uidToUserData = Object.fromEntries(uids.map((uid, idx) => [uid, userData[idx]]));
+async function sendNotifications(topicsData) {
+	const postsData = await posts.getPostsData(topicsData.map(t => t && t.mainPid));
+	const topicsAndPosts = topicsData.map((topic, idx) => ({
+		topic,
+		post: postsData[idx],
+	})).filter(({ topic, post }) => topic && post);
 
-	let postsData = await posts.getPostsData(topicsData.map(t => t && t.mainPid));
-	topicsData = topicsData.filter((t, i) => t && postsData[i]);
-	postsData = postsData.filter(Boolean);
-	postsData = await Promise.all(postsData.map(p => posts.parsePost(p)));
-	postsData.forEach((postData, idx) => {
-		if (postData) {
-			postData.user = uidToUserData[topicsData[idx].uid];
-			postData.topic = topicsData[idx];
-		}
+	await Promise.all(topicsAndPosts.map(({ post }) => posts.parsePost(post)));
+
+	const notifications = topicsAndPosts.map(({ topic, post }) => {
+		post.topic = { ...topic };
+		post.isMain = true;
+		topic.mainPost = { ...post };
+		return { topic, post };
 	});
 
-	await Promise.all(topicsData.map(
-		(t, idx) => user.notifications.sendTopicNotificationToFollowers(t.uid, t, postsData[idx])
-	).concat(
-		topicsData.map(
-			(t, idx) => socketHelpers.notifyNew(t.uid, 'newTopic', { posts: [postsData[idx]], topic: t })
-		)
-	));
+	await Promise.all(notifications.flatMap(({ topic, post }) => [
+		user.notifications.sendTopicNotificationToFollowers(topic.uid, topic, post),
+		socketHelpers.notifyNew(topic.uid, 'newTopic', { posts: [post], topic }),
+	]));
+
 	plugins.hooks.fire('action:topics.scheduled.notify', {
-		posts: postsData,
-		topics: topicsData,
+		posts: notifications.map(({ post }) => post),
+		topics: notifications.map(({ topic }) => topic),
 	});
 }
 

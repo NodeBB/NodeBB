@@ -3,7 +3,7 @@
 	"dashboard/overview": "Oversikt",
 	"dashboard/logins": "Innlogginger",
 	"dashboard/users": "Brukere",
-	"dashboard/topics": "Tråder",
+	"dashboard/topics": "Innlegg",
 	"dashboard/searches": "Søk",
 	"section-general": "Generelt",
 
@@ -13,7 +13,7 @@
 	"manage/tags": "Emneord",
 	"manage/users": "Brukere",
 	"manage/admins-mods": "Administratorer og moderatorer",
-	"manage/api": "API Access",
+	"manage/api": "API-tilgang",
 	"manage/registration": "Registreringskø",
 	"manage/flagged-content": "Flagget innhold",
 	"manage/post-queue": "Innleggskø",
@@ -39,11 +39,12 @@
 	"settings/tags": "Emneord",
 	"settings/notifications": "Varsler",
 	"settings/api": "API-tilgang",
-	"settings/activitypub": "Føderasjon (ActivityPub)",
+	"settings/activitypub": "Føderering (ActivityPub)",
 	"settings/sounds": "Lyder",
 	"settings/social": "Sosialt",
 	"settings/cookies": "Informasjonskapsler",
 	"settings/web-crawler": "Nettleser",
+	"settings/meta-tags": "Metatagger",
 	"settings/sockets": "Sockets",
 	"settings/advanced": "Avansert",
 
@@ -54,7 +55,7 @@
 	"federation/content": "Innhold",
 	"federation/rules": "Kategorisering",
 	"federation/relays": "Relays/Videresendingstjenester",
-	"federation/hashtags": "Hashtags",
+	"federation/hashtags": "Emneknagger",
 	"federation/pruning": "Lagring",
 	"federation/safety": "Tillit og sikkerhet",
 	"federation/analytics": "Statistikk",
@@ -67,13 +68,13 @@
 
 	"section-extend": "Utvidelser",
 	"extend/plugins": "Tillegg",
-	"extend/widgets": "Widgets",
+	"extend/widgets": "Widgeter",
 	"extend/rewards": "Belønninger",
 
 	"section-social-auth": "Sosial autentisering",
 
-	"section-plugins": "Plugins",
-	"extend/plugins.install": "Installer plugins",
+	"section-plugins": "Tillegg",
+	"extend/plugins.install": "Installer tillegg",
 
 	"section-advanced": "Avansert",
 	"advanced/database": "Database",
@@ -83,13 +84,13 @@
 	"advanced/errors": "Feil",
 	"advanced/cache": "Buffer",
 	"advanced/jobs": "Oppgaver",
-	"development/logger": "Logger",
+	"development/logger": "Logging",
 	"development/info": "Info",
 
 	"rebuild-and-restart-forum": "Gjenoppbygg og restart forum",
 	"rebuild-and-restart": "Gjenoppbygg og restart",
 	"restart-forum": "Restart forum",
-	"restart": "Restart",
+	"restart": "Start på nytt",
 	"logout": "Logg ut",
 	"view-forum": "Vis forum",
 

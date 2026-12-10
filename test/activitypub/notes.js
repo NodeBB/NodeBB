@@ -13,6 +13,7 @@ const posts = require('../../src/posts');
 const topics = require('../../src/topics');
 const api = require('../../src/api');
 const activitypub = require('../../src/activitypub');
+const privileges = require('../../src/privileges');
 const utils = require('../../src/utils');
 
 const helpers = require('./helpers');
@@ -44,6 +45,49 @@ describe('Notes', () => {
 
 				const exists = await topics.exists(tid);
 				assert(exists);
+			});
+
+			it('should create a locked topic when the remote context is locked', async () => {
+				const contextUrl = `${helpers.mocks._baseUrl}/context/${utils.generateUUID()}`;
+				const { id: noteId } = helpers.mocks.note({ context: contextUrl });
+				activitypub._cache.set(`0;${contextUrl}`, {
+					'@context': 'https://www.w3.org/ns/activitystreams',
+					id: contextUrl,
+					type: 'OrderedCollection',
+					orderedItems: [noteId],
+					locked: true,
+				});
+
+				const assertion = await activitypub.notes.assert(0, noteId, { skipChecks: true });
+				assert(assertion);
+
+				const { tid, count } = assertion;
+				assert(tid);
+				assert.strictEqual(count, 1);
+
+				const locked = await topics.getTopicField(tid, 'locked');
+				assert.strictEqual(locked, 1);
+			});
+
+			it('should create an unlocked topic when the remote context is not locked', async () => {
+				const contextUrl = `${helpers.mocks._baseUrl}/context/${utils.generateUUID()}`;
+				const { id: noteId } = helpers.mocks.note({ context: contextUrl });
+				activitypub._cache.set(`0;${contextUrl}`, {
+					'@context': 'https://www.w3.org/ns/activitystreams',
+					id: contextUrl,
+					type: 'OrderedCollection',
+					orderedItems: [noteId],
+					locked: false,
+				});
+
+				const assertion = await activitypub.notes.assert(0, noteId, { skipChecks: true });
+				assert(assertion);
+
+				const { tid } = assertion;
+				assert(tid);
+
+				const locked = await topics.getTopicField(tid, 'locked');
+				assert.ok(!locked);
 			});
 
 			it('should assert if the cc property is missing', async () => {
@@ -322,6 +366,8 @@ describe('Notes', () => {
 
 			before(async () => {
 				recipientUid = await user.create({ username: utils.generateUUID().slice(0, 8) });
+				//  this file run in isolation would fail due to missing priv. granting it here
+				await privileges.global.give(['groups:chat'], 'fediverse');
 			});
 
 			it('should NOT create a new topic or post when asserting a private note', async () => {

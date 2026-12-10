@@ -233,6 +233,54 @@ describe('Topic\'s', () => {
 			assert.strictEqual(replyResult.body.response.user.username, '[[global:guest]]');
 		});
 
+		it('should ignore _activitypub in the request body', async () => {
+			const categoryObj = await categories.create({
+				name: 'Test Category',
+				description: 'Test category created by testing script',
+			});
+			await privileges.categories.give(['groups:topics:create'], categoryObj.cid, 'guests');
+			await privileges.categories.give(['groups:topics:reply'], categoryObj.cid, 'guests');
+
+			const jar = request.jar();
+			const result = await helpers.request('post', `/api/v3/topics`, {
+				body: {
+					title: 'just a title',
+					cid: categoryObj.cid,
+					content: ':pwned: hello world',
+					_activitypub: {
+						tag: [{
+							type: 'Emoji',
+							name: 'pwned',
+							icon: { url: 'https://example.com/emoji.png', mediaType: 'image/png' },
+						}],
+					},
+				},
+				jar: jar,
+				json: true,
+			});
+
+			assert.strictEqual(result.body.status.code, 'ok');
+			// The _activitypub field must not reach Posts.create, so no emoji rendering occurs
+			assert.strictEqual(result.body.response.mainPost.content, ':pwned: hello world');
+			assert.ok(!result.body.response.mainPost.content.includes('<img'));
+
+			const replyResult = await helpers.request('post', `/api/v3/topics/${result.body.response.tid}`, {
+				body: {
+					content: ':pwned: hello world',
+					_activitypub: {
+						tag: [{
+							type: 'Emoji',
+							name: 'pwned',
+							icon: { url: 'https://example.com/emoji.png', mediaType: 'image/png' },
+						}],
+					},
+				},
+				jar: jar,
+			});
+			assert.strictEqual(replyResult.body.response.content, ':pwned: hello world');
+			assert.ok(!replyResult.body.response.content.includes('<img'));
+		});
+
 		it('should post a topic/reply as guest with handle if guest group has privileges', async () => {
 			const categoryObj = await categories.create({
 				name: 'Test Category',
@@ -788,12 +836,12 @@ describe('Topic\'s', () => {
 			});
 			const tid1 = topic1.topicData.tid;
 			const globalModUid = await User.create({ username: 'global mod' });
-			await groups.join('Global Moderators', globalModUid);
-			await privileges.categories.rescind(['groups:purge'], categoryObj.cid, 'Global Moderators');
+			await groups.join(groups.GLOBAL_MODERATORS, globalModUid);
+			await privileges.categories.rescind(['groups:purge'], categoryObj.cid, groups.GLOBAL_MODERATORS);
 			try {
 				await apiTopics.purge({ uid: globalModUid }, { tids: [tid1], cid: categoryObj.cid });
 			} catch (err) {
-				assert.equal(err.message, '[[error:no-privileges]]');
+				assert.equal(err.message, '[[error:no-topic]]');
 				await privileges.categories.give(['groups:purge'], categoryObj.cid, 'Global Moderators');
 				return;
 			}
@@ -855,7 +903,7 @@ describe('Topic\'s', () => {
 			try {
 				await apiTopics.restore({ uid: fooUid }, { tids: [result.topicData.tid], cid: categoryObj.cid });
 			} catch (err) {
-				return assert.strictEqual(err.message, '[[error:no-privileges]]');
+				return assert.strictEqual(err.message, '[[error:no-topic]]');
 			}
 			assert(false);
 		});
@@ -1305,6 +1353,20 @@ describe('Topic\'s', () => {
 			);
 		});
 
+		it('should fail with no-topic for topics that cannot be read', async () => {
+			const category = await categories.create({ name: 'private read category' });
+			await privileges.categories.rescind(['groups:topics:read'], category.cid, 'registered-users');
+			const { topicData } = await topics.post({ uid: adminUid, title: 'private topic', content: 'private content', cid: category.cid });
+			await assert.rejects(
+				apiTopics.markRead({ uid: uid }, { tid: topicData.tid }),
+				{ message: '[[error:no-topic]]' }
+			);
+			await assert.rejects(
+				apiTopics.markUnread({ uid: uid }, { tid: topicData.tid }),
+				{ message: '[[error:no-topic]]' }
+			);
+		});
+
 		it('should mark topic unread', async () => {
 			await apiTopics.markUnread({ uid: adminUid }, { tid });
 			const hasRead = await topics.hasReadTopic(tid, adminUid);
@@ -1339,8 +1401,10 @@ describe('Topic\'s', () => {
 		it('should mark topic notifications read', async () => {
 			await apiTopics.follow({ uid: adminUid }, { tid: tid });
 			const data = await topics.reply({ uid: uid, timestamp: Date.now(), content: 'some content', tid: tid });
-			await sleep(2500);
-			let count = await User.notifications.getUnreadCount(adminUid);
+			let count = await helpers.waitFor(async () => {
+				const c = await User.notifications.getUnreadCount(adminUid);
+				return c === 1 ? c : undefined;
+			});
 			assert.strictEqual(count, 1);
 			await socketTopics.markTopicNotificationsRead({ uid: adminUid }, [tid]);
 			count = await User.notifications.getUnreadCount(adminUid);
@@ -1473,6 +1537,8 @@ describe('Topic\'s', () => {
 
 			const unreadTids = await topics.getUnreadTids({ cid: 0, uid: uid });
 
+			// Give the async notification job time to run, then confirm the
+			// deleted topic's tid never appears as unread
 			await sleep(2000);
 			const [_unreadTids, topicData] = await Promise.all([
 				topics.getUnreadTids({ cid: 0, uid: uid }),
@@ -1992,6 +2058,16 @@ describe('Topic\'s', () => {
 			} catch (err) {
 				assert.equal(err.message, '[[error:no-topic]]');
 			}
+		});
+
+		it('should error with no-topic for topics the user cannot read', async () => {
+			const category = await categories.create({ name: 'unreadable follow category' });
+			await privileges.categories.rescind(['groups:topics:read'], category.cid, 'registered-users');
+			const { topicData } = await topics.post({ uid: adminUid, title: 'hidden topic', content: 'hidden content', cid: category.cid });
+			await assert.rejects(
+				apiTopics.follow({ uid: followerUid }, { tid: topicData.tid }),
+				{ message: '[[error:no-topic]]' }
+			);
 		});
 
 		it('should follow topic', (done) => {
@@ -2537,7 +2613,7 @@ describe('Topic\'s', () => {
 				content: 'This topic should be federated',
 			};
 			await apiTopics.create({ uid: adminUid }, normalTopic);
-			await wait(50);
+			await wait(250);
 			assert.strictEqual(activitypub._sent.size, 1);
 			const sent = Array.from(activitypub._sent.values()).pop();
 			assert.strictEqual(sent.payload.type, 'Create');
@@ -2564,7 +2640,7 @@ describe('Topic\'s', () => {
 				timestamp: new Date(Date.now() + 86400000).getTime(),
 			};
 			await apiTopics.create({ uid: adminUid }, scheduledTopic);
-			await wait(50);
+			await wait(250);
 			assert.strictEqual(activitypub._sent.size, 0);
 		});
 
@@ -2825,6 +2901,81 @@ describe('Topic\'s', () => {
 			assert(score < Date.now(), 'Post in cid:<cid>:pids has wrong score, it should not be in the future');
 		});
 	});
+
+	describe('restricted topic existence', () => {
+		// Endpoints must respond identically to a topic the caller cannot read
+		// as they do to a topic that does not exist, so that restricted topic ids
+		// cannot be enumerated.
+		let privCid;
+		let restrictedTid;
+		let restrictedPid;
+		let fooUid;
+		let fooJar;
+
+		const missingTid = Number.MAX_SAFE_INTEGER;
+
+		before(async () => {
+			privCid = (await categories.create({
+				name: 'Restricted Topic Category',
+				description: 'category hidden from guests and regular users',
+				slug: 'restricted-topic-category',
+			})).cid;
+			await privileges.categories.rescind(['groups:topics:read'], privCid, 'guests');
+			await privileges.categories.rescind(['groups:topics:read'], privCid, 'registered-users');
+
+			fooUid = await User.create({ username: 'restrictedfoo', password: '12345678' });
+			fooJar = (await helpers.loginUser('restrictedfoo', '12345678')).jar;
+
+			const posted = await topics.post({
+				uid: adminUid, cid: privCid, title: 'restricted topic', content: 'restricted content',
+			});
+			restrictedTid = posted.topicData.tid;
+			restrictedPid = posted.postData.pid;
+			// replies populate diffs/voters paths, and keep the main post from being the last post
+			await topics.reply({ uid: adminUid, tid: restrictedTid, content: 'restricted reply' });
+		});
+
+		const probes = [
+			['get', p => `/api/v3/topics/${p}`],
+			['get', p => `/api/v3/topics/${p}/thumbs`],
+			['get', p => `/api/v3/topics/${p}/events`],
+			['get', p => `/api/v3/topics/${p}/crossposts`],
+			['post', p => `/api/v3/topics/${p}`, { body: { content: 'a reply' } }],
+			['put', p => `/api/v3/topics/${p}/pin`],
+			['delete', p => `/api/v3/topics/${p}/pin`],
+			['put', p => `/api/v3/topics/${p}/lock`],
+			['delete', p => `/api/v3/topics/${p}/lock`],
+			['put', p => `/api/v3/topics/${p}/follow`],
+			['delete', p => `/api/v3/topics/${p}/follow`],
+			['put', p => `/api/v3/topics/${p}/read`],
+			['delete', p => `/api/v3/topics/${p}/read`],
+			['put', p => `/api/v3/topics/${p}/bump`],
+			['put', p => `/api/v3/topics/${p}/move`, () => ({ body: { cid: categoryObj.cid } })],
+			['put', p => `/api/v3/topics/${p}/state`],
+			['delete', p => `/api/v3/topics/${p}/state`],
+			['delete', p => `/api/v3/topics/${p}`],
+			['post', p => `/api/v3/topics/${p}/thumbs`],
+			['delete', p => `/api/v3/topics/${p}/thumbs`, { body: { path: '/files/nonexistent.png' } }],
+			['put', p => `/api/v3/topics/${p}/thumbs/order`, { body: { path: 'x', order: 0 } }],
+			['put', p => `/api/v3/topics/${p}/tags`, { body: { tags: [] } }],
+			['patch', p => `/api/v3/topics/${p}/tags`, { body: { tags: [] } }],
+			['delete', p => `/api/v3/topics/${p}/tags`],
+		];
+
+		for (const [method, path, extra] of probes) {
+			for (const who of ['guest', 'logged in']) {
+				it(`${method.toUpperCase()} ${path(':id')} (${who})`, async () => {
+					const opts = typeof extra === 'function' ? extra() : { ...extra };
+					if (who === 'logged in') {
+						opts.jar = fooJar;
+					}
+					const restricted = await helpers.statusCode(method, path(restrictedTid), opts);
+					const missing = await helpers.statusCode(method, path(missingTid), opts);
+					assert.strictEqual(restricted, missing, `restricted=${restricted} missing=${missing}`);
+				});
+			}
+		}
+	});
 });
 
 describe('Topics\'', async () => {
@@ -2837,6 +2988,91 @@ describe('Topics\'', async () => {
 	it('subfolder tests', () => {
 		files.forEach((filePath) => {
 			require(filePath);
+		});
+	});
+});
+
+describe('Post queue crosspost bypass', () => {
+	let cid;
+	let tid;
+	let guestJar;
+	let previousPostQueue;
+
+	before(async () => {
+		previousPostQueue = meta.config.postQueue;
+		meta.config.postQueue = 1;
+		({ cid } = await categories.create({ name: 'Crosspost Bypass ' + utils.generateUUID().slice(0, 6) }));
+		const adminUid = await User.create({ username: 'xpost-admin-' + utils.generateUUID().slice(0, 6), password: 'testpassword' });
+		await groups.join('administrators', adminUid);
+		const { topicData } = await topics.post({ uid: adminUid, cid, title: 'Reply target topic', content: 'A topic to reply to for the bypass tests.' });
+		tid = topicData.tid;
+		guestJar = request.jar();
+	});
+
+	after(() => {
+		meta.config.postQueue = previousPostQueue;
+	});
+
+	beforeEach(async () => {
+		const ids = await db.getSortedSetRange('post:queue', 0, -1);
+		await Promise.all(ids.map((id) => db.delete(`post:queue:${id}`)));
+		await db.delete('post:queue');
+	});
+
+	it('should not let a guest queue a crosspost through the create route', async () => {
+		const result = await helpers.request('post', '/api/v3/topics', {
+			body: { title: 'Bypass attempt', cid, content: 'A perfectly ordinary content string', crosspostCid: 5 },
+			jar: guestJar,
+		});
+		assert.strictEqual(result.response.statusCode, 403);
+		assert.strictEqual((await db.getSortedSetRange('post:queue', 0, -1)).length, 0);
+	});
+
+	it('should not let a guest queue a crosspost through the reply route', async () => {
+		const result = await helpers.request('post', `/api/v3/topics/${tid}`, {
+			body: { content: 'A reply attempt carrying a crosspostCid', crosspostCid: 5 },
+			jar: guestJar,
+		});
+		assert.strictEqual(result.response.statusCode, 403);
+		assert.strictEqual((await db.getSortedSetRange('post:queue', 0, -1)).length, 0);
+	});
+
+	it('should still run content validation on the queued path', async () => {
+		const result = await helpers.request('post', '/api/v3/topics', {
+			body: { title: 'Valid title here', cid, content: 'x', crosspostCid: 5 },
+			jar: guestJar,
+		});
+		assert.strictEqual(result.response.statusCode, 400);
+		assert.strictEqual((await db.getSortedSetRange('post:queue', 0, -1)).length, 0);
+	});
+
+	describe('with topics:create granted to guests', () => {
+		beforeEach(() => privileges.categories.give(['groups:topics:create'], cid, 'guests'));
+		afterEach(() => privileges.categories.rescind(['groups:topics:create'], cid, 'guests'));
+
+		it('should queue a guest topic as a topic and strip crosspostCid', async () => {
+			const result = await helpers.request('post', '/api/v3/topics', {
+				body: { title: 'A queued topic', cid, content: 'A perfectly ordinary content string', crosspostCid: 5 },
+				jar: guestJar,
+			});
+			assert.strictEqual(result.response.statusCode, 202);
+			assert.strictEqual(result.body.response.queued, true);
+			assert.strictEqual(result.body.response.type, 'topic');
+			const item = await db.getObject(`post:queue:${result.body.response.id}`);
+			assert.strictEqual(item.type, 'topic');
+			assert.strictEqual(JSON.parse(item.data).crosspostCid, undefined);
+		});
+
+		it('should ignore junk crosspostCid values on the create route', async () => {
+			for (const junk of [-1, 'xyz', { a: 1 }, [1, 2], true, null]) {
+				// eslint-disable-next-line no-await-in-loop
+				const result = await helpers.request('post', '/api/v3/topics', {
+					body: { title: 'Junk crosspost', cid, content: 'A perfectly ordinary content string', crosspostCid: junk },
+					jar: guestJar,
+				});
+				assert.strictEqual(result.response.statusCode, 202);
+				assert.strictEqual(result.body.response.type, 'topic');
+			}
 		});
 	});
 });

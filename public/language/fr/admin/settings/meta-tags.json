@@ -1,0 +1,8 @@
+{
+	"custom-tags": "Balises meta personnalisées",
+	"description": "Ajoutez des balises <code>&lt;meta&gt;</code> globales à chaque page. Elles sont ajoutées aux balises par défaut et peuvent être remplacées page par page. Les balises spécifiques à une page ont la priorité sur celles définies ici. Les clés Open Graph (par ex. <code>og:title</code>) utilisent l'attribut <code>property</code>, toutes les autres utilisent <code>name</code>.",
+	"key": "Clé",
+	"content": "Contenu",
+	"remove": "Supprimer",
+	"add-tag": "Ajouter une balise"
+}

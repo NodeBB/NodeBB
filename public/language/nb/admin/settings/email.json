@@ -8,14 +8,14 @@
 	"confirmation-settings": "Bekreftelsesinnstillinger",
 	"confirmation.expiry": "Antall timer lenken for e-postbekreftelse er gyldig",
 
-	"smtp-transport": "SMTP Transport",
+	"smtp-transport": "SMTP-transport",
 	"smtp-transport.enabled": "Aktiver SMTP Transport",
 	"smtp-transport-help": "Du kan velge fra en liste over kjente tjenester eller legge inn en egendefinert.",
 	"smtp-transport.service": "Velg en tjeneste",
 	"smtp-transport.service-custom": "Egendefinert tjeneste",
 	"smtp-transport.service-help": "Velg et tjenestenavn ovenfor for å bruke kjent informasjon. Alternativt kan du velge «Egendefinert tjeneste» og fylle inn detaljene nedenfor.",
 	"smtp-transport.gmail-warning1": "Hvis du bruker GMail som e-postleverandør, må du generere et \"App-passord\" for at NodeBB skal kunne autentisere seg. Du kan generere dette på <a href=\"https://myaccount.google.com/apppasswords\">App-passord <i class=\"fa fa-external-link\"></i></a>-siden.",
-	"smtp-transport.gmail-warning2": "For mer informasjon om dette, <a href=\"https://nodemailer.com/usage/using-gmail/\">se denne NodeMailer-artikkelen <i class=\"fa fa-external-link\"></i></a>. Et alternativ kan være å bruke en tredjeparts e-posttjeneste som SendGrid eller Mailgun. <a href=\"../extend/plugins\">Utforsk tilgjengelige plugins her</a>.",
+	"smtp-transport.gmail-warning2": "For mer informasjon om dette, <a href=\"https://nodemailer.com/usage/using-gmail/\">se denne NodeMailer-artikkelen <i class=\"fa fa-external-link\"></i></a>. Et alternativ kan være å bruke en tredjeparts e-posttjeneste som SendGrid eller Mailgun. <a href=\"../extend/plugins\">Utforsk tilgjengelige tillegg her</a>.",
 	"smtp-transport.auto-enable-toast": "Det ser ut som at du konfigurerer en SMTP transport. Vi skrudde på «SMTP Transport»-alternativet for deg.",
 	"smtp-transport.host": "SMTP-vert",
 	"smtp-transport.port": "SMTP-port",
@@ -32,7 +32,7 @@
 	"smtp-transport.allow-self-signed-help": "Hvis du aktiverer denne innstillingen, kan du bruke selvsignerte eller ugyldige TLS-sertifikater.",
 	"smtp-transport.test-success": "SMTP-testepost ble sendt.",
 
-	"template": "Endre e-postmal",
+	"template": "Rediger e-postmal",
 	"template.select": "Velg e-postmal",
 	"template.revert": "Gjenopprett til original",
 	"test-smtp-settings": "Test SMTP-innstillinger",
@@ -42,7 +42,7 @@
 	"testing.send": "Send test-e-post",
 	"testing.send-help-plugin": "1\"%1\"1 vil bli brukt til å sende testeposter.",
 	"testing.send-help-smtp": "SMTP-transport er aktivert og vil bli brukt til å sende e-poster.",
-	"testing.send-help-no-plugin": "Ingen e-postutvidelse er installert for sending av e-poster. Nodemailer vil bli brukt som standard.",
+	"testing.send-help-no-plugin": "Ingen e-posttillegg er installert for sending av e-poster. Nodemailer vil bli brukt som standard.",
 	"testing.send-help": "Testeposten blir sendt til e-postadressen til brukeren som er logget inn, med de lagrede innstillingene på denne siden.",
 	"subscriptions": "E-postsammendrag",
 	"subscriptions.disable": "Deaktiver e-postsammendrag",
@@ -56,5 +56,6 @@
 	"include-unverified-warning": "Som standard er brukernes e-postadresser bekreftet. <strong>Aktiver denne innstillingen på egen risiko</strong> &ndash; å sende e-post til ubekreftede adresser kan bryte regionale anti-spam-regler.",
 	"prompt": "Be brukere om å legge inn eller bekrefte e-posten sin",
 	"prompt-help": "Hvis en bruker mangler e-postadresse, eller e-postadressen ikke er bekreftet, vil en advarsel vises på skjermen. ",
-	"sendEmailToBanned": "Send e-post til brukere selv om de har blitt utestengt"
+	"sendEmailToBanned": "Send e-post til brukere selv om de har blitt utestengt",
+	"smtp-transport.custom-service": "Egendefinert tjeneste"
 }

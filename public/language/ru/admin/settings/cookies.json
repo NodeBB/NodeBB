@@ -10,6 +10,6 @@
 	"cookie-domain": "Домен для cookie сессии",
 	"max-user-sessions": "Максимальное количество сессий на пользователя",
 	"blank-default": "Оставьте пустым для настроек по умолчанию",
-	"revoke-all-sessions": "Revoke All Sessions",
-	"revoke-all-sessions-desc": "This will delete all sessions, you will be logged out and will have to login again!"
+	"revoke-all-sessions": "Завершить все сеансы",
+	"revoke-all-sessions-desc": "Будут удалены все сеансы, вы выйдете из системы, и нужно будет войти снова!"
 }

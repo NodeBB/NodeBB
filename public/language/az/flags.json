@@ -4,7 +4,7 @@
 	"reports": "Hesabatlar",
 	"first-reported": "İlk məlumat verilib",
 	"no-flags": "Yaşasın! Heç bir bayraq tapılmadı.",
-	"x-flags-found": "%1 bayraq(lar) tapıldı.",
+	"x-flags-found": "{count, plural, one {{count} flag found.} other {{count} flags found.}}",
 	"assignee": "Təyin edən",
 	"update": "Yenilə",
 	"updated": "Yenilənib",
@@ -61,6 +61,8 @@
 	"note-added": "Qeyd əlavə edildi",
 	"note-deleted": "Qeyd silindi",
 	"flag-deleted": "Bayraq silindi",
+	"registered-username": "Registered As",
+	"registered-email": "Registered With",
 
 	"history": "Hesab &amp; Bayraq tarixi",
 	"no-history": "Bayraq tarixçəsi yoxdur.",
@@ -95,10 +97,10 @@
 	"modal-confirm-rescind": "Hesabat ləğv edilsin?",
 
 	"bulk-actions": "Toplu hərəkətlər",
-	"bulk-resolve": "Bayrağ(lar)ı həll et",
-	"confirm-purge": "Bu bayraqları həmişəlik silmək istədiyinizə əminsiniz?",
+	"bulk-resolve": "Resolve Flags",
+	"confirm-purge": "{count, plural, one {Are you sure you want to permanently delete this flag?} other {Are you sure you want to permanently delete these flags?}}",
 	"purge-cancelled": "Bayraq təmizləmə ləğv edildi",
-	"bulk-purge": "Təmizləmə bayraq(lar)ı",
+	"bulk-purge": "Purge Flags",
 	"bulk-success": "%1 bayraq yeniləndi",
 	"flagged-timeago": "İşarələnmiş <span class=\"timeago\" title=\"%1\"></span>",
   	"auto-flagged": "[Avtomatik işarələnmiş] %1 mənfi səs aldı."

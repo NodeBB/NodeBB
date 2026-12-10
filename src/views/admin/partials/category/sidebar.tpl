@@ -4,7 +4,7 @@
 
 		<hr class="my-1"/>
 
-		{{{ if (template.name == "admin/manage/category") }}}
+		{{{ if ((template.name == "admin/manage/category") && canCopySettings) }}}
 		<button class="btn btn-ghost btn-sm d-flex gap-2 align-items-center copy-settings">
 			<i class="fa fa-fw fa-files-o text-primary"></i> {{tx("admin/manage/categories:copy-settings")}}
 		</button>

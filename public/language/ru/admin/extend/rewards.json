@@ -1,17 +1,17 @@
 {
 	"rewards": "Награды",
-	"add-reward": "Add reward",
+	"add-reward": "Добавить награду",
 	"condition-if-users": "Если у пользователя",
 	"condition-is": "Соответствует",
 	"condition-then": "Тогда",
 	"max-claims": "Сколько раз можно наградить",
 	"zero-infinite": "Введите 0, если не ограничено",
-	"select-reward": "Select reward",
+	"select-reward": "Выбрать награду",
 	"delete": "Удалить",
 	"enable": "Включить",
 	"disable": "Выключить",
 
 	"alert.delete-success": "Награда успешно удалена",
-	"alert.no-inputs-found": "Illegal reward - no inputs found! %1",
+	"alert.no-inputs-found": "Некорректная награда — не найдены поля ввода! %1",
 	"alert.save-success": "Награды успешно сохранены"
 }

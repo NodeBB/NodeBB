@@ -1,5 +1,5 @@
 {
-	"navigation": "Navigation",
+	"navigation": "Навигация",
 	"icon": "Иконка:",
 	"change-icon": "изменить",
 	"route": "Маршрут:",
@@ -10,10 +10,10 @@
 	"id": "ID: <small>опционально</small>",
 
 	"properties": "Свойства:",
-	"show-to-groups": "Show to Groups:",
+	"show-to-groups": "Показывать группам:",
 	"open-new-window": "Открывать в новом окне",
-	"dropdown": "Dropdown",
-	"dropdown-placeholder": "Place your dropdown menu items below, ie: <br/>&lt;li&gt;&lt;a class=&quot;dropdown-item&quot; href&#x3D;&quot;https://myforum.com&quot;&gt;Link 1&lt;/a&gt;&lt;/li&gt;",
+	"dropdown": "Выпадающее меню",
+	"dropdown-placeholder": "Добавьте пункты выпадающего меню ниже, например: <br/>&lt;li&gt;&lt;a class=&quot;dropdown-item&quot; href&#x3D;&quot;https://myforum.com&quot;&gt;Ссылка 1&lt;/a&gt;&lt;/li&gt;",
 
 	"btn.delete": "Удалить",
 	"btn.disable": "Выключить",

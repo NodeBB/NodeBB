@@ -50,8 +50,10 @@
 				{{{ if user.privileges.admin:tags }}}
 				<a class="btn btn-ghost btn-sm text-start" href="{relative_path}/admin/manage/tags">{{tx("admin/menu:manage/tags")}}</a>
 				{{{ end }}}
-				{{{ if user.privileges.superadmin }}}
+				{{{ if user.privileges.admin:settings }}}
 				<a class="btn btn-ghost btn-sm text-start" href="{relative_path}/admin/manage/uploads">{{tx("admin/menu:manage/uploads")}}</a>
+				{{{ end }}}
+				{{{ if user.privileges.superadmin }}}
 				<hr/>
 				<h6 class="text-xs ps-4">{{tx("pages:moderator-tools")}}</h6>
 				<a class="btn btn-ghost btn-sm text-start" target="_top" href="{relative_path}/flags">{{tx("admin/menu:manage/flagged-content")}} <i class="fa fa-external-link"></i></a>
@@ -88,6 +90,7 @@
 				<a class="btn btn-ghost btn-sm text-start" href="{relative_path}/admin/settings/notifications">{{tx("admin/menu:settings/notifications")}}</a>
 				<a class="btn btn-ghost btn-sm text-start" href="{relative_path}/admin/settings/cookies">{{tx("admin/menu:settings/cookies")}}</a>
 				<a class="btn btn-ghost btn-sm text-start" href="{relative_path}/admin/settings/web-crawler">{{tx("admin/menu:settings/web-crawler")}}</a>
+				<a class="btn btn-ghost btn-sm text-start" href="{relative_path}/admin/settings/meta-tags">{{tx("admin/menu:settings/meta-tags")}}</a>
 				<a class="btn btn-ghost btn-sm text-start" href="{relative_path}/admin/settings/advanced">{{tx("admin/menu:settings/advanced")}}</a>
 			</div>
 		</div>

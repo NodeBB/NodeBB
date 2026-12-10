@@ -1,6 +1,6 @@
 {
     "type-to-search": "Skriv for å søkje",
-    "results-matching": "%1 resultat funne for \"%2\", (%3 sekund)",
+    "results-matching": "{count, plural, one {{count} resultat samsvarer med «%2» (%3 sekund)} other {{count} resultat samsvarer med «%2» (%3 sekund)}}",
     "no-matches": "Ingen treff funne",
     "advanced-search": "Avansert søk",
     "in": "I",
@@ -106,5 +106,6 @@
     "show-results-as-topics": "Vis resultat som emne",
     "show-results-as-posts": "Vis resultat som innlegg",
     "see-more-results": "Sjå fleire resultat (%1)",
-    "search-in-category": "Søk i \"%1\""
+    "search-in-category": "Søk i \"%1\"",
+    "results.reply-prefix": "SV:"
 }

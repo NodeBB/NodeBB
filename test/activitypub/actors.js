@@ -8,6 +8,7 @@ const meta = require('../../src/meta');
 const install = require('../../src/install');
 const categories = require('../../src/categories');
 const user = require('../../src/user');
+const groups = require('../../src/groups');
 const topics = require('../../src/topics');
 const posts = require('../../src/posts');
 const activitypub = require('../../src/activitypub');
@@ -680,6 +681,31 @@ describe('Controllers', () => {
 		});
 	});
 
+	describe('Administrators Collection endpoint', () => {
+		let adminUid;
+		let globalModUid;
+
+		before(async () => {
+			adminUid = await user.create({ username: slugify(utils.generateUUID().slice(0, 8)) });
+			globalModUid = await user.create({ username: slugify(utils.generateUUID().slice(0, 8)) });
+			await groups.join('administrators', adminUid);
+			await groups.join(groups.GLOBAL_MODERATORS, globalModUid);
+		});
+
+		it('should list administrators and global moderators as actors', async () => {
+			const { response, body } = await request.get(`${nconf.get('url')}/actor/admins`, {
+				headers: {
+					Accept: 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"',
+				},
+			});
+
+			assert.strictEqual(response.statusCode, 200);
+			const ids = (body.orderedItems || body.items).map(actor => actor.id);
+			assert(ids.includes(`${nconf.get('url')}/uid/${adminUid}`));
+			assert(ids.includes(`${nconf.get('url')}/uid/${globalModUid}`));
+		});
+	});
+
 	describe('Topic Collection endpoint', () => {
 		let cid;
 		let uid;
@@ -720,6 +746,21 @@ describe('Controllers', () => {
 				assert.strictEqual(body.totalItems, 1);
 				assert(Array.isArray(body.orderedItems));
 				assert.strictEqual(body.orderedItems[0], `${nconf.get('url')}/post/${topicData.mainPid}`);
+			});
+
+			it('should return locked: false for an unlocked topic', () => {
+				assert.strictEqual(body.locked, false);
+			});
+
+			it('should reflect the locked state', async () => {
+				await topics.tools.lock(topicData.tid, 'system');
+				({ response, body } = await request.get(`${nconf.get('url')}/topic/${topicData.slug}`, {
+					headers: {
+						Accept: 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"',
+					},
+				}));
+				assert.strictEqual(response.statusCode, 200);
+				assert.strictEqual(body.locked, true);
 			});
 		});
 
@@ -775,6 +816,81 @@ describe('Controllers', () => {
 				assert(response);
 				assert.strictEqual(response.statusCode, 404);
 			});
+		});
+	});
+
+	describe('Topic Post endpoint (post index redirect)', () => {
+		let cid;
+		let uid;
+		let topicData;
+		let replyPid;
+		let replyPid2;
+
+		before(async () => {
+			({ cid } = await categories.create({ name: utils.generateUUID().slice(0, 8) }));
+			const slug = slugify(utils.generateUUID().slice(0, 8));
+			uid = await user.create({ username: slug });
+			({ topicData } = await topics.post({
+				uid,
+				cid,
+				title: 'Lorem "Lipsum" Ipsum',
+				content: 'Lorem ipsum dolor sit amet',
+			}));
+			({ pid: replyPid } = await topics.reply({ uid, tid: topicData.tid, content: 'A reply post' }));
+			({ pid: replyPid2 } = await topics.reply({ uid, tid: topicData.tid, content: 'Another reply post' }));
+		});
+
+		it('should 308 redirect index 1 to the main post', async () => {
+			const { response } = await request.get(`${nconf.get('url')}/topic/${topicData.slug}/1`, {
+				headers: {
+					Accept: 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"',
+				},
+				redirect: 'manual',
+			});
+			assert.strictEqual(response.statusCode, 308);
+			assert.strictEqual(response.headers.location, `${nconf.get('url')}/post/${topicData.mainPid}`);
+		});
+
+		it('should 308 redirect index 2 to the reply post', async () => {
+			const { response } = await request.get(`${nconf.get('url')}/topic/${topicData.slug}/2`, {
+				headers: {
+					Accept: 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"',
+				},
+				redirect: 'manual',
+			});
+			assert.strictEqual(response.statusCode, 308);
+			assert.strictEqual(response.headers.location, `${nconf.get('url')}/post/${replyPid}`);
+		});
+
+		it('should 308 redirect index 3 to the second reply post', async () => {
+			const { response } = await request.get(`${nconf.get('url')}/topic/${topicData.slug}/3`, {
+				headers: {
+					Accept: 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"',
+				},
+				redirect: 'manual',
+			});
+			assert.strictEqual(response.statusCode, 308);
+			assert.strictEqual(response.headers.location, `${nconf.get('url')}/post/${replyPid2}`);
+		});
+
+		it('should 404 for an out-of-range index', async () => {
+			const { response } = await request.get(`${nconf.get('url')}/topic/${topicData.slug}/999`, {
+				headers: {
+					Accept: 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"',
+				},
+				redirect: 'manual',
+			});
+			assert.strictEqual(response.statusCode, 404);
+		});
+
+		it('should 404 for a non-numeric index', async () => {
+			const { response } = await request.get(`${nconf.get('url')}/topic/${topicData.slug}/unread`, {
+				headers: {
+					Accept: 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"',
+				},
+				redirect: 'manual',
+			});
+			assert.strictEqual(response.statusCode, 404);
 		});
 	});
 

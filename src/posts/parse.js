@@ -32,8 +32,32 @@ let sanitizeConfig = {
 		'draggable', 'dropzone', 'hidden', 'id', 'lang', 'spellcheck', 'style',
 		'tabindex', 'title', 'translate', 'aria-*', 'data-*',
 	],
+	transformTags: {
+		iframe: neutralizeLocalSrc,
+		embed: neutralizeLocalSrc,
+	},
 };
 const allowedTypes = new Set(['default', 'plaintext', 'activitypub.note', 'activitypub.article', 'markdown']);
+
+function framesLocalOrigin(value) {
+	if (!value) {
+		return false;
+	}
+	try {
+		const url = new URL(value, nconf.get('url'));
+		const base = nconf.get('url_parsed');
+		return !!base && url.protocol === base.protocol && url.host === base.host;
+	} catch (e) {
+		return false;
+	}
+}
+
+function neutralizeLocalSrc(name, attribs) {
+	if (attribs.src && framesLocalOrigin(attribs.src)) {
+		delete attribs.src;
+	}
+	return { tagName: name, attribs };
+}
 
 module.exports = function (Posts) {
 	Posts.urlRegex = /href="([^"]+)"/g;
@@ -116,6 +140,7 @@ module.exports = function (Posts) {
 			allowedTags: sanitizeConfig.allowedTags,
 			allowedAttributes: sanitizeConfig.allowedAttributes,
 			allowedClasses: sanitizeConfig.allowedClasses,
+			transformTags: sanitizeConfig.transformTags,
 		});
 	};
 

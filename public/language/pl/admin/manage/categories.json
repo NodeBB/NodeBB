@@ -26,7 +26,7 @@
 	"subcategories-per-page": "Subkategorie na stronę",
 	"is-section": "Traktuj tę kategorię jako sekcję",
 	"post-queue": "Kolejka postów",
-	"tag-whitelist": "Otaguj białą listę",
+	"tag-whitelist": "Biała lista tagów",
 	"upload-image": "Prześlij obrazek",
 	"upload": "Prześlij",
 	"delete-image": "Usuń",
@@ -102,6 +102,7 @@
 	"federation.followers-id": "ID",
 	"federation.followers-none": "Brak śledzących.",
 	"federation.followers-autofill": "Autouzupełnianie",
+	"federation.pending": "Oczekuje",
 
 	"alert.created": "Utworzony",
 	"alert.create-success": "Kategoria pomyślnie dodana!",

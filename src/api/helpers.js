@@ -62,8 +62,11 @@ exports.doTopicAction = async function (action, event, caller, { tids }) {
 		throw new Error('[[error:invalid-tid]]');
 	}
 
-	const exists = await topics.exists(tids);
-	if (!exists.every(Boolean)) {
+	const [exists, canPerform] = await Promise.all([
+		topics.exists(tids),
+		Promise.all(tids.map(tid => canPerformTopicAction(action, tid, caller.uid))),
+	]);
+	if (!exists.every(Boolean) || !canPerform.every(Boolean)) {
 		throw new Error('[[error:no-topic]]');
 	}
 
@@ -90,10 +93,46 @@ exports.doTopicAction = async function (action, event, caller, { tids }) {
 						activitypub.out.undo.announce('cid', cid, tid); // microblogs
 					});
 				}
+				break;
+			}
+
+			case 'lock': {
+				if (utils.isNumber(cid) && parseInt(cid, 10) > 0) {
+					setImmediate(() => {
+						activitypub.out.lock(caller.uid, tid);
+					});
+				}
+				break;
+			}
+
+			case 'unlock': {
+				if (utils.isNumber(cid) && parseInt(cid, 10) > 0) {
+					setImmediate(() => {
+						activitypub.out.unlock(caller.uid, tid);
+					});
+				}
+				break;
 			}
 		}
 	}));
 };
+
+async function canPerformTopicAction(action, tid, uid) {
+	try {
+		switch (action) {
+			case 'delete':
+			case 'restore':
+				return await privileges.topics.canDelete(tid, uid);
+			case 'purge':
+				return await privileges.topics.canPurge(tid, uid);
+			default: // pin, unpin, lock, unlock
+				return await privileges.topics.isAdminOrMod(tid, uid);
+		}
+	} catch (err) {
+		// treat errors as not allowed
+		return false;
+	}
+}
 
 async function logTopicAction(action, req, tid, title) {
 	// Only log certain actions to system event log

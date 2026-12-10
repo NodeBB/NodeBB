@@ -5,7 +5,7 @@
 	"logins": "Innlogginger",
 	"new-users": "Nye brukere",
 	"posts": "Innlegg",
-	"topics": "Emner",
+	"topics": "Innlegg",
 	"remote-posts": "Eksterne innlegg",
 	"remote-topics": "Eksterne innlegg",
 	"messages": "Meldinger",
@@ -35,16 +35,18 @@
 	"prerelease-warning": "Dette er en <strong>forhåndsversjon</strong> av NodeBB. Uventede feil kan forekomme. <i class=\"fa fa-exclamation-triangle\"></i>",
 	"fallback-emailer-not-found": "Fallback e-postsystem ikke funnet!",
 	"running-in-development": "Forumet kjører i utviklingsmodus. Det kan være utsatt for potensielle sårbarheter; kontakt systemadministratoren din.",
-	"localhost-warning": "NodeBB is configured with a localhost URL. This should be updated to your actual domain.",
-	"url-mismatch-warning": "Admin panel accessed from a URL different from what is configured in config.json. (Requested: %1, Configured: %2)",
+	"localhost-warning": "NodeBB er konfigurert med en localhost-URL. Denne bør endres til det faktiske domenet ditt.",
+	"url-mismatch-warning": "Administrasjonspanelet er åpnet fra en annen URL enn den som er konfigurert i config.json. (Forespurt: %1, konfigurert: %2)",
+	"trust-proxy-warning": "Denne forespørselen kom via en omvendt proxy, men 'trust_proxy' er ikke aktivert i config.json. Alle besøkende ser ut til å ha samme IP-adresse for NodeBB.",
+	"trust-proxy-tooltip": "Hastighetsbegrensninger, IP-utestengelser, treff i registreringskøen og antall unike besøkende er alle avhengige av klientens IP-adresse. Sett 'trust_proxy' i config.json når NodeBB står bak en proxy som fjerner eller overskriver X-Forwarded-For fra klienter som ikke er klarert.",
 	"latest-lookup-failed": "Kunne ikke hente siste tilgjengelige versjon av NodeBB",
 
 	"notices": "Varsler",
 	"restart-not-required": "Omstart ikke nødvendig",
 	"restart-required": "Omstart nødvendig",
-	"search-plugin-installed": "Søke-plugin installert",
-	"search-plugin-not-installed": "Søke-plugin ikke installert",
-	"search-plugin-tooltip": "Installer en søke-plugin fra pluginsiden for å aktivere søkefunksjonalitet",
+	"search-plugin-installed": "Søke-tillegg installert",
+	"search-plugin-not-installed": "Søke-tillegg ikke installert",
+	"search-plugin-tooltip": "Installer en søke-tillegg fra tilleggssiden for å aktivere søkefunksjonalitet",
 
 	"control-panel": "Systemkontroll",
 	"rebuild-and-restart": "Bygg om og omstart",
@@ -69,11 +71,11 @@
 	"user-presence": "Brukeraktivitet",
 	"on-categories": "I kategorilisten",
 	"reading-posts": "Leser innlegg",
-	"browsing-topics": "Blar i emner",
+	"browsing-topics": "Blar i innlegg",
 	"recent": "Nylig",
 	"unread": "Ulest",
 
-	"high-presence-topics": "Høyt synlige emner",
+	"high-presence-topics": "Høyt synlige innlegg",
 	"popular-searches": "Populære søk",
 
 	"graphs.page-views": "Sidevisninger",
@@ -89,7 +91,7 @@
 
 	"back-to-dashboard": "Tilbake til oversikt",
 	"details.no-users": "Ingen brukere har blitt med innenfor valgt tidsperiode",
-	"details.no-topics": "Ingen emner har blitt lagt ut innenfor valgt tidsperiode",
+	"details.no-topics": "Ingen innlegg har blitt lagt ut innenfor valgt tidsperiode",
 	"details.no-searches": "Ingen søk har blitt gjort innenfor valgt tidsperiode",
 	"details.no-logins": "Ingen innlogginger har blitt registrert innenfor valgt tidsperiode",
 	"details.logins-static": "NodeBB lagrer kun øktdata i %1 dager, så denne tabellen viser kun nylig aktive økter.",
@@ -103,5 +105,6 @@
 	"clear-search-history-confirm": "Er du sikker på at du vil tømme hele søkehistorikken?",
 	"search-term": "Søkeord",
 	"search-count": "Antall søk",
-	"view-all": "Vis alle"
+	"view-all": "Vis alle",
+	"logins.user-agent": "%1 %2 på %3"
 }

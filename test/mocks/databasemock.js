@@ -157,6 +157,7 @@ before(async function () {
 	if (db.hasOwnProperty('createIndices')) {
 		await db.createIndices();
 	}
+	await require('../../src/meta').secret.init();
 	await setupMockDefaults();
 	await db.initSessionStore();
 
@@ -196,12 +197,16 @@ async function setupMockDefaults() {
 	await db.emptydb();
 
 	winston.info('test_database flushed');
+
+	await meta.secret.init();
 	await setupDefaultConfigs(meta);
 
 	await meta.configs.init();
 	meta.config.postDelay = 0;
 	meta.config.initialPostDelay = 0;
 	meta.config.newbiePostDelay = 0;
+	meta.config.passwordResetDelay = 0; // skip anti-enumeration sleep in tests
+	meta.config.emailChangeDelay = 0; // skip anti-brute-force sleep in tests
 	meta.config.autoDetectLang = 0;
 	meta.config.activitypubProbeTimeout = 30000;
 	meta.config.postQueue = 0;

@@ -4,7 +4,7 @@
 	"reports": "Rapportages",
 	"first-reported": "Eerste rapportage",
 	"no-flags": "Hoera! Geen markeringen gevonden.",
-	"x-flags-found": "%1 flag(s) found.",
+	"x-flags-found": "{count, plural, one {{count} flag found.} other {{count} flags found.}}",
 	"assignee": "Toegekend aan",
 	"update": "Bijwerken",
 	"updated": "Bijgewerkt",
@@ -61,6 +61,8 @@
 	"note-added": "Notitie toegevoegd",
 	"note-deleted": "Notitie verwijderd",
 	"flag-deleted": "Flag Deleted",
+	"registered-username": "Registered As",
+	"registered-email": "Registered With",
 
 	"history": "Account &amp; markering geschiedenis",
 	"no-history": "Geen markering geschiedenis",
@@ -95,10 +97,10 @@
 	"modal-confirm-rescind": "Rescind Report?",
 
 	"bulk-actions": "Bulk acties",
-	"bulk-resolve": "Los markering(en) op",
-	"confirm-purge": "Are you sure you want to permanently delete these flags?",
+	"bulk-resolve": "Resolve Flags",
+	"confirm-purge": "{count, plural, one {Are you sure you want to permanently delete this flag?} other {Are you sure you want to permanently delete these flags?}}",
 	"purge-cancelled": "Flag Purge Cancelled",
-	"bulk-purge": "Purge Flag(s)",
+	"bulk-purge": "Purge Flags",
 	"bulk-success": "%1 markeringen aangepast",
 	"flagged-timeago": "Flagged <span class=\"timeago\" title=\"%1\"></span>",
   	"auto-flagged": "[Auto Flagged] Received %1 downvotes."

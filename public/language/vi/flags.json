@@ -4,7 +4,7 @@
 	"reports": "Báo cáo",
 	"first-reported": "Được báo cáo đầu tiên",
 	"no-flags": "Hoan hô! Không tìm thấy cờ.",
-	"x-flags-found": "%1 cờ tìm thấy.",
+	"x-flags-found": "{count, plural, other {Đã tìm thấy {count} cờ.}}",
 	"assignee": "Ủy nhiệm",
 	"update": "Cập nhật",
 	"updated": "Đã cập nhật",
@@ -61,6 +61,8 @@
 	"note-added": "Đã Thêm Ghi Chú",
 	"note-deleted": "Đã Xóa Ghi Chú",
 	"flag-deleted": "Đã xóa cờ",
+	"registered-username": "Đã đăng ký Như là",
+	"registered-email": "Đã đăng ký Với",
 
 	"history": "Tài Khoản &amp; Lịch Sử Gắn Cờ",
 	"no-history": "Không có lịch sử gắn cờ",
@@ -95,10 +97,10 @@
 	"modal-confirm-rescind": "Hủy Bỏ Báo Cáo?",
 
 	"bulk-actions": "‎Hành động hàng loạt‎",
-	"bulk-resolve": "Xử Lý Cờ",
-	"confirm-purge": "Bạn có chắc chắn muốn xóa vĩnh viễn những cờ này không?",
+	"bulk-resolve": "Resolve Flags",
+	"confirm-purge": "{count, plural, other {Bạn có chắc muốn xóa vĩnh viễn những cờ này không?}}",
 	"purge-cancelled": "Đã Hủy Loại Bỏ Cờ",
-	"bulk-purge": "Loại Bỏ Cờ",
+	"bulk-purge": "Purge Flags",
 	"bulk-success": "%1 cờ đã cập nhật",
 	"flagged-timeago": "Đã gắn cờ <span class=\"timeago\" title=\"%1\"></span>",
   	"auto-flagged": "[Cờ Tự Động] Nhận được %1 phản đối."

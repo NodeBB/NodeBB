@@ -21,6 +21,12 @@ ajaxify.widgets = { render: render };
 	ajaxify.count = 0;
 	ajaxify.currentPage = null;
 	ajaxify.requestedPage = null;
+
+	// support for browsers w/o view transitions API support
+	if (!('startViewTransition' in document)) {
+		document.documentElement.classList.add('no-view-transitions');
+	}
+
 	// disables scroll to top when back button is clicked
 	// https://developer.chrome.com/blog/history-api-scroll-restoration/
 	if ('scrollRestoration' in history) {
@@ -87,6 +93,12 @@ ajaxify.widgets = { render: render };
 	};
 
 	ajaxify.go = function (url, callback, quiet) {
+		if (utils.hasTextFragment(url)) {
+			url = ajaxify.removeRelativePath(url.replace(/^\/|\/$/g, ''));
+			window.location.href = utils.prependRelativePath(url, config.relative_path);
+			return true;
+		}
+
 		// Automatically reconnect to socket and re-ajaxify on success
 		if (!socket.connected && parseInt(app.user.uid, 10) >= 0) {
 			app.reconnect();
@@ -200,15 +212,9 @@ ajaxify.widgets = { render: render };
 		ajaxify.currentPage = url.split(/[?#]/)[0];
 		ajaxify.requestedPage = null;
 		if (window.history && window.history.pushState) {
-			const prependSlash = url && !url.startsWith('?') && !url.startsWith('#');
-			const { relative_path } = config;
-			const historyUrl = prependSlash ?
-				(relative_path + '/' + url) :
-				relative_path + (url || (relative_path ? '' : '/'));
-
 			window.history[!quiet ? 'pushState' : 'replaceState']({
 				url: url,
-			}, '', historyUrl);
+			}, '', utils.prependRelativePath(url, config.relative_path));
 		}
 	};
 
@@ -264,20 +270,35 @@ ajaxify.widgets = { render: render };
 		hooks.fire('action:ajaxify.loadingTemplates', {});
 		benchpress.render(tpl_url, data)
 			.then(function (html) {
-				$('body').removeClass(previousBodyClass).addClass(data.bodyClass);
-				$('#content').html(html);
+				const applyUpdate = () => {
+					$('body').removeClass(previousBodyClass).addClass(data.bodyClass);
+					$('#content').html(html);
+					ajaxify.end(url, tpl_url);
 
-				ajaxify.end(url, tpl_url);
+					if (typeof callback === 'function') {
+						callback();
+					}
 
-				if (typeof callback === 'function') {
-					callback();
+					$('#content, #footer').removeClass('ajaxifying');
+
+					// Only executed on ajaxify. Otherwise these'd be in ajaxify.end()
+					updateTitle(data.title);
+					updateTags();
+				};
+
+				if ('startViewTransition' in document) {
+					// The View Transition API crossfades the old and new page states.
+					// Scroll to top inside the callback so the "after" snapshot is
+					// taken at the top of the new page, not the old scroll position.
+					document.startViewTransition(() => {
+						if (!ajaxify.isCold()) {
+							window.scrollTo(0, 0);
+						}
+						applyUpdate();
+					});
+				} else {
+					applyUpdate();
 				}
-
-				$('#content, #footer').removeClass('ajaxifying');
-
-				// Only executed on ajaxify. Otherwise these'd be in ajaxify.end()
-				updateTitle(data.title);
-				updateTags();
 			});
 	}
 
@@ -603,7 +624,10 @@ $(document).ready(function () {
 						const pathname = this.href.replace(rootAndPath, '');
 
 						// Special handling for urls with hashes
-						if (window.location.pathname === this.pathname && this.hash.length) {
+						if (utils.hasTextFragment(this)) {
+							ajaxify.go(pathname);
+							e.preventDefault();
+						} else if (window.location.pathname === this.pathname && this.hash.length) {
 							window.location.hash = this.hash;
 						} else if (ajaxify.go(pathname)) {
 							e.preventDefault();

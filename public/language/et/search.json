@@ -1,6 +1,6 @@
 {
     "type-to-search": "Type to search",
-    "results-matching": "%1 tulemus(t) mis vastavad otsingule \"%2\", (%3 sekundit)",
+    "results-matching": "{count, plural, one {{count} result matching \"%2\", (%3 seconds)} other {{count} results matching \"%2\", (%3 seconds)}}",
     "no-matches": "Vasteid ei leitud",
     "advanced-search": "Täpsem otsing",
     "in": "Kus kohast",
@@ -106,5 +106,6 @@
     "show-results-as-topics": "Show results as topics",
     "show-results-as-posts": "Show results as posts",
     "see-more-results": "See more results (%1)",
-    "search-in-category": "Search in \"%1\""
+    "search-in-category": "Search in \"%1\"",
+    "results.reply-prefix": "RE:"
 }

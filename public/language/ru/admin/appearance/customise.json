@@ -1,5 +1,5 @@
 {
-	"customise": "Customise",
+	"customise": "Настройка",
 	"custom-css": "Пользовательский CSS/SASS",
 	"custom-css.description": "Добавьте собственный CSS/SASS. Они будут применены в последнюю очередь, после всех остальных стилей страницы.",
 	"custom-css.enable": "Включить пользовательский CSS/SASS",
@@ -15,6 +15,6 @@
 	"custom-css.livereload": "Включить автоматическую перезагрузку страниц",
 	"custom-css.livereload.description": "Включите эту опцию, чтобы принудительно обновлять все сеансы на каждом устройстве под этой учетной записью при каждом нажатии кнопки Сохранить",
 	"bsvariables": "_variables.scss",
-	"bsvariables.description": "Override bootstrap variables here. You can also use a tool like <a href=\"https://bootstrap.build/app\">bootstrap.build</a> and paste the output here.<br/>Changes require a rebuild & restart.",
-	"bsvariables.enable": "Enable _variables.scss"
+	"bsvariables.description": "Здесь можно переопределить переменные Bootstrap. Также можно воспользоваться инструментом вроде <a href=\"https://bootstrap.build/app\">bootstrap.build</a> и вставить сюда результат.<br/>Изменения вступят в силу после пересборки и перезапуска.",
+	"bsvariables.enable": "Включить _variables.scss"
 }

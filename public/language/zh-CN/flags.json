@@ -4,7 +4,7 @@
 	"reports": "报告",
 	"first-reported": "首次报告",
 	"no-flags": "啊哈！没发现任何的举报。",
-	"x-flags-found": "发现%1个标志。",
+	"x-flags-found": "{count, plural, other {发现 {count} 个举报。}}",
 	"assignee": "受委托人",
 	"update": "更新",
 	"updated": "已更新",
@@ -61,6 +61,8 @@
 	"note-added": "备注已添加",
 	"note-deleted": "备注已删除",
 	"flag-deleted": "举报已删除",
+	"registered-username": "注册为",
+	"registered-email": "注册于",
 
 	"history": "账号 &amp; 举报历史",
 	"no-history": "没有举报历史。",
@@ -96,7 +98,7 @@
 
 	"bulk-actions": "批量操作",
 	"bulk-resolve": "处理举报",
-	"confirm-purge": "您确定要永久删除这些举报吗？",
+	"confirm-purge": "{count, plural, other {您确定您要永久删除这些举报吗？}}",
 	"purge-cancelled": "已取消清除举报",
 	"bulk-purge": "清除举报",
 	"bulk-success": "已更新%1个举报",

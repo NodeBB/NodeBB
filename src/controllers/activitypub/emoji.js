@@ -10,6 +10,16 @@ const uploads = require('../../middleware/uploads');
 
 const Controller = module.exports;
 
+async function reDownloadEmoji(shortcode, hostname, metadata) {
+	if (!metadata.remoteUrl) {
+		return null;
+	}
+	winston.info(`[activitypub:emoji] Re-downloading emoji ${shortcode} from ${metadata.remoteUrl}`);
+	await emoji.deleteEmoji(shortcode, hostname);
+	const tag = { name: shortcode, icon: { url: metadata.remoteUrl, mediaType: metadata.mediaType } };
+	return emoji.cacheEmoji(tag);
+}
+
 /**
  * Serve a cached ActivityPub custom emoji image.
  * Route: GET /emoji/ap/:shortcode/:hostname
@@ -32,26 +42,31 @@ Controller.serve = async (req, res) => {
 
 		// Check file exists; re-download from remote if stale
 		let filePath = metadata.localPath;
+		let fileMissing = false;
 		try {
 			await fs.access(filePath);
 		} catch {
-			// File missing on disk — clear stale Redis entry and re-download
-			if (metadata.remoteUrl) {
-				winston.info(`[activitypub:emoji] Re-downloading stale emoji ${shortcode} from ${metadata.remoteUrl}`);
-				await emoji.deleteEmoji(shortcode, hostname);
-				const tag = { name: shortcode, icon: { url: metadata.remoteUrl, mediaType: metadata.mediaType } };
-				metadata = await emoji.cacheEmoji(tag);
-				if (!metadata || !metadata.localPath) {
-					return res.sendStatus(404);
-				}
-				filePath = metadata.localPath;
-			} else {
-				return res.sendStatus(404);
-			}
+			fileMissing = true;
 		}
 
-		const mediaType = metadata.mediaType || 'image/png';
-		res.setHeader('Content-Type', mediaType);
+		const mediaType = emoji.normalizeMediaType(metadata.mediaType);
+		const mediaTypeValid = mediaType !== null &&
+			mediaType.startsWith('image/') &&
+			metadata.mediaType === mediaType;
+		if (fileMissing || !mediaTypeValid) {
+			if (!fileMissing) {
+				winston.warn(`[activitypub:emoji] Invalid stored media type for ${shortcode} (${metadata.mediaType}), re-downloading`);
+			}
+			metadata = await reDownloadEmoji(shortcode, hostname, metadata);
+			if (!metadata || !metadata.localPath) {
+				return res.sendStatus(404);
+			}
+			// cacheEmoji returns a path relative to upload_path — resolve it
+			filePath = path.join(nconf.get('upload_path'), metadata.localPath);
+		}
+
+		// cacheEmoji always stores a clean sniffed type
+		res.setHeader('Content-Type', emoji.normalizeMediaType(metadata.mediaType) || 'image/png');
 		res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
 		res.setHeader('Expires', new Date(Date.now() + 31536000000).toUTCString());
 

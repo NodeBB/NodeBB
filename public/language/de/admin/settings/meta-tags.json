@@ -1,0 +1,8 @@
+{
+	"custom-tags": "Benutzerdefinierte Meta-Tags",
+	"description": "Füge weltweite <code>&lt;meta&gt;</code> Tags zu jeder Seite hinzu. Diese werden an die Standard-Tags angehängt und können seitenweise überschrieben werden.  Seitenspezifische Tags haben Vorrang vor den hier definierten. Open-Graph-Schlüssel (z. B. <code>og:title</code>) verwenden das Attribut <code>Eigenschaft</code>, alle anderen das Attribut<code>Name</code>.",
+	"key": "Schlüssel",
+	"content": "Inhalt",
+	"remove": "Entfernen",
+	"add-tag": "Tag hinzufügen"
+}

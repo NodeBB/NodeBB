@@ -99,7 +99,10 @@ Crossposts.add = async function (tid, cid, uid) {
 	 * NOTE: If uid is 0, the assumption is that it is a "system" crosspost, not a guest!
 	 * (Normally guest uid is 0)
 	 */
+
+	// Normalize numeric cids so crosspost records and topic events are stored consistently
 	cid = String(cid);
+
 	// Target cid must exist
 	if (!utils.isNumber(cid)) {
 		await activitypub.actors.assert(cid);
@@ -123,7 +126,7 @@ Crossposts.add = async function (tid, cid, uid) {
 	const crosspostedCids = crossposts.map(crosspost => String(crosspost.cid));
 	const now = Date.now();
 	const crosspostId = utils.generateUUID();
-	if (!crosspostedCids.includes(String(cid))) {
+	if (!crosspostedCids.includes(cid)) {
 		const [topicData, pids, tags] = await Promise.all([
 			topics.getTopicFields(tid, [
 				'uid', 'cid', 'timestamp', 'lastposttime', 'pinned',
@@ -135,7 +138,7 @@ Crossposts.add = async function (tid, cid, uid) {
 		let pidTimestamps = await posts.getPostsFields(pids, ['timestamp']);
 		pidTimestamps = pidTimestamps.map(({ timestamp }) => timestamp);
 
-		if (cid === topicData.cid) {
+		if (cid === String(topicData.cid)) {
 			throw new Error('[[error:invalid-cid]]');
 		}
 
@@ -170,11 +173,20 @@ Crossposts.add = async function (tid, cid, uid) {
 			topics.updateCategoryTagsCount([cid], tags),
 			categories.onTopicsMoved([cid]), // must be done after
 		]);
-	} else {
-		throw new Error('[[error:topic-already-crossposted]]');
+
+		return [...crossposts, { id: crosspostId, uid, tid, cid, timestamp: now }];
 	}
 
-	return [...crossposts, { id: crosspostId, uid, tid, cid, timestamp: now }];
+	// Repeated announce: the topic is already in the target category, so just
+	// replace the previous crosspost topic event with a new one
+	// (toCid is stored as a string, so match against String(cid))
+	const eventIds = await topics.events.find(tid, { type: 'crosspost', toCid: cid });
+	if (eventIds.length) {
+		await topics.events.purge(tid, eventIds);
+	}
+	await topics.events.log(tid, { uid, type: 'crosspost', toCid: cid });
+
+	return crossposts;
 };
 
 Crossposts.queue = async function (tid, cid, uid) {

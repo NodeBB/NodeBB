@@ -22,8 +22,13 @@ SocketHelpers.notifyNew = async function (uid, type, result) {
 	if (post && post.topic && parseInt(post.topic.cid, 10) === -1) {
 		return;
 	}
-	let uids = await user.getUidsFromSet('users:online', 0, -1);
-	uids = uids.filter(toUid => parseInt(toUid, 10) !== uid);
+	const [activeUids, onlineUids] = await Promise.all([
+		user.getUidsFromSet('users:online', 0, -1),
+		websockets.getUidsInRoom('online_users'),
+	]);
+	const onlineUidsSet = new Set(onlineUids);
+	uid = String(uid);
+	const uids = activeUids.filter(toUid => toUid !== uid && onlineUidsSet.has(toUid));
 	await batch.processArray(uids, async (uids) => {
 		await notifyUids(uid, uids, type, result);
 	}, {
@@ -54,8 +59,9 @@ async function notifyUids(uid, uids, type, result) {
 	post.ip = undefined;
 
 	await Promise.all(data.uidsTo.map(async (toUid) => {
-		const copyResult = _.cloneDeep(result);
-		const postToUid = copyResult.posts[0];
+		const postData = await topics.getNewPostDataForUser(post.pid, toUid);
+		// keep properties that were set by src/topics/create.js, overwrite rest by per user data
+		const postToUid = { ...post, ...postData };
 		postToUid.categoryWatchState = categoryWatchStates[toUid];
 		postToUid.topic.isFollowing = topicFollowState[toUid];
 
@@ -65,14 +71,17 @@ async function notifyUids(uid, uids, type, result) {
 			post: postToUid,
 		});
 
-		websockets.in(`uid_${toUid}`).emit('event:new_post', copyResult);
-		if (copyResult.topic && type === 'newTopic') {
+		websockets.in(`uid_${toUid}`).emit('event:new_post', { ...result, posts: [postToUid] });
+		if (result.topic && type === 'newTopic') {
+			const [topicData] = await topics.getTopicsByTids([result.topic.tid], toUid);
+			// keep properties that were set by src/topics/create.js, overwrite rest by per user data
+			const sendTopic = { ...result.topic, ...topicData };
 			await plugins.hooks.fire('filter:sockets.sendNewTopicToUid', {
 				uid: toUid,
 				uidFrom: uid,
-				topic: copyResult.topic,
+				topic: sendTopic,
 			});
-			websockets.in(`uid_${toUid}`).emit('event:new_topic', copyResult.topic);
+			websockets.in(`uid_${toUid}`).emit('event:new_topic', sendTopic);
 		}
 	}));
 }

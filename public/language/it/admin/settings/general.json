@@ -64,5 +64,7 @@
 	"info-plugins-additional": "I plugin possono aggiungere reti aggiuntive per la condivisione dei post.",
 	"privacy": "Privacy",
 	"log-ips": "Registra gli indirizzi IP",
-	"log-ips-help": "Quando abilitata, gli indirizzi IP di tutti i visitatori sono memorizzati in un insieme ordinato a fini di analisi. Ciò serve a calcolare il numero di visitatori unici."
+	"log-ips-help": "Quando abilitata, gli indirizzi IP di tutti i visitatori sono memorizzati in un insieme ordinato a fini di analisi. Ciò serve a calcolare il numero di visitatori unici.",
+	"analytics-retention": "Conservazione Analitica (giorni)",
+	"analytics-retention-help": "Numero di giorni per cui conservare i dati analitici (visualizzazioni di pagina, visitatori unici, ecc.) prima che siano automaticamente eliminati. Imposta a 0 per conservare i dati di analisi per sempre."
 }

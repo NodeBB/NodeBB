@@ -12,6 +12,7 @@ const topics = require('../../src/topics');
 const posts = require('../../src/posts');
 const privileges = require('../../src/privileges');
 const messaging = require('../../src/messaging');
+const notifications = require('../../src/notifications');
 const activitypub = require('../../src/activitypub');
 const utils = require('../../src/utils');
 
@@ -182,6 +183,35 @@ describe('Inbox', () => {
 					assert.strictEqual(cid, -1);
 				});
 			});
+
+			describe('(Question)', () => {
+				it('Mocks.post should preserve FEP-9967 poll fields in _activitypub', async () => {
+					// Minimal Question — core only needs to pass the poll fields through;
+					// full poll fixtures live in the poll plugin's test suite.
+					const question = {
+						id: 'https://example.org/object/question',
+						url: 'https://example.org/object/question',
+						type: 'Question',
+						to: ['https://www.w3.org/ns/activitystreams#Public'],
+						attributedTo: 'https://example.org/user/foobar',
+						name: 'Test question',
+						content: '<p>Test question</p>',
+						published: new Date().toISOString(),
+						oneOf: [
+							{ type: 'Note', name: 'Option A', replies: { type: 'Collection', totalItems: 3 } },
+							{ type: 'Note', name: 'Option B', replies: { type: 'Collection', totalItems: 7 } },
+						],
+						endTime: new Date().toISOString(),
+						votersCount: 10,
+					};
+					const payload = await activitypub.mocks.post(question);
+					assert(payload._activitypub, '_activitypub should exist');
+					assert(Array.isArray(payload._activitypub.oneOf), 'oneOf should be preserved');
+					assert.strictEqual(payload._activitypub.oneOf.length, 2);
+					assert(payload._activitypub.endTime, 'endTime should be preserved');
+					assert.strictEqual(payload._activitypub.votersCount, 10);
+				});
+			});
 		});
 
 		describe('attributedTo validation', () => {
@@ -293,6 +323,68 @@ describe('Inbox', () => {
 					const result = await activitypub.inbox.create({ body: activity });
 					assert.notStrictEqual(result, null);
 					assert.strictEqual(await messaging.messageExists(note.id), true);
+				});
+			});
+
+			describe('attachment rendering', () => {
+				before(async function () {
+					await privileges.global.give(['groups:chat', 'groups:chat:privileged'], 'fediverse');
+					this.uid = await user.create({ username: utils.generateUUID().slice(0, 10) });
+					const remote = helpers.mocks.person();
+					this.remoteId = remote.id;
+					await activitypub.actors.assert([remote.id]);
+				});
+
+				const noteWithAttachments = (uid, remoteId, attachment) => helpers.mocks.note({
+					attributedTo: remoteId,
+					to: [`${nconf.get('url')}/uid/${uid}`],
+					cc: [],
+					attachment,
+				});
+
+				it('should not throw for a Link attachment without mediaType and append it as a link', async function () {
+					const { note } = noteWithAttachments(this.uid, this.remoteId, [
+						{ type: 'Link', href: `${helpers.mocks._baseUrl}/files/report.pdf`, name: 'report.pdf' },
+					]);
+					const { roomId } = await activitypub.notes.assertPrivate(note);
+					assert.ok(roomId);
+					const content = await messaging.getMessageField(note.id, 'content');
+					assert.ok(content.includes(`<a href="${helpers.mocks._baseUrl}/files/report.pdf">report.pdf</a>`));
+				});
+
+				it('should escape hostile characters in attachment url and name', async function () {
+					const hostileUrl = `${helpers.mocks._baseUrl}/files/a"b.png`;
+					const hostileName = `x"onmouseover="alert(1)`;
+					const { note } = noteWithAttachments(this.uid, this.remoteId, [
+						{ type: 'Link', href: hostileUrl, name: hostileName },
+					]);
+					const { roomId } = await activitypub.notes.assertPrivate(note);
+					assert.ok(roomId);
+					const content = await messaging.getMessageField(note.id, 'content');
+					assert.ok(content.includes(`<a href="${utils.escapeHTML(hostileUrl)}">${utils.escapeHTML(hostileName)}</a>`));
+					assert.ok(!content.includes('onmouseover='));
+				});
+
+				it('should append image attachments as <img>', async function () {
+					const { note } = noteWithAttachments(this.uid, this.remoteId, [
+						{ type: 'Image', url: `${helpers.mocks._baseUrl}/files/pic.jpg`, mediaType: 'image/jpeg' },
+					]);
+					const { roomId } = await activitypub.notes.assertPrivate(note);
+					assert.ok(roomId);
+					const content = await messaging.getMessageField(note.id, 'content');
+					assert.ok(content.includes(`<img class="img-fluid img-thumbnail" src="${helpers.mocks._baseUrl}/files/pic.jpg" />`));
+				});
+
+				it('should append audio and video attachments as media elements', async function () {
+					const { note } = noteWithAttachments(this.uid, this.remoteId, [
+						{ type: 'Link', href: `${helpers.mocks._baseUrl}/files/tune.mp3`, mediaType: 'audio/mpeg' },
+						{ type: 'Link', href: `${helpers.mocks._baseUrl}/files/clip.mp4`, mediaType: 'video/mp4' },
+					]);
+					const { roomId } = await activitypub.notes.assertPrivate(note);
+					assert.ok(roomId);
+					const content = await messaging.getMessageField(note.id, 'content');
+					assert.ok(content.includes(`<audio controls src="${helpers.mocks._baseUrl}/files/tune.mp3"></audio>`));
+					assert.ok(content.includes(`<video controls src="${helpers.mocks._baseUrl}/files/clip.mp4"></video>`));
 				});
 			});
 
@@ -500,6 +592,43 @@ describe('Inbox', () => {
 
 					const exists = await db.isSortedSetMember(`pid:${topicData.mainPid}:announces`, id);
 					assert(!exists);
+				});
+
+				it('should send a notification to the post owner when a remote Person shares', async () => {
+					const { id } = helpers.mocks.person();
+					const { activity } = helpers.mocks.announce({
+						actor: id,
+						object: localNote,
+						cc: [`${nconf.get('url')}/uid/${topicData.uid}`],
+					});
+
+					await activitypub.inbox.announce({ body: activity });
+					announces += 1;
+
+					const nid = `announce:post:${postData.pid}:uid:${id}`;
+					const notif = await notifications.get(nid);
+					assert(notif, 'expected a notification for a Person announcer');
+				});
+
+				it('should NOT notify the post owner when a remote non-Person shares, but should still log the share', async () => {
+					const { id } = helpers.mocks.person({ type: 'Application' });
+					const { activity } = helpers.mocks.announce({
+						actor: id,
+						object: localNote,
+						cc: [`${nconf.get('url')}/uid/${topicData.uid}`],
+					});
+
+					await activitypub.inbox.announce({ body: activity });
+					announces += 1;
+
+					// Share topic event / announces counter is still updated (transparency)
+					const count = await posts.getPostField(topicData.mainPid, 'announces');
+					assert.strictEqual(count, announces);
+
+					// But no user notification is sent
+					const nid = `announce:post:${postData.pid}:uid:${id}`;
+					const notif = await notifications.get(nid);
+					assert(!notif, 'expected no notification for a non-Person announcer');
 				});
 			});
 
@@ -1465,6 +1594,639 @@ describe('Inbox', () => {
 				await db.sortedSetRemove('relays:createtime', relayActor);
 				await db.sortedSetRemove('relays:state', followerActor);
 				await db.sortedSetRemove('relays:createtime', followerActor);
+			});
+		});
+
+		describe('Announce(Lock)', () => {
+			before(async function () {
+				this.uid = await user.create({ username: utils.generateUUID().slice(0, 10) });
+				// Use helpers.mocks.group() to generate a consistent remote category ID, then assert it
+				({ id: this.remoteCid } = helpers.mocks.group());
+				await activitypub.actors.assertGroup([this.remoteCid]);
+				const { topicData } = await topics.post({
+					cid: this.remoteCid, uid: this.uid,
+					title: utils.generateUUID(),
+					content: utils.generateUUID(),
+				});
+				this.tid = topicData.tid;
+				this.remoteActor = 'https://example.org/user/alice';
+			});
+
+			it('should lock a topic when a category actor announces a Lock', async function () {
+				const announceActivity = {
+					type: 'Announce',
+					actor: this.remoteCid,
+					object: {
+						id: `https://example.org/topic/${this.tid}#activity/lock/123`,
+						type: 'Lock',
+						actor: this.remoteActor,
+						object: `${nconf.get('url')}/topic/${this.tid}`,
+					},
+				};
+
+				await activitypub.inbox.announce({ body: announceActivity });
+
+				const isLocked = await topics.getTopicField(this.tid, 'locked');
+				assert.strictEqual(isLocked, 1, 'topic should be locked');
+			});
+
+			it('should attribute the lock to the inner actor', async function () {
+				const events = await topics.events.get(this.tid, this.uid);
+				const lockEvent = events.filter(e => e.type === 'lock').pop();
+				assert(lockEvent, 'lock event should be logged');
+				assert.strictEqual(lockEvent.uid, this.remoteActor);
+			});
+
+			it('should not lock when the inner actor is not same-origin as the announcer', async function () {
+				const { topicData } = await topics.post({
+					cid: this.remoteCid, uid: this.uid,
+					title: utils.generateUUID(),
+					content: utils.generateUUID(),
+				});
+				const foreignActor = helpers.mocks.person({ id: 'https://foreign.example/user/alice' });
+				const announceActivity = {
+					type: 'Announce',
+					actor: this.remoteCid,
+					object: {
+						id: `https://example.org/topic/${topicData.tid}#activity/lock/123`,
+						type: 'Lock',
+						actor: foreignActor.id,
+						object: `${nconf.get('url')}/topic/${topicData.tid}`,
+					},
+				};
+
+				await assert.rejects(
+					activitypub.inbox.announce({ body: announceActivity }),
+					{ message: '[[error:activitypub.origin-mismatch]]' },
+				);
+
+				const isLocked = await topics.getTopicField(topicData.tid, 'locked');
+				assert.strictEqual(isLocked, 0, 'topic must not be locked');
+			});
+
+			it('should not lock a topic outside the announcing category', async function () {
+				const { cid } = await categories.create({ name: utils.generateUUID() });
+				const { topicData } = await topics.post({
+					cid, uid: this.uid,
+					title: utils.generateUUID(),
+					content: utils.generateUUID(),
+				});
+				const announceActivity = {
+					type: 'Announce',
+					actor: this.remoteCid,
+					object: {
+						id: `https://example.org/topic/${topicData.tid}#activity/lock/123`,
+						type: 'Lock',
+						actor: this.remoteActor,
+						object: `${nconf.get('url')}/topic/${topicData.tid}`,
+					},
+				};
+
+				await activitypub.inbox.announce({ body: announceActivity });
+
+				const isLocked = await topics.getTopicField(topicData.tid, 'locked');
+				assert.strictEqual(isLocked, 0, 'topic in another category must not be locked');
+			});
+
+			describe('remote topic mirrored locally', () => {
+				let originalGet;
+
+				before(async function () {
+					// A topic hosted on example.org, mirrored into a remote category
+					// (its main post is stored locally under the remote URL as pid)
+					const { topicData } = await topics.post({
+						cid: this.remoteCid, uid: this.uid,
+						title: utils.generateUUID(),
+						content: utils.generateUUID(),
+					});
+					this.remoteTid = topicData.tid;
+					this.remoteTopicUrl = 'https://example.org/topic/10';
+					this.remoteMainPid = 'https://example.org/post/101';
+					await topics.setTopicField(this.remoteTid, 'mainPid', this.remoteMainPid);
+					await db.setObject(`post:${this.remoteMainPid}`, {
+						pid: this.remoteMainPid,
+						uid: this.remoteActor,
+						tid: String(this.remoteTid),
+						content: utils.generateUUID(),
+					});
+					await db.sortedSetAdd(`tid:${this.remoteTid}:posts`, 1, this.remoteMainPid);
+
+					// example.org serves its topic as a collection of post URLs
+					originalGet = activitypub.get;
+					activitypub.get = async (type, id, url, options) => {
+						if (url === this.remoteTopicUrl) {
+							return {
+								'@context': 'https://www.w3.org/ns/activitystreams',
+								id: this.remoteTopicUrl,
+								type: 'OrderedCollection',
+								totalItems: 1,
+								orderedItems: [this.remoteMainPid],
+							};
+						}
+						return originalGet(type, id, url, options);
+					};
+				});
+
+				after(() => {
+					activitypub.get = originalGet;
+				});
+
+				it('should lock a mirrored topic when a category actor announces a Lock with a remote topic URL', async function () {
+					const announceActivity = {
+						type: 'Announce',
+						actor: this.remoteCid,
+						object: {
+							id: `${this.remoteTopicUrl}#activity/lock/123`,
+							type: 'Lock',
+							actor: this.remoteActor,
+							object: this.remoteTopicUrl,
+						},
+					};
+
+					await activitypub.inbox.announce({ body: announceActivity });
+
+					const isLocked = await topics.getTopicField(this.remoteTid, 'locked');
+					assert.strictEqual(isLocked, 1, 'mirrored topic should be locked');
+				});
+			});
+		});
+
+		describe('Announce(Undo)', () => {
+			before(async function () {
+				this.uid = await user.create({ username: utils.generateUUID().slice(0, 10) });
+				// Use helpers.mocks.group() to generate a consistent remote category ID, then assert it
+				({ id: this.remoteCid } = helpers.mocks.group());
+				await activitypub.actors.assertGroup([this.remoteCid]);
+				const { topicData } = await topics.post({
+					cid: this.remoteCid, uid: this.uid,
+					title: utils.generateUUID(),
+					content: utils.generateUUID(),
+				});
+				this.tid = topicData.tid;
+				this.remoteActor = 'https://example.org/user/alice';
+				// Lock the topic so the Undo has something to undo
+				await topics.tools.lock(this.tid, 'system');
+			});
+
+			it('should unlock a topic when a category actor announces an Undo of the Lock', async function () {
+				const announceActivity = {
+					type: 'Announce',
+					actor: this.remoteCid,
+					object: {
+						id: `https://example.org/topic/${this.tid}#activity/undo/123`,
+						type: 'Undo',
+						actor: this.remoteActor,
+						object: {
+							id: `https://example.org/topic/${this.tid}#activity/lock/456`,
+							type: 'Lock',
+							actor: this.remoteActor,
+							object: `${nconf.get('url')}/topic/${this.tid}`,
+						},
+					},
+				};
+
+				await activitypub.inbox.announce({ body: announceActivity });
+
+				const isLocked = await topics.getTopicField(this.tid, 'locked');
+				assert.strictEqual(isLocked, 0, 'topic should be unlocked');
+			});
+
+			it('should attribute the unlock to the inner actor', async function () {
+				const events = await topics.events.get(this.tid, this.uid);
+				const unlockEvent = events.filter(e => e.type === 'unlock').pop();
+				assert(unlockEvent, 'unlock event should be logged');
+				assert.strictEqual(unlockEvent.uid, this.remoteActor);
+			});
+
+			describe('remote topic mirrored locally', () => {
+				let originalGet;
+
+				before(async function () {
+					// A topic hosted on example.org, mirrored into a remote category
+					const { topicData } = await topics.post({
+						cid: this.remoteCid, uid: this.uid,
+						title: utils.generateUUID(),
+						content: utils.generateUUID(),
+					});
+					this.remoteTid = topicData.tid;
+					this.remoteTopicUrl = 'https://example.org/topic/20';
+					this.remoteMainPid = 'https://example.org/post/201';
+					await topics.setTopicField(this.remoteTid, 'mainPid', this.remoteMainPid);
+					await db.setObject(`post:${this.remoteMainPid}`, {
+						pid: this.remoteMainPid,
+						uid: this.remoteActor,
+						tid: String(this.remoteTid),
+						content: utils.generateUUID(),
+					});
+					await db.sortedSetAdd(`tid:${this.remoteTid}:posts`, 1, this.remoteMainPid);
+					// Lock the topic so the Undo has something to undo
+					await topics.tools.lock(this.remoteTid, 'system');
+
+					// example.org serves its topic as a collection of post URLs
+					originalGet = activitypub.get;
+					activitypub.get = async (type, id, url, options) => {
+						if (url === this.remoteTopicUrl) {
+							return {
+								'@context': 'https://www.w3.org/ns/activitystreams',
+								id: this.remoteTopicUrl,
+								type: 'OrderedCollection',
+								totalItems: 1,
+								orderedItems: [this.remoteMainPid],
+							};
+						}
+						return originalGet(type, id, url, options);
+					};
+				});
+
+				after(() => {
+					activitypub.get = originalGet;
+				});
+
+				it('should unlock a mirrored topic when a category actor announces an Undo of the Lock with a remote topic URL', async function () {
+					const announceActivity = {
+						type: 'Announce',
+						actor: this.remoteCid,
+						object: {
+							id: `${this.remoteTopicUrl}#activity/undo/123`,
+							type: 'Undo',
+							actor: this.remoteActor,
+							object: {
+								id: `${this.remoteTopicUrl}#activity/lock/456`,
+								type: 'Lock',
+								actor: this.remoteActor,
+								object: this.remoteTopicUrl,
+							},
+						},
+					};
+
+					await activitypub.inbox.announce({ body: announceActivity });
+
+					const isLocked = await topics.getTopicField(this.remoteTid, 'locked');
+					assert.strictEqual(isLocked, 0, 'mirrored topic should be unlocked');
+				});
+			});
+		});
+
+		describe('.lock', () => {
+			before(async function () {
+				this.uid = await user.create({ username: utils.generateUUID().slice(0, 10) });
+				const { cid } = await categories.create({ name: utils.generateUUID() });
+				const { postData, topicData } = await topics.post({
+					cid, uid: this.uid,
+					title: utils.generateUUID(),
+					content: utils.generateUUID(),
+				});
+				this.tid = topicData.tid;
+				this.pid = postData.pid;
+
+				// Move the topic into a remote category
+				this.remoteCid = 'https://example.org/category/1';
+				this.remoteActor = 'https://example.org/user/alice';
+				await db.setObject(`categoryRemote:${this.remoteCid}`, {
+					cid: this.remoteCid,
+					name: 'Remote Category',
+					slug: 'remote-category',
+				});
+				await topics.setTopicField(this.tid, 'cid', this.remoteCid);
+			});
+
+			after(() => {
+				activitypub._sent.clear();
+			});
+
+			it('should lock a topic in a remote category when a same-origin actor sends a Lock activity', async function () {
+				// Verify topic is unlocked
+				const isLocked = await topics.getTopicField(this.tid, 'locked');
+				assert.strictEqual(isLocked, 0);
+
+				// Create a Lock activity from an actor same-origin as the topic's category
+				const lockActivity = {
+					type: 'Lock',
+					actor: this.remoteActor,
+					object: `${nconf.get('url')}/topic/${this.tid}`,
+				};
+
+				await activitypub.inbox.lock({ body: lockActivity });
+
+				// Verify topic is now locked
+				const isLockedAfter = await topics.getTopicField(this.tid, 'locked');
+				assert.strictEqual(isLockedAfter, 1);
+			});
+
+			it('should attribute the lock to the remote actor in the topic event log', async function () {
+				const events = await topics.events.get(this.tid, this.uid);
+				const lockEvent = events.filter(e => e.type === 'lock').pop();
+				assert(lockEvent, 'lock event should be logged');
+				assert.strictEqual(lockEvent.uid, this.remoteActor);
+			});
+
+			it('should do nothing when the topic is already locked', async function () {
+				// Topic is already locked from previous test
+				const lockActivity = {
+					type: 'Lock',
+					actor: this.remoteActor,
+					object: `${nconf.get('url')}/topic/${this.tid}`,
+				};
+
+				await activitypub.inbox.lock({ body: lockActivity });
+
+				// Topic should still be locked (no error)
+				const isLocked = await topics.getTopicField(this.tid, 'locked');
+				assert.strictEqual(isLocked, 1);
+			});
+
+			it('should drop requests for topics in local categories', async function () {
+				const { cid } = await categories.create({ name: utils.generateUUID() });
+				const { topicData } = await topics.post({
+					cid, uid: this.uid,
+					title: utils.generateUUID(),
+					content: utils.generateUUID(),
+				});
+
+				const lockActivity = {
+					type: 'Lock',
+					actor: this.remoteActor,
+					object: `${nconf.get('url')}/topic/${topicData.tid}`,
+				};
+
+				await activitypub.inbox.lock({ body: lockActivity });
+
+				const isLocked = await topics.getTopicField(topicData.tid, 'locked');
+				assert.strictEqual(isLocked, 0, 'topic in a local category must not be locked');
+			});
+
+			it('should throw when the actor is not same-origin as the category', async function () {
+				const foreignActor = helpers.mocks.person({ id: 'https://foreign.example/user/alice' });
+				const lockActivity = {
+					type: 'Lock',
+					actor: foreignActor.id,
+					object: `${nconf.get('url')}/topic/${this.tid}`,
+				};
+
+				// This should throw an origin mismatch error
+				await assert.rejects(
+					activitypub.inbox.lock({ body: lockActivity }),
+					{ message: '[[error:activitypub.origin-mismatch]]' },
+				);
+			});
+
+			it('should do nothing if the object does not resolve to a local topic', async function () {
+				const lockActivity = {
+					type: 'Lock',
+					actor: this.remoteActor,
+					object: `${nconf.get('url')}/post/999999`,
+				};
+
+				await activitypub.inbox.lock({ body: lockActivity });
+
+				// No error should be thrown
+				assert(true);
+			});
+
+			describe('remote topic mirrored locally', () => {
+				let originalGet;
+
+				before(async function () {
+					// A topic hosted on example.org, mirrored into a remote category
+					// (its main post is stored locally under the remote URL as pid)
+					const { topicData } = await topics.post({
+						cid: this.remoteCid, uid: this.uid,
+						title: utils.generateUUID(),
+						content: utils.generateUUID(),
+					});
+					this.remoteTid = topicData.tid;
+					this.remoteActor = 'https://example.org/user/alice';
+					this.remoteTopicUrl = 'https://example.org/topic/5';
+					this.remoteMainPid = 'https://example.org/post/42';
+					await topics.setTopicField(this.remoteTid, 'mainPid', this.remoteMainPid);
+					await db.setObject(`post:${this.remoteMainPid}`, {
+						pid: this.remoteMainPid,
+						uid: this.remoteActor,
+						tid: String(this.remoteTid),
+						content: utils.generateUUID(),
+					});
+					await db.sortedSetAdd(`tid:${this.remoteTid}:posts`, 1, this.remoteMainPid);
+
+					// A remote reply whose URL tail collides with the pid of a post
+					// in a *different* local topic (guards against extracting numeric
+					// pids from remote URLs)
+					const { cid: otherCid } = await categories.create({ name: utils.generateUUID() });
+					const { topicData: otherTopic, postData: otherPost } = await topics.post({
+						cid: otherCid, uid: this.uid,
+						title: utils.generateUUID(),
+						content: utils.generateUUID(),
+					});
+					this.collidingTid = otherTopic.tid;
+					this.remoteReplyUrl = `https://example.org/post/${otherPost.pid}`;
+
+					// example.org serves its topic as a collection of post URLs
+					originalGet = activitypub.get;
+					activitypub.get = async (type, id, url, options) => {
+						if (url === this.remoteTopicUrl) {
+							return {
+								'@context': 'https://www.w3.org/ns/activitystreams',
+								id: this.remoteTopicUrl,
+								type: 'OrderedCollection',
+								totalItems: 2,
+								orderedItems: [this.remoteMainPid, this.remoteReplyUrl],
+							};
+						}
+						return originalGet(type, id, url, options);
+					};
+				});
+
+				after(() => {
+					activitypub.get = originalGet;
+				});
+
+				it('should lock the mirrored topic, not a topic with a colliding local pid', async function () {
+					const lockActivity = {
+						type: 'Lock',
+						actor: this.remoteActor,
+						object: this.remoteTopicUrl,
+					};
+
+					await activitypub.inbox.lock({ body: lockActivity });
+
+					const [mirroredLocked, collidingLocked] = await Promise.all([
+						topics.getTopicField(this.remoteTid, 'locked'),
+						topics.getTopicField(this.collidingTid, 'locked'),
+					]);
+					assert.strictEqual(mirroredLocked, 1, 'mirrored topic should be locked');
+					assert.notStrictEqual(collidingLocked, 1, 'colliding local topic must not be locked');
+				});
+
+				it('should unlock the mirrored topic afterwards', async function () {
+					const undoActivity = {
+						type: 'Undo',
+						actor: this.remoteActor,
+						object: {
+							id: `${this.remoteTopicUrl}#activity/lock/123`,
+							type: 'Lock',
+							actor: this.remoteActor,
+							object: this.remoteTopicUrl,
+						},
+					};
+
+					await activitypub.inbox.undo({ body: undoActivity });
+
+					const isLocked = await topics.getTopicField(this.remoteTid, 'locked');
+					assert.strictEqual(isLocked, 0, 'mirrored topic should be unlocked');
+				});
+			});
+		});
+
+		describe('.undo', () => {
+			before(async function () {
+				this.uid = await user.create({ username: utils.generateUUID().slice(0, 10) });
+				const { cid } = await categories.create({ name: utils.generateUUID() });
+				const { postData, topicData } = await topics.post({
+					cid, uid: this.uid,
+					title: utils.generateUUID(),
+					content: utils.generateUUID(),
+				});
+				this.tid = topicData.tid;
+				this.pid = postData.pid;
+
+				// Move the topic into a remote category and lock it first
+				this.remoteCid = 'https://example.org/category/2';
+				this.remoteActor = 'https://example.org/user/bob';
+				await db.setObject(`categoryRemote:${this.remoteCid}`, {
+					cid: this.remoteCid,
+					name: 'Remote Category',
+					slug: 'remote-category',
+				});
+				await topics.setTopicField(this.tid, 'cid', this.remoteCid);
+				await topics.tools.lock(this.tid, 'system');
+			});
+
+			after(() => {
+				activitypub._sent.clear();
+			});
+
+			it('should unlock a topic in a remote category when a same-origin actor sends an Undo of the Lock', async function () {
+				const undoActivity = {
+					type: 'Undo',
+					actor: this.remoteActor,
+					object: {
+						id: `${nconf.get('url')}/topic/${this.tid}#activity/lock/123`,
+						type: 'Lock',
+						actor: this.remoteActor,
+						object: `${nconf.get('url')}/topic/${this.tid}`,
+					},
+				};
+
+				await activitypub.inbox.undo({ body: undoActivity });
+
+				// Verify topic is now unlocked
+				const isLocked = await topics.getTopicField(this.tid, 'locked');
+				assert.strictEqual(isLocked, 0);
+			});
+
+			it('should do nothing when the topic is not locked', async function () {
+				const undoActivity = {
+					type: 'Undo',
+					actor: this.remoteActor,
+					object: {
+						id: `${nconf.get('url')}/topic/${this.tid}#activity/lock/123`,
+						type: 'Lock',
+						actor: this.remoteActor,
+						object: `${nconf.get('url')}/topic/${this.tid}`,
+					},
+				};
+
+				await activitypub.inbox.undo({ body: undoActivity });
+
+				// Topic should still be unlocked
+				const isLocked = await topics.getTopicField(this.tid, 'locked');
+				assert.strictEqual(isLocked, 0);
+			});
+
+			it('should drop requests for topics in local categories', async function () {
+				const { cid } = await categories.create({ name: utils.generateUUID() });
+				const { topicData } = await topics.post({
+					cid, uid: this.uid,
+					title: utils.generateUUID(),
+					content: utils.generateUUID(),
+				});
+				await topics.tools.lock(topicData.tid, 'system');
+
+				const undoActivity = {
+					type: 'Undo',
+					actor: this.remoteActor,
+					object: {
+						id: `${nconf.get('url')}/topic/${topicData.tid}#activity/lock/123`,
+						type: 'Lock',
+						actor: this.remoteActor,
+						object: `${nconf.get('url')}/topic/${topicData.tid}`,
+					},
+				};
+
+				await activitypub.inbox.undo({ body: undoActivity });
+
+				const isLocked = await topics.getTopicField(topicData.tid, 'locked');
+				assert.strictEqual(isLocked, 1, 'topic in a local category must not be unlocked');
+			});
+
+			it('should throw when the actor is not same-origin as the category', async function () {
+				const foreignActor = helpers.mocks.person({ id: 'https://foreign.example/user/alice' });
+				const undoActivity = {
+					type: 'Undo',
+					actor: foreignActor.id,
+					object: {
+						id: `${nconf.get('url')}/topic/${this.tid}#activity/lock/123`,
+						type: 'Lock',
+						actor: this.remoteActor,
+						object: `${nconf.get('url')}/topic/${this.tid}`,
+					},
+				};
+
+				// This should throw an origin mismatch error
+				await assert.rejects(
+					activitypub.inbox.undo({ body: undoActivity }),
+					{ message: '[[error:activitypub.origin-mismatch]]' },
+				);
+			});
+
+			it('should resolve an embedded Lock activity reference', async function () {
+				// Re-lock the topic first
+				await topics.tools.lock(this.tid, 'system');
+
+				const undoActivity = {
+					type: 'Undo',
+					actor: this.remoteActor,
+					object: {
+						id: `${nconf.get('url')}/topic/${this.tid}#activity/lock/456`,
+						type: 'Lock',
+						actor: this.remoteActor,
+						object: `${nconf.get('url')}/topic/${this.tid}`,
+					},
+				};
+
+				await activitypub.inbox.undo({ body: undoActivity });
+
+				const isLocked = await topics.getTopicField(this.tid, 'locked');
+				assert.strictEqual(isLocked, 0, 'topic should be unlocked via embedded Lock reference');
+			});
+
+			it('should ignore an Undo that does not reference a Lock', async function () {
+				// Re-lock the topic first
+				await topics.tools.lock(this.tid, 'system');
+
+				const undoActivity = {
+					type: 'Undo',
+					actor: this.remoteActor,
+					object: {
+						id: `${nconf.get('url')}/topic/${this.tid}#activity/announce/789`,
+						type: 'Announce',
+						actor: this.remoteActor,
+					},
+				};
+
+				await activitypub.inbox.undo({ body: undoActivity });
+
+				const isLocked = await topics.getTopicField(this.tid, 'locked');
+				assert.strictEqual(isLocked, 1, 'topic must remain locked when Undo does not reference a Lock');
 			});
 		});
 	});

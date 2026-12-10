@@ -1,6 +1,6 @@
 {
     "type-to-search": "Type to search",
-    "results-matching": "%1 výsledok(ov) vhodný(ch) pre \"%2\", (%3 sekúnd)",
+    "results-matching": "{count, plural, one {{count} result matching \"%2\", (%3 seconds)} other {{count} results matching \"%2\", (%3 seconds)}}",
     "no-matches": "Žiadne zhody nenájdené",
     "advanced-search": "Rozšírené vyhľadávanie",
     "in": "v",
@@ -106,5 +106,6 @@
     "show-results-as-topics": "Show results as topics",
     "show-results-as-posts": "Show results as posts",
     "see-more-results": "See more results (%1)",
-    "search-in-category": "Search in \"%1\""
+    "search-in-category": "Search in \"%1\"",
+    "results.reply-prefix": "RE:"
 }

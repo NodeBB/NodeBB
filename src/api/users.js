@@ -538,12 +538,22 @@ async function isPrivilegedOrSelfAndPasswordMatch(caller, data) {
 	if (!canEdit) {
 		throw new Error('[[error:no-privileges]]');
 	}
-	const [hasPassword, passwordMatch] = await Promise.all([
+	const [isAdmin, hasPassword, passwordMatch] = await Promise.all([
+		user.isAdministrator(uid),
 		user.hasPassword(data.uid),
 		data.password ? user.isPasswordCorrect(data.uid, data.password, caller.ip) : false,
 	]);
 
-	if (isSelf && hasPassword && !passwordMatch) {
+	if (isAdmin) {
+		return;
+	}
+	if (isSelf) {
+		if (hasPassword && !passwordMatch) {
+			throw new Error('[[error:invalid-password]]');
+		}
+		return;
+	}
+	if (!hasPassword || !passwordMatch) {
 		throw new Error('[[error:invalid-password]]');
 	}
 }

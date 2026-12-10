@@ -162,6 +162,7 @@ groupsAPI.join = async function (caller, data) {
 	const isCallerAdmin = await privileges.admin.can('admin:groups', caller.uid);
 	if (!isCallerAdmin && (
 		groups.systemGroups.includes(groupName) ||
+		groups.ephemeralGroups.includes(groupName) ||
 		groups.isPrivilegeGroup(groupName)
 	)) {
 		throw new Error('[[error:not-allowed]]');
@@ -310,6 +311,7 @@ groupsAPI.leave = async function (caller, data) {
 groupsAPI.grant = async (caller, data) => {
 	const groupName = await groups.getGroupNameByGroupSlug(data.slug);
 	await isOwner(caller, groupName);
+	await adminGroupCheck(caller, groupName);
 
 	const isMember = await groups.isMember(data.uid, groupName);
 	if (!isMember) {
@@ -326,6 +328,7 @@ groupsAPI.grant = async (caller, data) => {
 groupsAPI.rescind = async (caller, data) => {
 	const groupName = await groups.getGroupNameByGroupSlug(data.slug);
 	await isOwner(caller, groupName);
+	await adminGroupCheck(caller, groupName);
 
 	const isMember = await groups.isMember(data.uid, groupName);
 	if (!isMember) {
@@ -350,6 +353,7 @@ groupsAPI.accept = async (caller, { slug, uid }) => {
 	const groupName = await groups.getGroupNameByGroupSlug(slug);
 
 	await isOwner(caller, groupName);
+	await adminGroupCheck(caller, groupName);
 	const isPending = await groups.isPending(uid, groupName);
 	if (!isPending) {
 		throw new Error('[[error:group-user-not-pending]]');
@@ -388,6 +392,7 @@ groupsAPI.getInvites = async (caller, { slug }) => {
 groupsAPI.issueInvite = async (caller, { slug, uid }) => {
 	const groupName = await groups.getGroupNameByGroupSlug(slug);
 	await isOwner(caller, groupName);
+	await adminGroupCheck(caller, groupName);
 
 	await groups.invite(groupName, uid);
 	await logGroupEvent(caller, 'group-invite', {

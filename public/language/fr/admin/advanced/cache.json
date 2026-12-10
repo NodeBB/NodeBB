@@ -2,5 +2,14 @@
 	"cache": "Cache",
 	"percent-full": "Plein à %1%",
 	"post-cache-size": "Taille du cache des messages",
-	"items-in-cache": "Objets en cache"
+	"items-in-cache": "Objets en cache",
+	"name": "nom",
+	"capacity": "capacité",
+	"count": "nombre",
+	"size": "taille",
+	"hits": "succès",
+	"misses": "échecs",
+	"hit-ratio": "taux de succès",
+	"hits-sec": "succès/sec",
+	"ttl": "ttl"
 }

@@ -1437,10 +1437,10 @@ describe('User', () => {
 		});
 
 		it('should ban user temporarily', async () => {
-			await User.bans.ban(testUserUid, Date.now() + 2000);
+			await User.bans.ban(testUserUid, Date.now() + 500);
 			let isBanned = await User.bans.isBanned(testUserUid);
 			assert.equal(isBanned, true);
-			await setTimeout(3000);
+			await helpers.waitFor(async () => !(await User.bans.isBanned(testUserUid)));
 			isBanned = await User.bans.isBanned(testUserUid);
 			assert.equal(isBanned, false);
 			await User.bans.unban(testUserUid);
@@ -1477,7 +1477,29 @@ describe('User', () => {
 			// administrators cannot be banned
 			assert.strictEqual(membership.get('administrators'), false);
 			// This will not restored
-			assert.strictEqual(membership.get('Global Moderators'), false);
+			assert.strictEqual(membership.get(groups.GLOBAL_MODERATORS), false);
+		});
+
+		it('should remove user from regular group on ban and rejoin after unban', async () => {
+			const uid = await User.create({ username: utils.generateUUID().slice(0, 8) });
+			const specialGroup = await groups.create({ name: utils.generateUUID().slice(0, 8) });
+			await groups.join(specialGroup.name, uid);
+
+			await User.bans.ban(uid);
+
+			const isMemberBeforeUnban = await groups.isMember(uid, specialGroup.name);
+			assert.strictEqual(isMemberBeforeUnban, false);
+
+			const hasMembershipOnBanFieldAfterBan = await db.isObjectField(`user:${uid}`, 'groupMembershipOnBan');
+			assert.strictEqual(hasMembershipOnBanFieldAfterBan, true);
+
+			await User.bans.unban(uid);
+
+			const isMemberAfterUnban = await groups.isMember(uid, specialGroup.name);
+			assert.strictEqual(isMemberAfterUnban, true);
+
+			const hasMembershipOnBanFieldAfterUnban = await db.isObjectField(`user:${uid}`, 'groupMembershipOnBan');
+			assert.strictEqual(hasMembershipOnBanFieldAfterUnban, false);
 		});
 
 		it('should restore system group memberships after an unban (for a verified user)', async () => {
@@ -1519,9 +1541,10 @@ describe('User', () => {
 
 		it('should unban user properly if only "banned" field is requested', async () => {
 			const testUid = await User.create({ username: 'bannedUser3' });
-			await User.bans.ban(testUid, Date.now() + 2000);
+			await User.bans.ban(testUid, Date.now() + 500);
 			assert.strictEqual(await db.isSortedSetMember('users:banned', testUid), true);
-			await setTimeout(3000);
+			// wait for the temporary ban to expire
+			await helpers.waitFor(async () => !(await User.bans.isBanned(testUid)));
 			await User.getUserFields(testUid, ['uid', 'banned']); // loading their data unbans the user
 			assert.strictEqual(await db.isSortedSetMember('users:banned', testUid), false);
 		});
@@ -2192,6 +2215,114 @@ describe('User', () => {
 		});
 	});
 
+	describe('custom profile field link verification (XFN rel="me")', () => {
+		let fieldUid;
+		const originalGet = request.get;
+		const base = nconf.get('url');
+		const cooldownKey = uid => `user:${uid}:verify-links:cooldown`;
+
+		function stubGet(body, contentType = 'text/html; charset=utf-8', url = 'https://mastodon.social/@test') {
+			request.get = async () => ({
+				body,
+				response: { headers: { 'content-type': contentType } },
+				url,
+			});
+		}
+
+		before(async () => {
+			fieldUid = await User.create({ username: 'xfnverifyuser' });
+			await db.sortedSetAdd('user-custom-fields', 0, 'mastodon');
+			await db.setObject('user-custom-field:mastodon', { key: 'mastodon', name: 'Mastodon', type: 'input-link' });
+			await User.reloadCustomFieldWhitelist();
+		});
+
+		after(async () => {
+			request.get = originalGet;
+			await db.delete('user-custom-fields');
+			await db.delete('user-custom-field:mastodon');
+			await db.delete(cooldownKey(fieldUid));
+			await User.reloadCustomFieldWhitelist();
+		});
+
+		it('should mark a field verified when the remote page has a rel="me" backlink', async () => {
+			stubGet(`<html><head><link rel="me" href="${base}/user/xfnverifyuser"></head></html>`);
+			await User.links.verifyChanged(fieldUid, {}, { mastodon: 'https://mastodon.social/@test' });
+			assert(await User.getUserField(fieldUid, 'verified:mastodon'));
+		});
+
+		it('should accept /uid/:uid backlinks and <a> elements', async () => {
+			await db.delete(cooldownKey(fieldUid));
+			stubGet(`<html><body><a rel="me noopener" href="${base}/uid/${fieldUid}">my profile</a></body></html>`, 'text/html', 'https://example.com/@test');
+			await User.links.verifyChanged(fieldUid, {}, { mastodon: 'https://example.com/@test' });
+			assert(await User.getUserField(fieldUid, 'verified:mastodon'));
+		});
+
+		it('should not verify a rel="me" link pointing to a different profile', async () => {
+			await db.delete(cooldownKey(fieldUid));
+			stubGet(`<link rel="me" href="${base}/user/someoneelse">`);
+			await User.links.verifyChanged(fieldUid, {}, { mastodon: 'https://mastodon.social/@other' });
+			assert.strictEqual(await User.getUserField(fieldUid, 'verified:mastodon'), '');
+		});
+
+		it('should clear verification when the remote page has no rel="me" backlink', async () => {
+			await db.delete(cooldownKey(fieldUid));
+			await User.setUserField(fieldUid, 'verified:mastodon', Date.now());
+			stubGet(`<html><head><link rel="nofollow" href="${base}/user/xfnverifyuser"></head></html>`);
+			await User.links.verifyChanged(fieldUid, {}, { mastodon: 'https://mastodon.social/@test' });
+			assert.strictEqual(await User.getUserField(fieldUid, 'verified:mastodon'), '');
+		});
+
+		it('should clear verification for non-html responses', async () => {
+			await db.delete(cooldownKey(fieldUid));
+			await User.setUserField(fieldUid, 'verified:mastodon', Date.now());
+			stubGet('{"json":true}', 'application/json');
+			await User.links.verifyChanged(fieldUid, {}, { mastodon: 'https://mastodon.social/@test' });
+			assert.strictEqual(await User.getUserField(fieldUid, 'verified:mastodon'), '');
+		});
+
+		it('should leave verification untouched when the fetch fails', async () => {
+			await db.delete(cooldownKey(fieldUid));
+			await User.setUserField(fieldUid, 'verified:mastodon', Date.now());
+			request.get = async () => { throw new Error('fetch failed'); };
+			await User.links.verifyChanged(fieldUid, {}, { mastodon: 'https://mastodon.social/@test' });
+			assert(await User.getUserField(fieldUid, 'verified:mastodon'));
+		});
+
+		it('should clear the verified flag when the field is emptied', async () => {
+			await db.delete(cooldownKey(fieldUid));
+			await User.setUserField(fieldUid, 'verified:mastodon', Date.now());
+			stubGet(`<link rel="me" href="${base}/user/xfnverifyuser">`);
+			await User.links.verifyChanged(fieldUid, { mastodon: 'https://mastodon.social/@test' }, { mastodon: '' });
+			assert.strictEqual(await User.getUserField(fieldUid, 'verified:mastodon'), '');
+		});
+
+		it('should not fetch again within the cooldown window', async () => {
+			await db.delete(cooldownKey(fieldUid));
+			let calls = 0;
+			request.get = async () => {
+				calls += 1;
+				return { body: '', response: { headers: { 'content-type': 'text/html' } }, url: 'https://a.example/' };
+			};
+			await User.links.verifyChanged(fieldUid, {}, { mastodon: 'https://a.example/@1' });
+			await User.links.verifyChanged(fieldUid, {}, { mastodon: 'https://b.example/@2' });
+			assert.strictEqual(calls, 1);
+		});
+
+		it('should trigger verification on profile save', async () => {
+			await db.delete(cooldownKey(fieldUid));
+			stubGet(`<link rel="me" href="${base}/user/xfnverifyuser">`);
+			await User.updateProfile(fieldUid, { uid: fieldUid, mastodon: 'https://mastodon.social/@test' });
+			let verified;
+			for (let i = 0; i < 40 && !verified; i += 1) {
+				// eslint-disable-next-line no-await-in-loop
+				await setTimeout(25);
+				// eslint-disable-next-line no-await-in-loop
+				verified = await User.getUserField(fieldUid, 'verified:mastodon');
+			}
+			assert(verified);
+		});
+	});
+
 	describe('invites', () => {
 		let notAnInviterUid;
 		let inviterUid;
@@ -2612,7 +2743,7 @@ describe('User', () => {
 				username: 'globalmodhideemail',
 				password: COMMON_PW,
 			});
-			await groups.join('Global Moderators', globalModUid);
+			await groups.join(groups.GLOBAL_MODERATORS, globalModUid);
 			({ jar: globalModJar } = await helpers.loginUser('globalmodhideemail', COMMON_PW));
 
 			regularUser.uid = await User.create(regularUser);

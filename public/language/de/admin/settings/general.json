@@ -64,5 +64,7 @@
 	"info-plugins-additional": "Plugins können zusätzliche Netzwerke zum Teilen von Beiträgen hinzufügen.",
 	"privacy": "Datenschutz",
 	"log-ips": "IP-Adressen protokollieren",
-	"log-ips-help": "Wenn diese Funktion aktiviert ist, werden die IP-Adressen aller Besucher zu Analysezwecken in einer sortierten Menge gespeichert. Dies dient dazu, die Anzahl der eindeutigen Besucher zu ermitteln."
+	"log-ips-help": "Wenn diese Funktion aktiviert ist, werden die IP-Adressen aller Besucher zu Analysezwecken in einer sortierten Menge gespeichert. Dies dient dazu, die Anzahl der eindeutigen Besucher zu ermitteln.",
+	"analytics-retention": "Analyse Aufbewahrungsdauer (Tage)",
+	"analytics-retention-help": "Anzahl der Tage, für die Analysedaten (Seitenaufrufe, eindeutige Besucher usw.) aufbewahrt werden, bevor sie automatisch gelöscht werden. Setze den Wert auf 0, um die Analysedaten dauerhaft zu speichern."
 }

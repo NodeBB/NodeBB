@@ -1,6 +1,6 @@
 {
     "type-to-search": "Nhập để tìm kiếm",
-    "results-matching": "%1 kết quả khớp với \"%2\", (%3 giây)",
+    "results-matching": "{count, plural, one {{count} kết quả khớp với \"%2\", (%3 giây)} other {{count} kết quả khớp với \"%2\", (%3 giây)}}",
     "no-matches": "Không có kết quả",
     "advanced-search": "Tìm Kiếm Nâng Cao",
     "in": "Trong",
@@ -106,5 +106,6 @@
     "show-results-as-topics": "Kết quả dạng chủ đề",
     "show-results-as-posts": "Kết quả dạng bài đăng",
     "see-more-results": "Xem thêm kết quả (%1)",
-    "search-in-category": "Tìm kiếm trong \"%1\""
+    "search-in-category": "Tìm kiếm trong \"%1\"",
+    "results.reply-prefix": "RE:"
 }

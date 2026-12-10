@@ -261,7 +261,7 @@ describe('Flags', () => {
 		});
 
 		it('should show user history for global moderators', async () => {
-			await Groups.join('Global Moderators', moderatorUid);
+			await Groups.join(Groups.GLOBAL_MODERATORS, moderatorUid);
 			const { body: flagData } = await request.get(`${nconf.get('url')}/api/flags/1`, {
 				jar,
 				headers: {
@@ -272,7 +272,7 @@ describe('Flags', () => {
 			assert(flagData.history);
 			assert(Array.isArray(flagData.history));
 
-			await Groups.leave('Global Moderators', moderatorUid);
+			await Groups.leave(Groups.GLOBAL_MODERATORS, moderatorUid);
 		});
 	});
 
@@ -539,7 +539,7 @@ describe('Flags', () => {
 		});
 
 		it('should allow assignment if user is a global mod and do nothing otherwise', async () => {
-			await Groups.join('Global Moderators', uid3);
+			await Groups.join(Groups.GLOBAL_MODERATORS, uid3);
 
 			await Flags.update(1, uid3, {
 				assignee: uid3,
@@ -553,7 +553,7 @@ describe('Flags', () => {
 			assignee = await db.getObjectField('flag:1', 'assignee');
 			assert.strictEqual(uid3, parseInt(assignee, 10));
 
-			await Groups.leave('Global Moderators', uid3);
+			await Groups.leave(Groups.GLOBAL_MODERATORS, uid3);
 		});
 
 		it('should allow assignment if user is a mod of the category, do nothing otherwise', async () => {
@@ -596,7 +596,7 @@ describe('Flags', () => {
 
 		it('should not assign a chat message flag to a global moderator', async () => {
 			const globalModUid = await User.create({ username: 'message-flag-assignee' });
-			await Groups.join('Global Moderators', globalModUid);
+			await Groups.join(Groups.GLOBAL_MODERATORS, globalModUid);
 
 			const roomId = await messaging.newRoom(uid1, { uids: [uid3] });
 			const { mid } = await messaging.sendMessage({ uid: uid3, roomId, content: 'private chat content' });
@@ -751,7 +751,7 @@ describe('Flags', () => {
 	describe('.notify()', () => {
 		it('should only notify administrators of a chat message flag', async () => {
 			const globalModUid = await User.create({ username: 'message-flag-global-mod' });
-			await Groups.join('Global Moderators', globalModUid);
+			await Groups.join(Groups.GLOBAL_MODERATORS, globalModUid);
 
 			const roomId = await messaging.newRoom(uid1, { uids: [uid3] });
 			const { mid } = await messaging.sendMessage({ uid: uid3, roomId, content: 'private chat content' });
@@ -1250,7 +1250,7 @@ describe('Flags', () => {
 			beforeEach(async () => {
 				// Reset uid back to unprivileged user
 				await Groups.leave('administrators', uid);
-				await Groups.leave('Global Moderators', uid);
+				await Groups.leave(Groups.GLOBAL_MODERATORS, uid);
 				await Privileges.categories.rescind(['moderate'], 1, [uid]);
 
 				const { postData } = await Topics.post({
@@ -1337,7 +1337,7 @@ describe('Flags', () => {
 			});
 
 			it('should allow access to privileged endpoints to global moderators', async () => {
-				await Groups.join('Global Moderators', uid);
+				await Groups.join(Groups.GLOBAL_MODERATORS, uid);
 
 				for (const opts of requests) {
 					// eslint-disable-next-line no-await-in-loop
@@ -1537,7 +1537,7 @@ describe('Flags', () => {
 
 		before(async () => {
 			globalModUid = await User.create({ username: 'user-flag-global-mod', password: 'abcdef' });
-			await Groups.join('Global Moderators', globalModUid);
+			await Groups.join(Groups.GLOBAL_MODERATORS, globalModUid);
 			userManagerUid = await User.create({ username: 'user-flag-user-manager', password: 'abcdef' });
 			await Privileges.admin.give(['admin:users'], userManagerUid);
 			targetUid = await User.create({ username: 'user-flag-target' });
@@ -1551,7 +1551,7 @@ describe('Flags', () => {
 
 		after(async () => {
 			await Privileges.admin.rescind(['admin:users'], userManagerUid);
-			await Groups.leave('Global Moderators', globalModUid);
+			await Groups.leave(Groups.GLOBAL_MODERATORS, globalModUid);
 		});
 
 		it('should let admin:users holders view a user flag, but not global moderators', async () => {

@@ -160,7 +160,7 @@ postsAPI.edit = async function (caller, data) {
 
 	const memberData = await groups.getMembersOfGroups([
 		'administrators',
-		'Global Moderators',
+		groups.GLOBAL_MODERATORS,
 		`cid:${editResult.topic.cid}:privileges:moderate`,
 		`cid:${editResult.topic.cid}:privileges:groups:moderate`,
 	]);
@@ -190,6 +190,9 @@ postsAPI.restore = async function (caller, data) {
 async function deleteOrRestore(caller, data, params) {
 	if (!data || !data.pid) {
 		throw new Error('[[error:invalid-data]]');
+	}
+	if (!await privileges.posts.canRead(data.pid, caller.uid)) {
+		throw new Error('[[error:no-post]]');
 	}
 	const [postData, { isMain, isLast }] = await Promise.all([
 		posts.tools[params.command](caller.uid, data.pid),
@@ -608,6 +611,7 @@ postsAPI.editQueuedPost = async (caller, data) => {
 	) {
 		throw new Error('[[error:invalid-data]]');
 	}
+	await canEditQueue(caller.uid, data, 'edit');
 	await posts.editQueuedContent(caller.uid, data);
 	if (data.content) {
 		return await plugins.hooks.fire('filter:parse.post', { postData: data });

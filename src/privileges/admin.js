@@ -67,6 +67,8 @@ privsAdmin.routeMap = {
 	'extend/plugins': 'admin:settings',
 	'extend/widgets': 'admin:settings',
 	'extend/rewards': 'admin:settings',
+	'manage/uploads': 'admin:settings',
+	'upload/file': 'admin:settings',
 	// uploads
 	'category/uploadpicture': 'admin:categories',
 	uploadfavicon: 'admin:settings',
@@ -84,6 +86,7 @@ privsAdmin.routePrefixMap = {
 	'manage/users/': 'admin:users',
 	'manage/groups/': 'admin:groups',
 	'settings/': 'admin:settings',
+	'federation/': 'admin:settings',
 	'appearance/': 'admin:settings',
 	'plugins/': 'admin:settings',
 };
@@ -94,7 +97,7 @@ privsAdmin.socketMap = {
 	'admin.rooms.getAll': 'admin:dashboard',
 	'admin.analytics.get': 'admin:dashboard',
 
-	'admin.categories.copySettingsFrom': 'admin:categories',
+	'admin.categories.copySettingsFrom': 'admin:privileges',
 	'admin.categories.copyPrivilegesToChildren': 'admin:privileges',
 	'admin.categories.copyPrivilegesFrom': 'admin:privileges',
 	'admin.categories.copyPrivilegesToAllCategories': 'admin:privileges',

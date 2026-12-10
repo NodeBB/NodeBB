@@ -4,7 +4,7 @@
 	"reports": "รายงาน",
 	"first-reported": "ถูกรายงานครั้งแรก",
 	"no-flags": "ไชโย ไม่พบการรายงานเลย",
-	"x-flags-found": "พบการรายงาน %1 รายการ",
+	"x-flags-found": "{count, plural, one {{count} flag found.} other {{count} flags found.}}",
 	"assignee": "ผู้ได้รับมอบหมาย",
 	"update": "อัพเดท",
 	"updated": "อัพเดทแล้ว",
@@ -61,6 +61,8 @@
 	"note-added": "โน้ตถูกเพิ่มแล้ว",
 	"note-deleted": "โน้ตถูกลบแล้ว",
 	"flag-deleted": "การรายงานถูกลบแล้ว",
+	"registered-username": "Registered As",
+	"registered-email": "Registered With",
 
 	"history": "บัญชี และ ประวัติการรายงาน",
 	"no-history": "ไม่มีประวัติการรายงาน",
@@ -95,10 +97,10 @@
 	"modal-confirm-rescind": "Rescind Report?",
 
 	"bulk-actions": "จัดการทีละมากๆ",
-	"bulk-resolve": "แก้ปัญหารายงาน",
-	"confirm-purge": "Are you sure you want to permanently delete these flags?",
+	"bulk-resolve": "Resolve Flags",
+	"confirm-purge": "{count, plural, one {Are you sure you want to permanently delete this flag?} other {Are you sure you want to permanently delete these flags?}}",
 	"purge-cancelled": "Flag Purge Cancelled",
-	"bulk-purge": "Purge Flag(s)",
+	"bulk-purge": "Purge Flags",
 	"bulk-success": "รายงาน %1 อันถูกอัพเดท",
 	"flagged-timeago": "ถูกรายงาน <span class=\"timeago\" title=\"%1\"></span>",
   	"auto-flagged": "[รายงานอัตโนมัติ] ถูกโหวดลง %1 ครั้ง"

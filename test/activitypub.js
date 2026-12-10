@@ -520,6 +520,120 @@ describe('ActivityPub integration', () => {
 					assert(['context', 'audience', 'attributedTo'].every(prop => body.hasOwnProperty(prop) && body[prop]));
 				});
 			});
+
+			// Regression coverage for CVE-2026-144490 / CVE-2026-144491: deleted and
+			// scheduled topic content must not be served over the AP note/replies/topic
+			// endpoints, even though the posts themselves still resolve.
+			describe('Deleted topic content', () => {
+				let tid;
+				let mainPid;
+				let replyPid;
+				const apHeaders = { Accept: 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"' };
+
+				before(async () => {
+					({ topicData: { tid }, postData: { pid: mainPid } } = await topics.post({
+						uid,
+						cid,
+						title: utils.generateUUID(),
+						content: utils.generateUUID(),
+					}));
+
+					const reply = await topics.reply({ uid, tid, content: utils.generateUUID() });
+					replyPid = reply.pid;
+				});
+
+				it('should serve the topic content while the topic is live', async () => {
+					const { response } = await request.get(`${nconf.get('url')}/post/${replyPid}`, { headers: apHeaders });
+					assert.strictEqual(response.statusCode, 200);
+				});
+
+				it('should return 404 for all topic content once the topic is deleted', async () => {
+					await topics.delete(tid, uid);
+
+					const main = await request.get(`${nconf.get('url')}/post/${mainPid}`, { headers: apHeaders });
+					assert.strictEqual(main.response.statusCode, 404, 'main post of a deleted topic');
+
+					const reply = await request.get(`${nconf.get('url')}/post/${replyPid}`, { headers: apHeaders });
+					assert.strictEqual(reply.response.statusCode, 404, 'reply of a deleted topic');
+
+					const replies = await request.get(`${nconf.get('url')}/post/${mainPid}/replies`, { headers: apHeaders });
+					assert.strictEqual(replies.response.statusCode, 404, 'replies collection of a deleted topic');
+
+					const topic = await request.get(`${nconf.get('url')}/topic/${tid}`, { headers: apHeaders });
+					assert.strictEqual(topic.response.statusCode, 404, 'topic object of a deleted topic');
+				});
+			});
+
+			describe('Scheduled topic content', () => {
+				let tid;
+				let mainPid;
+				const apHeaders = { Accept: 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"' };
+
+				before(async () => {
+					({ topicData: { tid }, postData: { pid: mainPid } } = await topics.post({
+						uid,
+						cid,
+						title: utils.generateUUID(),
+						content: utils.generateUUID(),
+						timestamp: Date.now() + 86400000,
+					}));
+				});
+
+				it('should return 404 for the main post of a scheduled topic', async () => {
+					const { response } = await request.get(`${nconf.get('url')}/post/${mainPid}`, { headers: apHeaders });
+					assert.strictEqual(response.statusCode, 404);
+				});
+
+				it('should return 404 for the topic object of a scheduled topic', async () => {
+					const { response } = await request.get(`${nconf.get('url')}/topic/${tid}`, { headers: apHeaders });
+					assert.strictEqual(response.statusCode, 404);
+				});
+			});
+
+			// Signed (HTTP-signature) federation requests carry the actor's URI as req.uid.
+			// The privilege checks expect a numeric uid, so the actor URI must be mapped
+			// onto the fediverse pseudo-user; otherwise every signed fetch 404s.
+			describe('Signed requests', () => {
+				let keyData;
+				let livePid;
+				let deletedPid;
+
+				before(async () => {
+					keyData = await activitypub.getPrivateKey('uid', uid);
+
+					const live = await topics.post({
+						uid,
+						cid,
+						title: utils.generateUUID(),
+						content: utils.generateUUID(),
+					});
+					livePid = live.postData.pid;
+
+					const deleted = await topics.post({
+						uid,
+						cid,
+						title: utils.generateUUID(),
+						content: utils.generateUUID(),
+					});
+					deletedPid = deleted.postData.pid;
+					await topics.delete(deleted.postData.tid, uid);
+				});
+
+				async function signedGet(url) {
+					const headers = await activitypub.sign(keyData, url, null);
+					return request.get(url, { headers: { ...headers, Accept: 'application/ld+json; profile="https://www.w3.org/ns/activitystreams"' } });
+				}
+
+				it('should serve a live topic note to a signed request', async () => {
+					const { response } = await signedGet(`${nconf.get('url')}/post/${livePid}`);
+					assert.strictEqual(response.statusCode, 200);
+				});
+
+				it('should return 404 for a deleted topic note on a signed request', async () => {
+					const { response } = await signedGet(`${nconf.get('url')}/post/${deletedPid}`);
+					assert.strictEqual(response.statusCode, 404);
+				});
+			});
 		});
 	});
 

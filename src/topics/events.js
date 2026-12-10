@@ -133,6 +133,12 @@ function renderUser(event) {
 		userslug: String(event.user.userslug),
 	};
 	const avatar = helpers.buildAvatar(user, '16px', true);
+	// Guests and former users have no profile to link to; their displayname is a
+	// translation key ([[global:guest]] / [[global:former-user]]) resolved by
+	// translateEventArgs (the arg must be a bare key for that to work)
+	if (!user.userslug) {
+		return user.displayname;
+	}
 	const link = `<a href="${relative_path}/user/${helpers.escape(user.userslug)}">${helpers.escape(user.displayname)}</a>`;
 	return `${avatar} ${link}`;
 }
@@ -172,19 +178,30 @@ Events.get = async (tid, uid, reverse = false) => {
 };
 
 Events.find = async (tid, match) => {
+	function stringMatch(obj1, obj2) {
+		function normalizeToString(obj) {
+			return Object.fromEntries(
+				Object.entries(obj).map(([key, value]) => [key, String(value)])
+			);
+		}
+		return _.isMatch(normalizeToString(obj1), normalizeToString(obj2));
+	}
 	let eventIds = await db.getSortedSetRangeWithScores(`topic:${tid}:events`, 0, -1);
 	const keys = eventIds.map(obj => `topicEvent:${obj.value}`);
 	eventIds = eventIds.map(obj => obj.value);
 	const events = await db.getObjects(keys);
-	eventIds = eventIds.filter((id, idx) => _.isMatch(events[idx], match));
+	eventIds = eventIds.filter((id, idx) => stringMatch(events[idx], match));
 
 	return eventIds;
 };
 
 async function getUserInfo(uids) {
-	uids = new Set(uids); // eliminate dupes
-	const userData = await user.getUsersFields(Array.from(uids), ['picture', 'username', 'userslug']);
-	const userMap = userData.reduce((memo, cur) => memo.set(cur.uid, cur), new Map());
+	uids = [...new Set(uids)]; // eliminate dupes
+	const userData = await user.getUsersFields(uids, ['picture', 'username', 'userslug']);
+	// Deleted users come back with a guest fallback (uid 0), so key by the
+	// original uid (oldUid for deleted locals, the requested uri for deleted
+	// remotes) to keep them lookupable by the event's uid
+	const userMap = userData.reduce((memo, cur, index) => memo.set(cur.uid || cur.oldUid || uids[index], cur), new Map());
 	userMap.set('system', {
 		system: true,
 	});

@@ -50,7 +50,7 @@ describe('Post\'s', () => {
 			title: 'Test Topic Title',
 			content: 'The content of test topic',
 		}));
-		await groups.join('Global Moderators', globalModUid);
+		await groups.join(groups.GLOBAL_MODERATORS, globalModUid);
 	});
 
 	it('should update category teaser properly', async () => {
@@ -172,6 +172,14 @@ describe('Post\'s', () => {
 			assert.strictEqual(score, 1);
 		});
 
+		it('should not add the pid to the :votesRatio sorted set without downvotes', async () => {
+			const cid = await posts.getCidByPid(postData.pid);
+			const { uid, pid } = postData;
+
+			const score = await db.sortedSetScore(`cid:${cid}:uid:${uid}:pids:votesRatio`, pid);
+			assert.strictEqual(score, null);
+		});
+
 		it('should get voters', (done) => {
 			socketPosts.getVoters({ uid: globalModUid }, { pid: postData.pid, cid: cid }, (err, data) => {
 				assert.ifError(err);
@@ -228,6 +236,14 @@ describe('Post\'s', () => {
 
 			const score = await db.sortedSetScore(`cid:${cid}:uid:${uid}:pids:votes`, pid);
 			assert.strictEqual(score, -1);
+		});
+
+		it('should add the pid to the :votesRatio sorted set with the upvote/downvote ratio', async () => {
+			const cid = await posts.getCidByPid(postData.pid);
+			const { uid, pid } = postData;
+
+			const score = await db.sortedSetScore(`cid:${cid}:uid:${uid}:pids:votesRatio`, pid);
+			assert.strictEqual(score, 0);
 		});
 
 		it('should prevent downvoting more than total daily limit', async () => {
@@ -327,10 +343,10 @@ describe('Post\'s', () => {
 			});
 		});
 
-		it('should not allow guests to load post tools without topics:read privilege', async () => {
+		it('should not allow guests to load post tools if they cant read topic', async () => {
 			await privileges.categories.rescind(['groups:topics:read'], cid, 'guests');
 			await assert.rejects(socketPosts.loadPostTools({ uid: 0 }, { pid: postData.pid }), {
-				message: '[[error:no-privileges]]',
+				message: '[[error:no-post]]',
 			});
 			await privileges.categories.give(['groups:topics:read'], cid, 'guests');
 		});
@@ -375,6 +391,21 @@ describe('Post\'s', () => {
 			assert(false);
 		});
 
+		it('should error with no-post for posts in topics the user cannot read', async () => {
+			const category = await categories.create({ name: 'hidden post category' });
+			await privileges.categories.rescind(['groups:topics:read'], category.cid, 'registered-users');
+			const { postData } = await topics.post({ uid: globalModUid, cid: category.cid, title: 'hidden topic', content: 'hidden content' });
+			const otherUid = await user.create({ username: 'hidden post reader' });
+			await assert.rejects(
+				apiPosts.restore({ uid: otherUid }, { pid: postData.pid }),
+				{ message: '[[error:no-post]]' }
+			);
+			await assert.rejects(
+				apiPosts.delete({ uid: otherUid }, { pid: postData.pid }),
+				{ message: '[[error:no-post]]' }
+			);
+		});
+
 		it('should delete a post', async () => {
 			await apiPosts.delete({ uid: voterUid }, { pid: replyPid, tid: tid });
 			const isDeleted = await posts.getPostField(replyPid, 'deleted');
@@ -383,12 +414,12 @@ describe('Post\'s', () => {
 
 		it('should not see post content if global mod does not have posts:view_deleted privilege', async () => {
 			const uid = await user.create({ username: 'global mod', password: '123456' });
-			await groups.join('Global Moderators', uid);
-			await privileges.categories.rescind(['groups:posts:view_deleted'], cid, 'Global Moderators');
+			await groups.join(groups.GLOBAL_MODERATORS, uid);
+			await privileges.categories.rescind(['groups:posts:view_deleted'], cid, groups.GLOBAL_MODERATORS);
 			const { jar } = await helpers.loginUser('global mod', '123456');
 			const { body } = await request.get(`${nconf.get('url')}/api/topic/${tid}`, { jar });
 			assert.equal(body.posts[1].content, '[[topic:post-is-deleted]]');
-			await privileges.categories.give(['groups:posts:view_deleted'], cid, 'Global Moderators');
+			await privileges.categories.give(['groups:posts:view_deleted'], cid, groups.GLOBAL_MODERATORS);
 		});
 
 		it('should restore a post', async () => {
@@ -412,6 +443,45 @@ describe('Post\'s', () => {
 			assert.strictEqual(pidExists, false);
 			const tidExists = await topics.exists(topicPostData.topicData.tid);
 			assert.strictEqual(tidExists, false);
+		});
+
+		it('should not resurrect a purged topic hash when purging its orphaned posts', async () => {
+			const victimUid = await user.create({ username: 'zombie-victim', password: '123456' });
+			const replierUid = await user.create({ username: 'zombie-replier', password: '123456' });
+
+			const { topicData } = await topics.post({
+				uid: victimUid,
+				cid: cid,
+				title: 'zombie topic',
+				content: 'zombie main post',
+			});
+			const zombieTid = topicData.tid;
+			await topics.reply({
+				uid: replierUid,
+				tid: zombieTid,
+				content: 'zombie reply',
+			});
+
+			// Admin purges the topic: the topic hash is deleted but the posts are
+			// orphaned in posts:pid (Topics.purge does not purge posts).
+			await topics.purge(zombieTid, globalModUid);
+			assert.strictEqual(await topics.exists(zombieTid), false);
+
+			// Delete the victim user: this purges the orphaned main post via
+			// posts.purge, which must not resurrect the topic hash.
+			await user.deleteContent(globalModUid, victimUid);
+
+			// The topic hash must not have been resurrected as a zombie.
+			const zombie = await db.getObject(`topic:${zombieTid}`);
+			assert.strictEqual(zombie, null, `topic hash was resurrected: ${JSON.stringify(zombie)}`);
+
+			// The global topicCount must reflect the purge and must not drift.
+			const globalData = await db.getObject('global');
+			const topicCount = parseInt(globalData.topicCount, 10);
+			const [actualTopics] = await db.sortedSetsCard(['topics:tid']);
+			assert.strictEqual(topicCount, actualTopics,
+				`topicCount ${topicCount} != actual topics ${actualTopics}`);
+			assert(topicCount >= 0, `topicCount went negative: ${topicCount}`);
 		});
 	});
 
@@ -1227,9 +1297,12 @@ describe('Post\'s', () => {
 			await apiTopics.reply({ uid: queueUid }, { content: 'first queued reply', tid: topicData.tid });
 			await sleep(5);
 			await apiTopics.reply({ uid: queueUid }, { content: 'second queued reply', tid: topicData.tid });
-			await sleep(2000);
 
-			const { unread } = await user.notifications.get(globalModUid);
+			const { unread } = await helpers.waitFor(async () => {
+				const notifs = await user.notifications.get(globalModUid);
+				const queued = notifs.unread.filter(n => n && n.type === 'post-queue' && n.mergeId && n.mergeId.endsWith(`-uid-${queueUid}`));
+				return queued.length === 1 ? notifs : undefined;
+			});
 			const queued = unread.filter(n => n && n.type === 'post-queue' && n.mergeId && n.mergeId.endsWith(`-uid-${queueUid}`));
 			assert.strictEqual(queued.length, 1);
 		});
@@ -1644,7 +1717,7 @@ describe('Post edit broadcasts', () => {
 		ownerUid = await user.create({ username: `edit-owner-${utils.generateUUID()}` });
 		moderatorUid = await user.create({ username: `edit-moderator-${utils.generateUUID()}` });
 		({ cid } = await categories.create({ name: `edit-race-${utils.generateUUID()}` }));
-		await groups.join('Global Moderators', moderatorUid);
+		await groups.join(groups.GLOBAL_MODERATORS, moderatorUid);
 	});
 
 	it('should not broadcast an edit to the topic room after a concurrent deletion', async () => {
@@ -1704,4 +1777,107 @@ describe('Posts\'', async () => {
 			require(filePath);
 		});
 	});
+});
+
+describe('restricted post existence', () => {
+	// Endpoints must respond identically to a post the caller cannot read as
+	// they do to a post that does not exist, so that restricted post ids
+	// cannot be enumerated.
+	let privCid;
+	let publicCid;
+	let restrictedTid;
+	let restrictedPid;
+	let publicTid;
+	let replyUid;
+	let adminUid;
+	let fooUid;
+	let fooJar;
+
+	const missingPid = Number.MAX_SAFE_INTEGER;
+
+	before(async () => {
+		adminUid = await user.create({ username: 'restrictedadmin', password: '12345678' });
+		await groups.join('administrators', adminUid);
+		fooUid = await user.create({ username: 'restrictedfoo2', password: '12345678' });
+		fooJar = (await helpers.loginUser('restrictedfoo2', '12345678')).jar;
+
+		privCid = (await categories.create({
+			name: 'Restricted Post Category',
+			description: 'category hidden from guests and regular users',
+			slug: 'restricted-post-category',
+		})).cid;
+		await privileges.categories.rescind(['groups:topics:read'], privCid, 'guests');
+		await privileges.categories.rescind(['groups:topics:read'], privCid, 'registered-users');
+
+		publicCid = (await categories.create({
+			name: 'Public Post Category',
+			description: 'public category',
+			slug: 'public-post-category',
+		})).cid;
+
+		const posted = await topics.post({
+			uid: adminUid, cid: privCid, title: 'restricted post topic', content: 'restricted content',
+		});
+		restrictedTid = posted.topicData.tid;
+		restrictedPid = posted.postData.pid;
+
+		const publicPost = await topics.post({
+			uid: adminUid, cid: publicCid, title: 'public post topic', content: 'public content',
+		});
+		publicTid = publicPost.topicData.tid;
+
+		// populate voters, diffs and keep the main post from being the last post
+		replyUid = await user.create({ username: 'restrictedreplyer', password: '12345678' });
+		await topics.reply({ uid: replyUid, tid: restrictedTid, content: 'restricted reply' });
+		// give upvote temporarily so a non-author can populate the voters set
+		await privileges.categories.give(['groups:posts:upvote'], privCid, 'registered-users');
+		await posts.upvote(restrictedPid, replyUid);
+
+		// upvote/downvote + history/edit privs are not needed for the read check,
+		// rescind them too so voters/diffs/edit probes exercise the read gate
+		await privileges.categories.rescind(['groups:posts:upvote', 'groups:posts:downvote'], privCid, 'registered-users');
+		await privileges.categories.rescind(['groups:posts:history'], privCid, 'registered-users');
+		await privileges.categories.rescind(['groups:posts:edit'], privCid, 'registered-users');
+		await posts.edit({ uid: adminUid, pid: restrictedPid, content: 'restricted content edited' });
+	});
+
+	const probes = [
+		['get', p => `/api/v3/posts/${p}`],
+		['get', p => `/api/v3/posts/${p}/index`],
+		['get', p => `/api/v3/posts/${p}/raw`],
+		['get', p => `/api/v3/posts/${p}/summary`],
+		['get', p => `/api/v3/posts/${p}/replies`],
+		['get', p => `/api/v3/posts/${p}/voters`],
+		['get', p => `/api/v3/posts/${p}/upvoters`],
+		['get', p => `/api/v3/posts/${p}/announcers`],
+		['get', p => `/api/v3/posts/${p}/announcers/tooltip`],
+		['get', p => `/api/v3/posts/${p}/diffs`],
+		['get', p => `/api/v3/posts/${p}/diffs/1`],
+		['put', p => `/api/v3/posts/${p}`, { body: { content: 'edited' } }],
+		['put', p => `/api/v3/posts/${p}/vote`, { body: { delta: 1 } }],
+		['delete', p => `/api/v3/posts/${p}/vote`],
+		['put', p => `/api/v3/posts/${p}/bookmark`],
+		['delete', p => `/api/v3/posts/${p}/bookmark`],
+		['put', p => `/api/v3/posts/${p}/state`],
+		['delete', p => `/api/v3/posts/${p}/state`],
+		['delete', p => `/api/v3/posts/${p}`],
+		['put', p => `/api/v3/posts/${p}/move`, () => ({ body: { tid: publicTid } })],
+		['get', p => `/api/v3/posts/+byIndex/0?tid=${p}`],
+	];
+
+	for (const [method, path, extra] of probes) {
+		const target = path(':id').includes('byIndex') ? restrictedTid : restrictedPid;
+		const missing = missingPid;
+		for (const who of ['guest', 'logged in']) {
+			it(`${method.toUpperCase()} ${path(':id')} (${who})`, async () => {
+				const opts = typeof extra === 'function' ? extra() : { ...extra };
+				if (who === 'logged in') {
+					opts.jar = fooJar;
+				}
+				const restricted = await helpers.statusCode(method, path(target), opts);
+				const absent = await helpers.statusCode(method, path(missing), opts);
+				assert.strictEqual(restricted, absent, `restricted=${restricted} missing=${absent}`);
+			});
+		}
+	}
 });

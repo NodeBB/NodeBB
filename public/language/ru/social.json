@@ -1,14 +1,14 @@
 {
-	"sign-in-with-twitter": "Sign in with Twitter",
-	"sign-up-with-twitter": "Sign up with Twitter",
-	"sign-in-with-github": "Sign in with Github",
-	"sign-up-with-github": "Sign up with Github",
-	"sign-in-with-google": "Sign in with Google",
-	"sign-up-with-google": "Sign up with Google",
-	"log-in-with-facebook": "Log in with Facebook",
-	"continue-with-facebook": "Continue with Facebook",
-	"sign-in-with-linkedin": "Sign in with LinkedIn",
-	"sign-up-with-linkedin": "Sign up with LinkedIn",
-	"sign-in-with-wordpress": "Sign in with WordPress",
-	"sign-up-with-wordpress": "Sign up with WordPress"
+	"sign-in-with-twitter": "Войти через Twitter",
+	"sign-up-with-twitter": "Зарегистрироваться через Twitter",
+	"sign-in-with-github": "Войти через GitHub",
+	"sign-up-with-github": "Зарегистрироваться через GitHub",
+	"sign-in-with-google": "Войти через Google",
+	"sign-up-with-google": "Зарегистрироваться через Google",
+	"log-in-with-facebook": "Войти через Facebook",
+	"continue-with-facebook": "Продолжить через Facebook",
+	"sign-in-with-linkedin": "Войти через LinkedIn",
+	"sign-up-with-linkedin": "Зарегистрироваться через LinkedIn",
+	"sign-in-with-wordpress": "Войти через WordPress",
+	"sign-up-with-wordpress": "Зарегистрироваться через WordPress"
 }

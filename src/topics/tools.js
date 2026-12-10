@@ -9,6 +9,7 @@ const user = require('../user');
 const plugins = require('../plugins');
 const privileges = require('../privileges');
 const utils = require('../utils');
+const activitypub = require('../activitypub');
 
 
 module.exports = function (Topics) {
@@ -35,7 +36,7 @@ module.exports = function (Topics) {
 		const canDelete = await privileges.topics.canDelete(tid, uid);
 
 		const hook = isDelete ? 'delete' : 'restore';
-		const data = await plugins.hooks.fire(`filter:topic.${hook}`, { topicData: topicData, uid: uid, isDelete: isDelete, canDelete: canDelete, canRestore: canDelete });
+		const data = await plugins.hooks.fire(`filter:topic.${hook}`, { topicData, uid, isDelete, canDelete, canRestore: canDelete });
 
 		if ((!data.canDelete && data.isDelete) || (!data.canRestore && !data.isDelete)) {
 			throw new Error('[[error:no-privileges]]');
@@ -97,8 +98,8 @@ module.exports = function (Topics) {
 		if (!topicData || !topicData.cid) {
 			throw new Error('[[error:no-topic]]');
 		}
-		const isAdminOrMod = await privileges.categories.isAdminOrMod(topicData.cid, uid);
-		if (!isAdminOrMod) {
+		// Remote actor URIs are authorized via the same-origin check in the inbox
+		if (uid !== 'system' && !activitypub.helpers.isUri(uid) && !await privileges.categories.isAdminOrMod(topicData.cid, uid)) {
 			throw new Error('[[error:no-privileges]]');
 		}
 		await Topics.setTopicField(tid, 'locked', lock ? 1 : 0);

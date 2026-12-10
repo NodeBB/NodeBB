@@ -3,6 +3,7 @@
 const assert = require('assert');
 const path = require('path');
 const fs = require('fs').promises;
+const { Writable } = require('stream');
 const nconf = require('nconf');
 
 const db = require('../mocks/databasemock');
@@ -23,8 +24,63 @@ describe('Emoji', () => {
 	const emojiModule = activitypub.emoji;
 	const emojiLookupKey = 'emoji:ap:lookup';
 
+	// Minimal image buffers with real magic bytes so content sniffing works
+	const pngBuffer = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+	const jpgBuffer = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(20)]);
+	const gifBuffer = Buffer.concat([Buffer.from('GIF89a'), Buffer.alloc(20)]);
+	const webpBuffer = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBP'), Buffer.alloc(20)]);
+	const avifBuffer = Buffer.concat([Buffer.alloc(4), Buffer.from('ftypavif'), Buffer.alloc(20)]);
+	const svgBuffer = Buffer.from('<?xml version="1.0" encoding="UTF-8"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7"/></svg>');
+	const htmlBuffer = Buffer.from('<!doctype html><html><head><title>x</title></head><body><script>alert(1)</script></body></html>');
+
 	beforeEach(async () => {
 		await db.delete(emojiLookupKey);
+	});
+
+	describe('normalizeMediaType', () => {
+		it('should pass through a clean media type', () => {
+			assert.strictEqual(emojiModule.normalizeMediaType('image/png'), 'image/png');
+			assert.strictEqual(emojiModule.normalizeMediaType('  Image/SVG+XML  '), 'image/svg+xml');
+		});
+
+		it('should take the first token of a comma-separated list', () => {
+			assert.strictEqual(emojiModule.normalizeMediaType('image/png, image/svg+xml'), 'image/png');
+			assert.strictEqual(emojiModule.normalizeMediaType('image/png, text/html'), 'image/png');
+			assert.strictEqual(emojiModule.normalizeMediaType('text/html, image/png'), 'text/html');
+		});
+
+		it('should return null for garbage', () => {
+			assert.strictEqual(emojiModule.normalizeMediaType(''), null);
+			assert.strictEqual(emojiModule.normalizeMediaType('not-a-mime'), null);
+			assert.strictEqual(emojiModule.normalizeMediaType('image/'), null);
+			assert.strictEqual(emojiModule.normalizeMediaType(null), null);
+			assert.strictEqual(emojiModule.normalizeMediaType(42), null);
+		});
+	});
+
+	describe('sniffMediaType', () => {
+		it('should recognize binary image formats', () => {
+			assert.strictEqual(emojiModule.sniffMediaType(pngBuffer), 'image/png');
+			assert.strictEqual(emojiModule.sniffMediaType(jpgBuffer), 'image/jpeg');
+			assert.strictEqual(emojiModule.sniffMediaType(gifBuffer), 'image/gif');
+			assert.strictEqual(emojiModule.sniffMediaType(webpBuffer), 'image/webp');
+			assert.strictEqual(emojiModule.sniffMediaType(avifBuffer), 'image/avif');
+		});
+
+		it('should recognize SVG documents', () => {
+			assert.strictEqual(emojiModule.sniffMediaType(svgBuffer), 'image/svg+xml');
+			assert.strictEqual(emojiModule.sniffMediaType(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>')), 'image/svg+xml');
+			assert.strictEqual(emojiModule.sniffMediaType(Buffer.from('\uFEFF<svg xmlns="http://www.w3.org/2000/svg"></svg>')), 'image/svg+xml');
+		});
+
+		it('should reject non-image content', () => {
+			assert.strictEqual(emojiModule.sniffMediaType(htmlBuffer), null);
+			assert.strictEqual(emojiModule.sniffMediaType(Buffer.from('png-bytes')), null);
+			assert.strictEqual(emojiModule.sniffMediaType(Buffer.alloc(0)), null);
+			assert.strictEqual(emojiModule.sniffMediaType(null), null);
+			// An HTML page containing an inline <svg> is not an SVG document
+			assert.strictEqual(emojiModule.sniffMediaType(Buffer.from('<!doctype html><html><body><svg></svg></body></html>')), null);
+		});
 	});
 
 	describe('extractHostname', () => {
@@ -112,7 +168,7 @@ describe('Emoji', () => {
 				icon: { url: 'https://mastodon.social/emojis/poop.png', mediaType: 'image/png' },
 			};
 			const originalGetBuffer = request.getBuffer;
-			request.getBuffer = async () => ({ body: Buffer.from('png-bytes'), response: { ok: true, status: 200 }, url: '' });
+			request.getBuffer = async () => ({ body: pngBuffer, response: { ok: true, status: 200 }, url: '' });
 			try {
 				const result = await emojiModule.cacheEmoji(tag);
 				assert.ok(result, 'expected emoji to be cached');
@@ -130,7 +186,7 @@ describe('Emoji', () => {
 			await fs.unlink(evilFile).catch(() => {});
 
 			const originalGetBuffer = request.getBuffer;
-			request.getBuffer = async () => ({ body: Buffer.from('x'), response: { ok: true, status: 200 }, url: '' });
+			request.getBuffer = async () => ({ body: pngBuffer, response: { ok: true, status: 200 }, url: '' });
 			try {
 				const tag = {
 					type: 'Emoji',
@@ -149,9 +205,9 @@ describe('Emoji', () => {
 			}
 		});
 
-		it('should not persist a disallowed extension (CWE-22)', async () => {
+		it('should not cache content that is not a recognizable image', async () => {
 			const originalGetBuffer = request.getBuffer;
-			request.getBuffer = async () => ({ body: Buffer.from('x'), response: { ok: true, status: 200 }, url: '' });
+			request.getBuffer = async () => ({ body: htmlBuffer, response: { ok: true, status: 200 }, url: '' });
 			try {
 				const tag = {
 					type: 'Emoji',
@@ -159,11 +215,66 @@ describe('Emoji', () => {
 					icon: { url: 'https://example.com/shell.php', mediaType: 'application/x-php' },
 				};
 				const result = await emojiModule.cacheEmoji(tag);
-				assert.ok(result, 'expected emoji to be cached');
-				assert.ok(path.resolve(result.localPath).endsWith('.png'), `expected png fallback, got: ${result.localPath}`);
+				assert.strictEqual(result, null, 'non-image content must not be cached');
+				await fs.access(path.join(emojiDir, 'example.com', 'shell.png')).then(() => assert.fail('no file should have been written')).catch(() => {});
 			} finally {
 				request.getBuffer = originalGetBuffer;
-				await fs.unlink(path.join(emojiDir, 'example.com', 'shell.png')).catch(() => {});
+			}
+		});
+
+		it('should not cache an HTML page declared as an image (CWE-434)', async () => {
+			const originalGetBuffer = request.getBuffer;
+			request.getBuffer = async () => ({ body: htmlBuffer, response: { ok: true, status: 200 }, url: '' });
+			try {
+				const tag = {
+					type: 'Emoji',
+					name: ':evil:',
+					icon: { url: 'https://example.com/evil.png', mediaType: 'image/png' },
+				};
+				const result = await emojiModule.cacheEmoji(tag);
+				assert.strictEqual(result, null, 'content lying about its type must not be cached');
+				await fs.access(path.join(emojiDir, 'example.com', 'evil.png')).then(() => assert.fail('no file should have been written')).catch(() => {});
+			} finally {
+				request.getBuffer = originalGetBuffer;
+			}
+		});
+
+		it('should store a single clean media type for a comma-separated declaration', async () => {
+			const originalGetBuffer = request.getBuffer;
+			request.getBuffer = async () => ({ body: pngBuffer, response: { ok: true, status: 200 }, url: '' });
+			try {
+				const tag = {
+					type: 'Emoji',
+					name: ':multi:',
+					icon: { url: 'https://example.com/multi.png', mediaType: 'image/png, image/svg+xml' },
+				};
+				const result = await emojiModule.cacheEmoji(tag);
+				assert.ok(result, 'expected emoji to be cached');
+				assert.strictEqual(result.mediaType, 'image/png');
+				assert.ok(!result.mediaType.includes(','), 'stored media type must be a single value');
+			} finally {
+				request.getBuffer = originalGetBuffer;
+				await fs.unlink(path.join(emojiDir, 'example.com', 'multi.png')).catch(() => {});
+			}
+		});
+
+		it('should derive the extension from sniffed content, not the URL', async () => {
+			const originalGetBuffer = request.getBuffer;
+			request.getBuffer = async () => ({ body: gifBuffer, response: { ok: true, status: 200 }, url: '' });
+			try {
+				const tag = {
+					type: 'Emoji',
+					name: ':mismatch:',
+					// URL claims .png, declared type claims png, content is a GIF
+					icon: { url: 'https://example.com/mismatch.png', mediaType: 'image/png' },
+				};
+				const result = await emojiModule.cacheEmoji(tag);
+				assert.ok(result, 'expected emoji to be cached');
+				assert.strictEqual(result.mediaType, 'image/gif');
+				assert.ok(result.localPath.endsWith('.gif'), `expected gif extension, got: ${result.localPath}`);
+			} finally {
+				request.getBuffer = originalGetBuffer;
+				await fs.unlink(path.join(emojiDir, 'example.com', 'mismatch.gif')).catch(() => {});
 			}
 		});
 
@@ -225,6 +336,135 @@ describe('Emoji', () => {
 			};
 			const result = await emojiModule.processEmojiTag(tag);
 			assert.strictEqual(result, 'https://example.com/test');
+		});
+
+		it('should not treat a comma-separated list as a non-image', async () => {
+			// "image/png, text/html" used to pass the image check and be cached
+			// with the raw list as the stored media type
+			const originalGetBuffer = request.getBuffer;
+			request.getBuffer = async () => ({ body: htmlBuffer, response: { ok: true, status: 200 }, url: '' });
+			try {
+				const tag = {
+					type: 'Emoji',
+					name: ':sneaky:',
+					icon: {
+						url: 'https://example.com/sneaky.png',
+						mediaType: 'image/png, text/html',
+					},
+				};
+				const result = await emojiModule.processEmojiTag(tag);
+				// Caching is refused (content is HTML), so it falls back to an
+				// img pointing at the remote URL — never a proxy URL backed by
+				// non-image bytes
+				assert.ok(result.includes('src="https://example.com/sneaky.png"'), `unexpected result: ${result}`);
+				assert.ok(!result.includes('/emoji/ap/'), `must not use the proxy URL: ${result}`);
+			} finally {
+				request.getBuffer = originalGetBuffer;
+			}
+		});
+	});
+
+	describe('serve controller', () => {
+		const controller = require('../../src/controllers/activitypub/emoji');
+		const uploadPath = nconf.get('upload_path') || nconf.get('base_dir') || '.';
+		const emojiDir = path.join(uploadPath, 'emoji', 'ap');
+
+		function buildRes() {
+			const res = new Writable({
+				write(chunk, _enc, cb) {
+					res.body = Buffer.concat([res.body || Buffer.alloc(0), chunk]);
+					cb();
+				},
+			});
+			res.body = Buffer.alloc(0);
+			res.headers = {};
+			res.setHeader = (name, value) => {
+				res.headers[name.toLowerCase()] = value;
+			};
+			res.statusCode = null;
+			res.sendStatus = (code) => {
+				res.statusCode = code;
+				res.end();
+			};
+			res.attachment = (name) => {
+				res.headers['content-disposition'] = `attachment; filename="${name}"`;
+			};
+			return res;
+		}
+
+		async function serve(shortcode, hostname) {
+			const res = buildRes();
+			const finished = new Promise((resolve) => res.on('finish', resolve));
+			await controller.serve({ params: { shortcode, hostname } }, res);
+			await finished;
+			return res;
+		}
+
+		it('should serve a cached emoji with a single Content-Type', async () => {
+			const fileDir = path.join(emojiDir, 'example.com');
+			await fs.mkdir(fileDir, { recursive: true });
+			await fs.writeFile(path.join(fileDir, 'test.png'), pngBuffer);
+			try {
+				await db.setObjectField(emojiLookupKey, 'test:example.com', JSON.stringify({
+					name: ':test:',
+					remoteUrl: 'https://example.com/test.png',
+					localPath: 'emoji/ap/example.com/test.png',
+					mediaType: 'image/png',
+				}));
+				const res = await serve('test', 'example.com');
+				assert.strictEqual(res.statusCode, null);
+				assert.strictEqual(res.headers['content-type'], 'image/png');
+				assert.strictEqual(res.headers['x-content-type-options'], 'nosniff');
+				assert.ok(res.body.equals(pngBuffer), 'served bytes should match the cached file');
+			} finally {
+				await fs.unlink(path.join(fileDir, 'test.png')).catch(() => {});
+			}
+		});
+
+		it('should re-download a legacy entry with a comma-separated media type', async () => {
+			const originalGetBuffer = request.getBuffer;
+			request.getBuffer = async () => ({ body: pngBuffer, response: { ok: true, status: 200 }, url: '' });
+			const fileDir = path.join(emojiDir, 'example.com');
+			await fs.mkdir(fileDir, { recursive: true });
+			// File exists on disk, but the stored media type is a raw legacy value
+			await fs.writeFile(path.join(fileDir, 'test.png'), htmlBuffer);
+			try {
+				await db.setObjectField(emojiLookupKey, 'test:example.com', JSON.stringify({
+					name: ':test:',
+					remoteUrl: 'https://example.com/test.png',
+					localPath: 'emoji/ap/example.com/test.png',
+					mediaType: 'image/png, text/html',
+				}));
+				const res = await serve('test', 'example.com');
+				assert.strictEqual(res.statusCode, null);
+				assert.strictEqual(res.headers['content-type'], 'image/png');
+				assert.ok(!String(res.headers['content-type']).includes(','), 'Content-Type must be a single value');
+				assert.ok(res.body.equals(pngBuffer), 're-downloaded (sniffed) bytes should be served');
+				// The Redis entry is rewritten with the clean sniffed type
+				const stored = JSON.parse(await db.getObjectField(emojiLookupKey, 'test:example.com'));
+				assert.strictEqual(stored.mediaType, 'image/png');
+			} finally {
+				request.getBuffer = originalGetBuffer;
+				await fs.unlink(path.join(fileDir, 'test.png')).catch(() => {});
+			}
+		});
+
+		it('should 404 when the re-download of an invalid entry fails', async () => {
+			const originalGetBuffer = request.getBuffer;
+			request.getBuffer = async () => ({ body: htmlBuffer, response: { ok: true, status: 200 }, url: '' });
+			try {
+				await db.setObjectField(emojiLookupKey, 'test:example.com', JSON.stringify({
+					name: ':test:',
+					remoteUrl: 'https://example.com/test.png',
+					localPath: 'emoji/ap/example.com/test.png',
+					mediaType: 'image/png, text/html',
+				}));
+				const res = await serve('test', 'example.com');
+				assert.strictEqual(res.statusCode, 404);
+				assert.strictEqual(await db.getObjectField(emojiLookupKey, 'test:example.com'), null);
+			} finally {
+				request.getBuffer = originalGetBuffer;
+			}
 		});
 	});
 

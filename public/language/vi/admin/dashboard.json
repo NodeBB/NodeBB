@@ -37,6 +37,8 @@
 	"running-in-development": "Diễn đàn đang chạy ở chế độ phát triển. Diễn đàn có thể mở ra các lỗ hổng tiềm ẩn; hãy liên hệ với quản trị hệ thống của bạn",
 	"localhost-warning": "NodeBB được cấu hình với URL localhost. Bạn cần cập nhật URL này thành tên miền thực tế của mình.",
 	"url-mismatch-warning": "Trang quản trị được truy cập từ một URL khác với URL đã cấu hình trong config.json. (Yêu cầu: %1, Đã cấu hình: %2)",
+	"trust-proxy-warning": "Yêu cầu này đến thông qua máy chủ proxy ngược, nhưng 'trust_proxy' không được bật trong config.json. Mọi khách truy cập đều có cùng một địa chỉ IP đối với NodeBB.",
+	"trust-proxy-tooltip": "Giới hạn tốc độ, cấm IP, khớp hàng đợi đăng ký và số lượng khách truy cập duy nhất đều dựa trên địa chỉ IP của máy khách. Hãy đặt 'trust_proxy' trong config.json khi NodeBB nằm sau máy chủ proxy loại bỏ hoặc ghi đè X-Forwarded-For từ các máy khách không đáng tin cậy.",
 	"latest-lookup-failed": "Không tìm được phiên bản mới nhất hiện có của NodeBB",
 
 	"notices": "Thông báo",
@@ -103,5 +105,6 @@
 	"clear-search-history-confirm": "Bạn có chắc chắn muốn xóa toàn bộ lịch sử tìm kiếm không?",
 	"search-term": "Cụm từ",
 	"search-count": "Số lần",
-	"view-all": "Xem tất cả"
+	"view-all": "Xem tất cả",
+	"logins.user-agent": "%1 %2 trên %3"
 }

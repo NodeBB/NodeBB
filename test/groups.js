@@ -14,6 +14,8 @@ const plugins = require('../src/plugins');
 const utils = require('../src/utils');
 const socketGroups = require('../src/socket.io/groups');
 const apiGroups = require('../src/api/groups');
+const slugify = require('../src/slugify');
+const privileges = require('../src/privileges');
 const meta = require('../src/meta');
 const navigation = require('../src/navigation/admin');
 const translator = require('../src/translator');
@@ -59,7 +61,7 @@ describe('Groups', () => {
 		});
 
 		await Groups.create({
-			name: 'Global Moderators',
+			name: Groups.GLOBAL_MODERATORS,
 			userTitle: 'Global Moderator',
 			description: 'Forum wide moderators',
 			hidden: 0,
@@ -770,7 +772,7 @@ describe('Groups', () => {
 
 		it('should add user to Global Moderators group', async () => {
 			const uid = await User.create({ username: 'glomod' });
-			const slug = await Groups.getGroupField('Global Moderators', 'slug');
+			const slug = await Groups.getGroupField(Groups.GLOBAL_MODERATORS, 'slug');
 			await apiGroups.join({ uid: adminUid }, { slug: slug, uid: uid });
 			const isGlobalMod = await User.isGlobalModerator(uid);
 			assert.strictEqual(isGlobalMod, true);
@@ -831,7 +833,7 @@ describe('Groups', () => {
 				}
 				assert.strictEqual(err.message, '[[error:not-allowed]]');
 			}
-			const groups = ['Global Moderators', 'verified-users', 'unverified-users'];
+			const groups = [Groups.GLOBAL_MODERATORS, 'verified-users', 'unverified-users'];
 			for (const g of groups) {
 				// eslint-disable-next-line no-await-in-loop
 				await test(g);
@@ -864,6 +866,71 @@ describe('Groups', () => {
 			);
 		});
 
+		it('should fail to escalate into administrators via invites/pending/ownership with only admin:groups privilege', async () => {
+			const uid = await User.create({ username: utils.generateUUID().slice(0, 8) });
+			await privileges.admin.give(['admin:groups'], uid);
+			const caller = { uid: uid, ip: '127.0.0.1' };
+
+			// ensure the administrators group exists (mirrors install-time creation)
+			if (!(await Groups.exists('administrators'))) {
+				await Groups.create({ name: 'administrators', system: true, hidden: true, private: true });
+			}
+			const slug = await Groups.getGroupField('administrators', 'slug');
+			assert(slug, 'administrators group should have a slug');
+
+			// cannot invite self into administrators
+			await assert.rejects(
+				apiGroups.issueInvite(caller, { slug: slug, uid: uid }),
+				{ message: '[[error:no-privileges]]' }
+			);
+			assert.strictEqual(await Groups.isInvited(uid, 'administrators'), false);
+
+			// cannot invite others into administrators
+			const uid2 = await User.create({ username: utils.generateUUID().slice(0, 8) });
+			await assert.rejects(
+				apiGroups.issueInvite(caller, { slug: slug, uid: uid2 }),
+				{ message: '[[error:no-privileges]]' }
+			);
+
+			// cannot approve pending membership requests for administrators
+			await Groups.requestMembership('administrators', uid2);
+			await assert.rejects(
+				apiGroups.accept(caller, { slug: slug, uid: uid2 }),
+				{ message: '[[error:no-privileges]]' }
+			);
+			assert.strictEqual(await Groups.isMember(uid2, 'administrators'), false);
+			await Groups.rejectMembership('administrators', uid2);
+
+			// cannot grant/rescind ownership of the administrators group
+			await assert.rejects(
+				apiGroups.grant(caller, { slug: slug, uid: adminUid }),
+				{ message: '[[error:no-privileges]]' }
+			);
+			await assert.rejects(
+				apiGroups.rescind(caller, { slug: slug, uid: adminUid }),
+				{ message: '[[error:no-privileges]]' }
+			);
+
+			assert.strictEqual(await Groups.isMember(uid, 'administrators'), false);
+			assert.strictEqual(await Groups.isInvited(uid, 'administrators'), false);
+		});
+
+		it('should allow an admin with admin:admins-mods to invite and accept into administrators', async () => {
+			const inviter = await User.create({ username: utils.generateUUID().slice(0, 8) });
+			await privileges.admin.give(['admin:groups', 'admin:admins-mods'], inviter);
+			const invitee = await User.create({ username: utils.generateUUID().slice(0, 8) });
+
+			await apiGroups.issueInvite({ uid: inviter, ip: '127.0.0.1' }, { slug: 'administrators', uid: invitee });
+			assert.strictEqual(await Groups.isInvited(invitee, 'administrators'), true);
+
+			await apiGroups.acceptInvite({ uid: invitee, ip: '127.0.0.1' }, { slug: 'administrators', uid: invitee });
+			assert.strictEqual(await Groups.isMember(invitee, 'administrators'), true);
+
+			// cleanup
+			await Groups.leave('administrators', invitee);
+			await privileges.admin.rescind(['admin:groups', 'admin:admins-mods'], inviter);
+		});
+
 		it('should fail to add user to group if calling uid is non-self and non-admin', async () => {
 			const uid1 = await User.create({ username: utils.generateUUID().slice(0, 8) });
 			const uid2 = await User.create({ username: utils.generateUUID().slice(0, 8) });
@@ -876,14 +943,14 @@ describe('Groups', () => {
 
 		it('should allow admins to join private groups', async () => {
 			await apiGroups.join({ uid: adminUid }, { uid: adminUid, slug: 'global-moderators' });
-			assert(await Groups.isMember(adminUid, 'Global Moderators'));
+			assert(await Groups.isMember(adminUid, Groups.GLOBAL_MODERATORS));
 		});
 
 		it('should let a user who can approve membership requests join a private group immediately', async () => {
 			meta.config.allowPrivateGroups = 1;
 			const uid = await User.create({ username: utils.generateUUID().slice(0, 8) });
 			// global moderators can approve requests for non-system groups
-			await Groups.join('Global Moderators', uid);
+			await Groups.join(Groups.GLOBAL_MODERATORS, uid);
 			const slug = await Groups.getGroupField('PrivateCanJoin', 'slug');
 			await apiGroups.join({ uid: uid }, { slug: slug, uid: uid });
 			const [isMember, isPending] = await Promise.all([
@@ -892,7 +959,7 @@ describe('Groups', () => {
 			]);
 			assert.strictEqual(isMember, true);
 			assert.strictEqual(isPending, false);
-			await Groups.leave('Global Moderators', uid);
+			await Groups.leave(Groups.GLOBAL_MODERATORS, uid);
 		});
 
 		it('should place a user who cannot approve requests into the pending queue', async () => {
@@ -981,16 +1048,22 @@ describe('Groups', () => {
 
 	describe('socket/api methods', () => {
 		it('should error if data is null', (done) => {
-			socketGroups.before({ uid: 0 }, 'groups.join', null, (err) => {
+			socketGroups.before({ uid: 0 }, 'groups.cover.update', null, (err) => {
 				assert.equal(err.message, '[[error:invalid-data]]');
 				done();
 			});
 		});
 
 		it('should not error if data is valid', (done) => {
-			socketGroups.before({ uid: 0 }, 'groups.join', {}, (err) => {
+			socketGroups.before({ uid: 0 }, 'groups.cover.update', {}, (err) => {
 				assert.ifError(err);
 				done();
+			});
+		});
+
+		it('should not expose socket handlers that mutate group membership', () => {
+			['join', 'leave', 'addMember', 'kick', 'grant', 'rescind', 'create', 'update', 'delete'].forEach((method) => {
+				assert.equal(typeof socketGroups[method], 'undefined');
 			});
 		});
 
@@ -1010,6 +1083,66 @@ describe('Groups', () => {
 			} catch (err) {
 				assert.equal(err.message, '[[error:not-allowed]]');
 			}
+		});
+
+		it('should refuse self-join to global-moderators', async () => {
+			await assert.rejects(
+				apiGroups.join({ uid: testUid }, { slug: slugify(Groups.GLOBAL_MODERATORS), uid: testUid }),
+				{ message: '[[error:not-allowed]]' }
+			);
+			assert.equal(await Groups.isMember(testUid, Groups.GLOBAL_MODERATORS), false);
+		});
+
+		it('should refuse self-join to category privilege groups', async () => {
+			const { cid } = await Categories.create({ name: 'Privilege Carrier Category' });
+			const carrier = 'PrivilegeCarrier';
+			await Groups.create({ name: carrier });
+			await privileges.categories.give(['groups:topics:moderate'], cid, carrier);
+			const privilegeGroup = `cid:${cid}:privileges:groups:topics:moderate`;
+
+			assert.equal(Groups.isPrivilegeGroup(privilegeGroup), true);
+			// privilege group slugs are deliberately not registered, so the route cannot resolve them
+			assert.equal(await Groups.getGroupNameByGroupSlug(slugify(privilegeGroup)), null);
+			await assert.rejects(
+				apiGroups.join({ uid: testUid }, { slug: slugify(privilegeGroup), uid: testUid }),
+				{ message: '[[error:no-group]]' }
+			);
+			assert.equal(await Groups.isMember(testUid, privilegeGroup), false);
+		});
+
+		it('should refuse self-join to ephemeral (pseudo) groups', async () => {
+			for (const groupName of Groups.ephemeralGroups) {
+				// eslint-disable-next-line no-await-in-loop
+				await assert.rejects(
+					apiGroups.join({ uid: testUid }, { slug: slugify(groupName), uid: testUid }),
+					(err) => {
+						assert(['[[error:no-group]]', '[[error:not-allowed]]'].includes(err.message), err.message);
+						return true;
+					}
+				);
+				// eslint-disable-next-line no-await-in-loop
+				assert.equal(await Groups.isMember(testUid, groupName), false);
+			}
+		});
+
+		it('should refuse self-join to ephemeral groups even when the slug is registered', async () => {
+			// simulates a groupslug:groupname entry pointing at a pseudo-group
+			await db.setObjectField('groupslug:groupname', 'fediverse', 'fediverse');
+			await assert.rejects(
+				apiGroups.join({ uid: testUid }, { slug: 'fediverse', uid: testUid }),
+				{ message: '[[error:not-allowed]]' }
+			);
+			assert.equal(await Groups.isMember(testUid, 'fediverse'), false);
+			await db.deleteObjectField('groupslug:groupname', 'fediverse');
+		});
+
+		it('should refuse adding other users to groups for non-admins', async () => {
+			const otherUid = await User.create({ username: 'join-target' });
+			await assert.rejects(
+				apiGroups.join({ uid: testUid }, { slug: 'test', uid: otherUid }),
+				{ message: '[[error:not-allowed]]' }
+			);
+			assert.equal(await Groups.isMember(otherUid, 'Test'), false);
 		});
 
 		it('should error if group does not exist', async () => {
@@ -1255,6 +1388,25 @@ describe('Groups', () => {
 			} catch (err) {
 				assert.equal(err.message, '[[error:invalid-group-name]]');
 			}
+		});
+
+		it('should fail to create a group with an ephemeral group name', async () => {
+			// guests/spiders/fediverse are pseudo-groups that carry privileges for the
+			// anonymous, crawler and remote (ActivityPub) actors; a real group must not shadow them
+			for (const name of Groups.ephemeralGroups) {
+				// eslint-disable-next-line no-await-in-loop
+				await assert.rejects(
+					apiGroups.create({ uid: adminUid }, { name }),
+					{ message: '[[error:invalid-group-name]]' }
+				);
+			}
+		});
+
+		it('should fail to rename a group to an ephemeral group name', async () => {
+			await assert.rejects(
+				apiGroups.update({ uid: adminUid }, { slug: 'test', name: 'fediverse' }),
+				{ message: '[[error:invalid-group-name]]' }
+			);
 		});
 
 		it('should fail to rename guests group', async () => {

@@ -5,6 +5,7 @@ const _ = require('lodash');
 
 const db = require('../../database');
 const posts = require('../../posts');
+const topics = require('../../topics');
 const flags = require('../../flags');
 const groups = require('../../groups');
 const privileges = require('../../privileges');
@@ -20,12 +21,12 @@ module.exports = function (SocketPosts) {
 		if (!data || !data.pid) {
 			throw new Error('[[error:invalid-data]]');
 		}
-		const cid = await posts.getCidByPid(data.pid);
-		if (!await privileges.posts.can('topics:read', data.pid, socket.uid)) {
-			throw new Error('[[error:no-privileges]]');
+		const postData = await posts.getPostFields(data.pid, ['pid', 'tid', 'deleted', 'bookmarks', 'uid', 'ip', 'flagId', 'url']);
+		if (!await privileges.topics.canRead(postData.tid, socket.uid)) {
+			throw new Error('[[error:no-post]]');
 		}
+		const cid = await topics.getTopicField(postData.tid, 'cid');
 		const results = await utils.promiseParallel({
-			posts: posts.getPostFields(data.pid, ['deleted', 'bookmarks', 'uid', 'ip', 'flagId', 'url']),
 			isAdmin: user.isAdministrator(socket.uid),
 			isGlobalMod: user.isGlobalModerator(socket.uid),
 			isModerator: user.isModerator(socket.uid, cid),
@@ -40,9 +41,7 @@ module.exports = function (SocketPosts) {
 			history: posts.diffs.exists(data.pid),
 			canViewInfo: privileges.global.can('view:users:info', socket.uid),
 		});
-
-		const postData = results.posts;
-		postData.pid = data.pid;
+		results.posts = postData;
 		postData.absolute_url = `${nconf.get('url')}/post/${encodeURIComponent(data.pid)}`;
 		postData.bookmarked = results.bookmarked;
 		postData.selfPost = socket.uid && socket.uid === postData.uid;
@@ -58,9 +57,9 @@ module.exports = function (SocketPosts) {
 		postData.display_history = results.history && results.canViewHistory;
 		postData.display_original_url = !utils.isNumber(data.pid);
 		postData.flags = {
-			flagId: parseInt(results.posts.flagId, 10) || null,
+			flagId: parseInt(postData.flagId, 10) || null,
 			can: results.canFlag.flag,
-			exists: !!results.posts.flagId,
+			exists: !!postData.flagId,
 			flagged: results.flagged,
 			state: await db.getObjectField(`flag:${postData.flagId}`, 'state'),
 		};

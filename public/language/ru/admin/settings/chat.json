@@ -1,15 +1,15 @@
 {
-	"zero-is-disabled": "Enter 0 to disable this restriction",
+	"zero-is-disabled": "Введите 0, чтобы отключить это ограничение",
 	"chat-settings": "Настройки чата",
 	"disable": "Отключить чат",
 	"disable-editing": "Отключить редактирование и удаление сообщений чата",
-	"disable-editing-help": "Администраторы и общие модераторы освобождены от этого ограничения.",
+	"disable-editing-help": "На администраторов и глобальных модераторов это ограничение не распространяется",
 	"max-length": "Максимальная длина сообщений в чате",
-	"max-length-remote": "Maximum length of remote chat messages",
-	"max-length-remote-help": "This value is usually set higher than the chat message maximum for local users as remote messages tend to be longer (with @ mentions, etc.)",
-	"max-chat-room-name-length": "Maximum length of chat room names",
+	"max-length-remote": "Максимальная длина сообщений чата с других серверов",
+	"max-length-remote-help": "Обычно это значение больше, чем ограничение для локальных пользователей, так как сообщения с других серверов, как правило, длиннее (из-за @упоминаний и т. п.)",
+	"max-chat-room-name-length": "Максимальная длина названия комнаты",
 	"max-room-size": "Максимальное кол-во пользователей в чат-комнатах",
-	"delay": "Time between chat messages (ms)",
-	"restrictions.seconds-edit-after": "Number of seconds a chat message will remain editable.",
-	"restrictions.seconds-delete-after": "Number of seconds a chat message will remain deletable."
+	"delay": "Интервал между сообщениями в чате (мс)",
+	"restrictions.seconds-edit-after": "Сколько секунд сообщение в чате можно редактировать.",
+	"restrictions.seconds-delete-after": "Сколько секунд сообщение в чате можно удалить."
 }

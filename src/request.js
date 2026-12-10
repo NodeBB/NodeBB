@@ -81,7 +81,7 @@ function getInsecureDispatcher() {
 }
 
 async function call(url, method, {
-	body, timeout, jar, sizeLimit = 10 * 1024 * 1024, rejectUnauthorized, binary = false, ...config
+	body, timeout, jar, sizeLimit = 10 * 1024 * 1024, binary = false, rejectUnauthorized, ...config
 } = {}) {
 	const originalUrl = url;
 	let currentUrl = url;

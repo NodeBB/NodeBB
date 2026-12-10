@@ -13,6 +13,7 @@ const utils = require('./utils');
 const plugins = require('./plugins');
 const pubsub = require('./pubsub');
 const cron = require('./cron');
+const batch = require('./batch');
 
 const Analytics = module.exports;
 
@@ -44,20 +45,52 @@ Analytics.init = async function () {
 	});
 
 	if (runJobs) {
-		await cron.addJob({
-			name: 'prune:ip:recent',
-			cronTime: '*/30 * * * *',
-			onTick: async () => {
-				await db.sortedSetsRemoveRangeByScore(['ip:recent'], '-inf', Date.now() - 172800000);
-			},
-		});
-	}
-
-	if (runJobs) {
 		pubsub.on('analytics:publish', (data) => {
 			incrementProperties(total, data.local);
 		});
 	}
+};
+
+Analytics.startJobs = async function () {
+	await cron.addJob({
+		name: 'prune:ip:recent',
+		cronTime: '*/30 * * * *',
+		onTick: async () => {
+			const twoDaysMs = 2 * 24 * 60 * 60 * 1000;
+			await db.sortedSetsRemoveRangeByScore(['ip:recent'], '-inf', Date.now() - twoDaysMs);
+		},
+	});
+
+	await cron.addJob({
+		name: 'prune:analytics',
+		cronTime: '0 3 * * *',
+		onTick: async () => {
+			await Analytics.prune();
+		},
+	});
+};
+
+Analytics.prune = async function () {
+	const retention = parseInt(meta.config.analyticsRetention, 10);
+	if (!retention || retention <= 0) {
+		return;
+	}
+	const oneDayMs = 24 * 60 * 60 * 1000;
+	const cutoff = Date.now() - (retention * oneDayMs);
+	const keys = await db.getSortedSetRange('analyticsKeys', 0, -1);
+	if (!keys.length) {
+		return;
+	}
+
+	await Promise.all(keys.map(async (key) => {
+		const valuesToRemove = [];
+		await batch.processSortedSet(`analytics:${key}`, async (values) => {
+			valuesToRemove.push(...values.filter(value => parseInt(value, 10) < cutoff));
+		}, {
+			batch: 500,
+		});
+		await db.sortedSetRemove(`analytics:${key}`, valuesToRemove);
+	}));
 };
 
 Analytics.writeLocalData = async function () {

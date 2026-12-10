@@ -62,7 +62,9 @@
 	"default-language-help": "Vel standardspråk og konfigurer språkalternativ for forumet.",
 	"post-sharing": "Deling av innlegg",
 	"info-plugins-additional": "Tilleggsinformasjon om pluginar",
-	"privacy": "Privacy",
-	"log-ips": "Log IP Addresses",
-	"log-ips-help": "When enabled, IP addresses of all visitors are stored in a sorted set for analytics purposes. This is used to calculate unique visitors."
+	"privacy": "Personvern",
+	"log-ips": "Logg IP-adresser",
+	"log-ips-help": "Når dette er aktivert, blir IP-adressene til alle besøkjande lagra i eit sortert sett for analyseføremål. Dette blir brukt til å rekne ut unike besøkjande.",
+	"analytics-retention": "Lagringstid for analysedata (dagar)",
+	"analytics-retention-help": "Talet på dagar analysedata (sidevisingar, unike besøkjande osb.) blir lagra før dei blir sletta automatisk. Set til 0 for å behalde analysedata for alltid."
 }

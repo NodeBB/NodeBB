@@ -6,6 +6,7 @@ const assert = require('assert');
 const nconf = require('nconf');
 
 const request = require('../src/request');
+const socketAdmin = require('../src/socket.io/admin');
 const Categories = require('../src/categories');
 const Topics = require('../src/topics');
 const User = require('../src/user');
@@ -663,6 +664,29 @@ describe('Categories', () => {
 					apiCategories.copyPrivileges({ uid: unprivilegedUid }, { fromCid, toCid }),
 					{ message: '[[error:no-privileges]]' },
 				);
+			});
+
+			it('should not allow a user with only admin:categories to copy settings from via socket', async () => {
+				const categoriesOnlyUid = await User.create({ username: utils.generateUUID().slice(0, 8) });
+				await privileges.admin.give(['admin:categories'], categoriesOnlyUid);
+				try {
+					await assert.rejects(
+						socketAdmin.before({ uid: categoriesOnlyUid }, 'admin.categories.copySettingsFrom'),
+						{ message: '[[error:no-privileges]]' },
+					);
+				} finally {
+					await User.deleteAccount(categoriesOnlyUid);
+				}
+			});
+
+			it('should allow a user with admin:privileges to copy settings from via socket', async () => {
+				const privilegesOnlyUid = await User.create({ username: utils.generateUUID().slice(0, 8) });
+				await privileges.admin.give(['admin:privileges'], privilegesOnlyUid);
+				try {
+					await socketAdmin.before({ uid: privilegesOnlyUid }, 'admin.categories.copySettingsFrom');
+				} finally {
+					await User.deleteAccount(privilegesOnlyUid);
+				}
 			});
 
 			it('should validate source and target categories', async () => {

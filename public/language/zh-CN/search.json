@@ -1,6 +1,6 @@
 {
     "type-to-search": "输入内容进行搜索",
-    "results-matching": "共 %1 条结果匹配 \"%2\"，(耗时 %3 秒)",
+    "results-matching": "{count, plural, one {找到 {count} 个与“%2”匹配的结果（用时 %3 秒）} other {找到 {count} 个与“%2”匹配的结果（用时 %3 秒）}}",
     "no-matches": "无匹配结果",
     "advanced-search": "高级搜索",
     "in": "在",
@@ -106,5 +106,6 @@
     "show-results-as-topics": "以主题显示结果",
     "show-results-as-posts": "以帖子显示结果",
     "see-more-results": "查看更多结果 (%1)",
-    "search-in-category": "在\"%1\"中搜索"
+    "search-in-category": "在\"%1\"中搜索",
+    "results.reply-prefix": "回复前缀："
 }

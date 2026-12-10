@@ -16,6 +16,7 @@ start.start = async function () {
 		await db.checkCompatibility();
 
 		const meta = require('./meta');
+		await meta.secret.init();
 		await meta.configs.init();
 
 		if (nconf.get('runJobs')) {
@@ -36,6 +37,7 @@ start.start = async function () {
 
 		if (nconf.get('runJobs')) {
 			await require('./cron').markJobsInactive();
+			await require('./analytics').startJobs();
 			await require('./notifications').startJobs();
 			await require('./user').startJobs();
 			await require('./plugins').startJobs();

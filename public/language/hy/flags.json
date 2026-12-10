@@ -4,7 +4,7 @@
 	"reports": "Զեկույցներ",
 	"first-reported": "Առաջին զեկույցը",
 	"no-flags": "Դրոշներ չեն գտնվել:",
-	"x-flags-found": "Գտնվել է %1 դրոշ(ներ):",
+	"x-flags-found": "{count, plural, one {{count} flag found.} other {{count} flags found.}}",
 	"assignee": "Հանձնարարող",
 	"update": "Թարմացում ",
 	"updated": "Updated",
@@ -61,6 +61,8 @@
 	"note-added": "Նշումը ավելացված է",
 	"note-deleted": "Նշումը ջնջված է",
 	"flag-deleted": "Դրոշը ջնջված է ",
+	"registered-username": "Registered As",
+	"registered-email": "Registered With",
 
 	"history": "Հաշիվ & AMP; Դրոշի պատմություն",
 	"no-history": "Դրոշի պատմություն չկա:",
@@ -95,10 +97,10 @@
 	"modal-confirm-rescind": "Rescind Report?",
 
 	"bulk-actions": "Զանգվածային գործողություններ",
-	"bulk-resolve": "Լուծել դրոշակ(ներ)ը",
-	"confirm-purge": "Are you sure you want to permanently delete these flags?",
+	"bulk-resolve": "Resolve Flags",
+	"confirm-purge": "{count, plural, one {Are you sure you want to permanently delete this flag?} other {Are you sure you want to permanently delete these flags?}}",
 	"purge-cancelled": "Flag Purge Cancelled",
-	"bulk-purge": "Purge Flag(s)",
+	"bulk-purge": "Purge Flags",
 	"bulk-success": "%1 դրոշները թարմացվել են",
 	"flagged-timeago": "Flagged <span class=\"timeago\" title=\"%1\"></span>",
   	"auto-flagged": "[Auto Flagged] Ստացել է %1 դեմ ձայն:"

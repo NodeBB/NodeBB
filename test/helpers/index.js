@@ -9,6 +9,21 @@ const request = require('../../src/request');
 
 const helpers = module.exports;
 
+helpers.waitFor = async function (fn, { timeout = 10000, interval = 100, message } = {}) {
+	const start = Date.now();
+	for (;;) {
+		const result = await fn();
+		if (result) {
+			return result;
+		}
+		if (Date.now() - start >= timeout) {
+			throw new Error(message || `waitFor timed out after ${timeout}ms`);
+		}
+		// eslint-disable-next-line no-await-in-loop
+		await new Promise((resolve) => setTimeout(resolve, interval));
+	}
+};
+
 helpers.getCsrfToken = async (jar) => {
 	const { body } = await request.get(`${nconf.get('url')}/api/config`, {
 		jar,
@@ -31,6 +46,11 @@ helpers.request = async function (method, uri, options = {}) {
 		options.headers['x-csrf-token'] = csrf_token;
 	}
 	return await request[lowercaseMethod](`${nconf.get('url')}${uri}`, options);
+};
+
+helpers.statusCode = async function (method, uri, options = {}) {
+	const { response } = await helpers.request(method, uri, { ...options, resolveOn500: true });
+	return response.statusCode;
 };
 
 helpers.loginUser = async (username, password, payload = {}) => {
@@ -190,4 +210,4 @@ helpers.createFolder = async function (path, folderName, jar, csrf_token) {
 	});
 };
 
-require('../../src/promisify')(helpers);
+require('../../src/promisify')(helpers, ['waitFor']);

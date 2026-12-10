@@ -91,7 +91,8 @@ Actors.userBySlug = async function (req, res) {
 Actors.note = async function (req, res, next) {
 	// technically a note isn't an actor, but it is here purely for organizational purposes.
 	// but also, wouldn't it be wild if you could follow a note? lol.
-	const allowed = await privileges.posts.can('topics:read', req.params.pid, activitypub._constants.uid);
+	const tid = await posts.getPostField(req.params.pid, 'tid');
+	const allowed = Boolean(tid) && await privileges.topics.canRead(tid, activitypub._constants.uid);
 	if (!allowed) {
 		return next();
 	}
@@ -125,7 +126,8 @@ Actors.note = async function (req, res, next) {
 };
 
 Actors.replies = async function (req, res, next) {
-	const allowed = utils.isNumber(req.params.pid) && await privileges.posts.can('topics:read', req.params.pid, activitypub._constants.uid);
+	const tid = utils.isNumber(req.params.pid) ? await posts.getPostField(req.params.pid, 'tid') : null;
+	const allowed = Boolean(tid) && await privileges.topics.canRead(tid, activitypub._constants.uid);
 	const exists = await posts.exists(req.params.pid);
 	if (!allowed || !exists) {
 		return res.sendStatus(404);
@@ -167,14 +169,14 @@ Actors.replies = async function (req, res, next) {
 };
 
 Actors.topic = async function (req, res, next) {
-	const allowed = await privileges.topics.can('topics:read', req.params.tid, activitypub._constants.uid);
+	const allowed = await privileges.topics.canRead(req.params.tid, activitypub._constants.uid);
 	if (!allowed) {
 		return res.sendStatus(404);
 	}
 
 	const page = parseInt(req.query.page, 10) || undefined;
 	const perPage = meta.config.postsPerPage;
-	const { cid, title: name, mainPid, slug, timestamp, deleted } = await topics.getTopicFields(req.params.tid, ['cid', 'title', 'mainPid', 'slug', 'timestamp', 'deleted']);
+	const { cid, title: name, mainPid, slug, timestamp, deleted, locked } = await topics.getTopicFields(req.params.tid, ['cid', 'title', 'mainPid', 'slug', 'timestamp', 'deleted', 'locked']);
 	try {
 		if (timestamp > Date.now()) { // Scheduled topic, no response
 			return next();
@@ -240,6 +242,7 @@ Actors.topic = async function (req, res, next) {
 			name,
 			attributedTo: `${nconf.get('url')}/category/${cid}`,
 			audience: cid !== -1 ? `${nconf.get('url')}/category/${cid}` : undefined,
+			locked: !!locked,
 			...collection,
 		};
 
@@ -248,6 +251,27 @@ Actors.topic = async function (req, res, next) {
 		winston.error(`[activitypub/actors.topic] Unable to generate topic actor: ${e.message}`);
 		return next();
 	}
+};
+
+// redirect to post's (local or remote) canonical URL
+Actors.topicPost = async function (req, res) {
+	const postIndex = parseInt(req.params.post_index, 10);
+	if (!postIndex || postIndex < 1) {
+		return res.sendStatus(404); // non-numeric / 'unread' / < 1
+	}
+
+	let pid;
+	if (postIndex === 1) {
+		pid = await topics.getTopicField(req.params.tid, 'mainPid');
+	} else {
+		[pid] = await db.getSortedSetRange(`tid:${req.params.tid}:posts`, postIndex - 2, postIndex - 2);
+	}
+	if (!pid) {
+		return res.sendStatus(404); // out of range
+	}
+
+	const location = utils.isNumber(pid) ? `${nconf.get('url')}/post/${pid}` : pid;
+	return res.set('Location', location).sendStatus(308);
 };
 
 Actors.category = async function (req, res, next) {

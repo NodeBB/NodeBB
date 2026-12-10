@@ -1,14 +1,14 @@
 {
 	"name": "Мир",
-	"latest": "Latest",
-	"latest-local": "Latest (Local)",
-	"latest-all": "Latest (All)",
-	"popular-day": "Popular (Day)",
-	"popular-week": "Popular (Week)",
-	"popular-month": "Popular (Month)",
-	"popular-year": "Popular (Year)",
-	"popular-alltime": "Popular (All Time)",
-	"recent": "All",
+	"latest": "Новые",
+	"latest-local": "Новые (локальные)",
+	"latest-all": "Новые (все)",
+	"popular-day": "Популярные (за день)",
+	"popular-week": "Популярные (за неделю)",
+	"popular-month": "Популярные (за месяц)",
+	"popular-year": "Популярные (за год)",
+	"popular-alltime": "Популярные (за всё время)",
+	"recent": "Все",
 	"help": "Помощь",
 
 	"help.title": "Что это за страница?",
@@ -18,12 +18,12 @@
 	"help.federating": "Аналогично, если пользователи за пределами этого форума начнут подписываться <em>на вас</em>, то ваши сообщения также начнут появляться в этих приложениях и на этих сайтах.",
 	"help.next-generation": "Это новое поколение социальных сетей, начните вносить свой вклад уже сегодня!",
 
-	"onboard.title": "A world of content at your fingertips&hellip;",
-	"onboard.what": "Think of this as your global discovery feed. It brings together interesting discussions from across the web and other communities, all in one place.",
-	"onboard.why": "While you can browse what's trending now, the best way to use this feed is to make it your own. By creating an account, you can follow specific creators and topics to filter out the noise and see only what matters to you.",
-	"onboard.how": "Ready to dive in? Create an account to start following others, get notified when people reply to you, and save your favorite finds.",
+	"onboard.title": "Целый мир материалов у вас под рукой&hellip;",
+	"onboard.what": "Считайте это своей глобальной лентой: здесь собраны интересные обсуждения со всего интернета и из других сообществ — всё в одном месте.",
+	"onboard.why": "Можно просто смотреть, что сейчас популярно, но лучше настроить ленту под себя. Создав учётную запись, вы сможете подписываться на авторов и темы, отсеивать лишнее и видеть только то, что важно вам.",
+	"onboard.how": "Готовы начать? Создайте учётную запись, чтобы подписываться на других, получать уведомления об ответах и сохранять понравившееся.",
 
-	"category-search": "Find a category...",
-	"see-more": "See more",
-	"see-less": "See less"
+	"category-search": "Найти категорию...",
+	"see-more": "Показать больше",
+	"see-less": "Показать меньше"
 }

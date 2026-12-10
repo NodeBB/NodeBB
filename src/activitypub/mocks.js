@@ -140,6 +140,7 @@ Mocks._normalize = async (object) => {
 	} else if (content && content.length) {
 		content = sanitize(content, sanitizeConfig);
 		content = await activitypub.helpers.remoteAnchorToLocalProfile(content);
+		content = activitypub.helpers.rewriteHashtagAnchors(content, object.tag);
 	} else {
 		content = '<em>This post did not contain any content.</em>';
 	}
@@ -323,13 +324,12 @@ Mocks.profile = async (actors) => {
 			followerCount,
 			followingCount,
 
+			apType: Array.isArray(actor.type) ? actor.type.join(',') : actor.type,
 			url: activitypub.helpers.isUri(url) ? url : null,
 			inbox,
 			sharedInbox: endpoints ? endpoints.sharedInbox : null,
 			followersUrl: followers,
 			customFields: customFields && new URLSearchParams(customFields).toString(),
-
-			// Store the canonical webfinger handle for split-domain identity verification
 			webfinger: canonicalHostname === hostname ? undefined : `acct:${preferredUsername}@${canonicalHostname}`,
 		};
 
@@ -438,6 +438,18 @@ Mocks.post = async (objects) => {
 			return null;
 		}
 
+		// Mocked post hostname must match object id
+		try {
+			const idHostname = new URL(object.id).hostname;
+			const authorHostname = new URL(object.attributedTo).hostname;
+			if (idHostname !== authorHostname) {
+				activitypub.helpers.log(`[activitypub/mocks.post] Refusing ${object.id}: attributedTo origin (${authorHostname}) does not match object origin (${idHostname}).`);
+				return null;
+			}
+		} catch (e) {
+			return null;
+		}
+
 		let {
 			id: pid,
 			url,
@@ -445,6 +457,7 @@ Mocks.post = async (objects) => {
 			inReplyTo: toPid,
 			published, updated, name, content, sourceContent,
 			to, cc, audience, attachment, tag, image, summary, sensitive,
+			oneOf, anyOf, endTime, closed, votersCount, // poll-specific (FEP-9967)
 		} = object;
 
 		await activitypub.actors.assert(uid);
@@ -473,7 +486,15 @@ Mocks.post = async (objects) => {
 			editor: edited ? uid : undefined,
 			// Store contentWarning only for Note + sensitive + summary (Fediverse CW convention)
 			...(object.type === 'Note' && sensitive && summary && { contentWarning: summary }),
-			_activitypub: { to, cc, audience, attachment, tag, url, image },
+			_activitypub: {
+				to, cc, audience, attachment, tag, url, image,
+				// Poll (Question) fields — only present on Question objects (FEP-9967).
+				// `closed` is treated the same as `endTime` per the FEP.
+				...(oneOf && { oneOf }),
+				...(anyOf && { anyOf }),
+				...((endTime || closed) && { endTime: endTime || closed }),
+				...(votersCount !== undefined && { votersCount }),
+			},
 		};
 
 		return payload;
@@ -836,6 +857,21 @@ Mocks.notes.public = async (post) => {
 	let summary = null;
 	let sensitive = null;
 	if (isArticle) {
+		// The magic break string marks the boundary of the summary. In the summary it is
+		// replaced with a marker indicating how many words follow it (i.e. are not
+		// included in the summary); in the content it is excised
+		if (post.content.includes(meta.config.activitypubBreakString)) {
+			const index = post.content.indexOf(meta.config.activitypubBreakString);
+			const breakString = meta.config.activitypubBreakString;
+			const excluded = sanitize(post.content.slice(index + breakString.length), {
+				allowedTags: [],
+				allowedAttributes: {},
+			});
+			const wordCount = excluded.trim().split(/\s+/).filter(Boolean).length;
+			summary = post.content.slice(0, index) + `[${wordCount} more words]`;
+			post.content = post.content.slice(0, index) + post.content.slice(index + breakString.length);
+		}
+
 		// Preview is not adopted by anybody, so is left commented-out for now
 		preview = {
 			type: 'Note',
@@ -845,10 +881,7 @@ Mocks.notes.public = async (post) => {
 			attachment,
 		};
 
-		if (post.content.includes(meta.config.activitypubBreakString)) {
-			const index = post.content.indexOf(meta.config.activitypubBreakString);
-			summary = post.content.slice(0, index + meta.config.activitypubBreakString.length);
-		} else {
+		if (!summary) {
 			const sentences = tokenizer.sentences(post.content, { newline_boundaries: true });
 			// Append sentences to summary until until just under configured character limit
 			const limit = meta.config.activitypubSummaryLimit;
@@ -1145,6 +1178,19 @@ Mocks.activities.announce = async (tid, uid, overrideCid) => {
 			object: utils.isNumber(pid) ? `${nconf.get('url')}/post/${pid}` : pid,
 		},
 		targets,
+	};
+};
+
+Mocks.activities.lock = async (tid, uid, cid, lockId) => {
+	// lockId may be supplied to reconstruct the original Lock (e.g. for an Undo);
+	// otherwise a fresh activity id is generated.
+	lockId = lockId || `${nconf.get('url')}/topic/${tid}#activity/lock/${Date.now()}`;
+	return {
+		id: lockId,
+		type: 'Lock',
+		actor: `${nconf.get('url')}/uid/${uid}`,
+		audience: `${nconf.get('url')}/category/${cid}`,
+		object: `${nconf.get('url')}/topic/${tid}`,
 	};
 };
 

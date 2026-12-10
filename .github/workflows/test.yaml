@@ -48,7 +48,7 @@ jobs:
 
     services:
       postgres:
-        image: 'postgres:18-alpine'
+        image: 'postgres:19-alpine'
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -63,7 +63,7 @@ jobs:
           - 5432:5432
 
       redis:
-        image: 'redis:8.10.1'
+        image: 'redis:8.12.2'
         # Set health checks to wait until redis has started
         options: >-
           --health-cmd "redis-cli ping"
@@ -75,7 +75,7 @@ jobs:
           - 6379:6379
 
       mongo:
-        image: 'mongo:7.0'
+        image: 'mongo:9.0'
         ports:
           # Maps port 27017 on service container to the host
           - 27017:27017

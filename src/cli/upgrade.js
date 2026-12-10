@@ -108,6 +108,7 @@ async function upgradePreSetup() {
 	if (db.hasOwnProperty('createIndices')) {
 		await db.createIndices();
 	}
+	await require('../meta').secret.init(); // some upgrades rely on secret to be set/generated
 	await require('../meta').configs.init();
 }
 

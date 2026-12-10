@@ -4,7 +4,7 @@
 	"reports": "رپورٹس",
 	"first-reported": "پہلی رپورٹ",
 	"no-flags": "ہورے! کوئی رپورٹس نہیں ملیں۔",
-	"x-flags-found": "رپورٹس ملیں: %1۔",
+	"x-flags-found": "{count, plural, one {{count} flag found.} other {{count} flags found.}}",
 	"assignee": "تفویض کردہ",
 	"update": "اپ ڈیٹ",
 	"updated": "اپ ڈیٹ ہوا",
@@ -61,6 +61,8 @@
 	"note-added": "نوٹ شامل کر دیا گیا",
 	"note-deleted": "نوٹ حذف کر دیا گیا",
 	"flag-deleted": "رپورٹ حذف کر دی گئی",
+	"registered-username": "Registered As",
+	"registered-email": "Registered With",
 
 	"history": "اکاؤنٹ اور رپورٹس کی تاریخ",
 	"no-history": "رپورٹ کی کوئی تاریخ نہیں ہے۔",
@@ -95,10 +97,10 @@
 	"modal-confirm-rescind": "رپورٹ منسوخ کریں؟",
 
 	"bulk-actions": "اجتماعی اقدامات",
-	"bulk-resolve": "رپورٹ(س) حل کریں",
-	"confirm-purge": "کیا آپ واقعی ان رپورٹس کو مستقل طور پر حذف کرنا چاہتے ہیں؟",
+	"bulk-resolve": "Resolve Flags",
+	"confirm-purge": "{count, plural, one {Are you sure you want to permanently delete this flag?} other {Are you sure you want to permanently delete these flags?}}",
 	"purge-cancelled": "رپورٹ کا حذف منسوخ کر دیا گیا",
-	"bulk-purge": "رپورٹ(س) حذف کریں",
+	"bulk-purge": "Purge Flags",
 	"bulk-success": "%1 رپورٹس اپ ڈیٹ ہو گئی ہیں",
 	"flagged-timeago": "رپورٹ کیا گیا <span class=\"timeago\" title=\"%1\"></span>",
   	"auto-flagged": "[خودکار رپورٹ] %1 منفی ووٹس موصول ہوئے۔"

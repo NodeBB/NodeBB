@@ -7,9 +7,19 @@ const topics = require('../topics');
 const activitypub = module.parent.exports;
 const Contexts = module.exports;
 
+// Returns the hostname of a URL, or null if the value is not a valid URI.
+function getHostname(url) {
+	try {
+		return activitypub.helpers.isUri(url) ? new URL(url).hostname : null;
+	} catch (e) {
+		return null;
+	}
+}
+
 Contexts.get = async (uid, id) => {
 	let context;
 	let type;
+	let locked;
 
 	// Generate digest for If-None-Match if locally cached
 	const tid = await posts.getPostField(id, 'tid');
@@ -25,17 +35,17 @@ Contexts.get = async (uid, id) => {
 	}
 
 	try {
-		({ id, type, context } = await activitypub.get('uid', uid, id, { headers, cache: false }));
+		({ id, type, context, locked } = await activitypub.get('uid', uid, id, { headers, cache: false }));
 		if (activitypub._constants.acceptable.contextTypes.has(type)) { // is context
 			activitypub.helpers.log(`[activitypub/context] ${id} is the context.`);
-			return { context: id };
+			return { context: id, locked };
 		} else if (!context) {
 			activitypub.helpers.log(`[activitypub/context] ${id} contains no context.`);
 			return false;
 		}
 
 		// context provided; try to resolve it.
-		({ type } = await activitypub.get('uid', uid, context, { cache: false }));
+		({ type, locked } = await activitypub.get('uid', uid, context, { cache: false }));
 	} catch (e) {
 		if (e.code === 'ap_get_304') {
 			activitypub.helpers.log(`[activitypub/context] ${id} context unchanged.`);
@@ -47,7 +57,7 @@ Contexts.get = async (uid, id) => {
 	}
 
 	if (activitypub._constants.acceptable.contextTypes.has(type)) {
-		return { context };
+		return { context, locked };
 	}
 
 	return false;
@@ -80,13 +90,20 @@ Contexts.getItems = async (uid, id, options) => {
 		items = orderedItems;
 	}
 
+	let collectionOrigin = options.origin || null;
+	if (activitypub.helpers.isUri(id)) {
+		collectionOrigin = getHostname(id);
+	}
+
 	if (items) {
 		if (options.returnRootId) {
 			return items.pop();
 		}
 
 		items = await Promise.all(items
-			.map(async item => (activitypub.helpers.isUri(item) ? parseString(uid, item) : parseItem(uid, item))));
+			.map(async item => (activitypub.helpers.isUri(item) ?
+				parseString(uid, item) :
+				parseItem(uid, item, collectionOrigin))));
 		items = items.filter(Boolean);
 		activitypub.helpers.log(`[activitypub/context] Found ${items.length} items.`);
 	}
@@ -109,6 +126,7 @@ Contexts.getItems = async (uid, id, options) => {
 				...options,
 				root: false,
 				object: !isUrl && next,
+				origin: collectionOrigin,
 			}))
 			.forEach((item) => {
 				chain.add(item);
@@ -134,7 +152,13 @@ async function parseString(uid, item) {
 		const object = await activitypub.get('uid', uid, pid);
 		activitypub.helpers.log(`[activitypub/context] Retrieved ${pid}`);
 
-		return parseItem(uid, object);
+		// fetched item is cross-origin: ❌
+		if (type !== 'post' && getHostname(item) && getHostname(object.id) !== getHostname(item)) {
+			activitypub.helpers.log(`[activitypub/context(parseString)] Object ${object.id} origin does not match its source ${item}; skipping.`);
+			return null;
+		}
+
+		return parseItem(uid, object, getHostname(item));
 	} catch (e) {
 		// Unresolvable, either temporarily or permanent, ignore for now.
 		activitypub.helpers.log(`[activitypub/context] Cannot retrieve ${pid}`);
@@ -142,7 +166,7 @@ async function parseString(uid, item) {
 	}
 }
 
-async function parseItem(uid, item) {
+async function parseItem(uid, item, sourceOrigin) {
 	// Handle activity wrapper
 	if (item.type === 'Create') {
 		item = item.object;
@@ -160,6 +184,12 @@ async function parseItem(uid, item) {
 	if (postData && postData.pid) {
 		// Already cached
 		return postData;
+	}
+
+	// Inlined (or expanded, via parseString) item is cross origin: ❌
+	if (sourceOrigin && !type && activitypub.helpers.isUri(item.id) && getHostname(item.id) !== sourceOrigin) {
+		activitypub.helpers.log(`[activitypub/context] Skipping item ${item.id}: origin does not match source origin ${sourceOrigin}.`);
+		return null;
 	}
 
 	activitypub.helpers.log(`[activitypub/context] Parsing ${pid}`);

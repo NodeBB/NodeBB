@@ -1,6 +1,6 @@
 {
     "type-to-search": "Пишете тук за търсене",
-    "results-matching": "%1 резултат(а), отговарящи на „%2“, (%3 секунди)",
+    "results-matching": "{count, plural, one {{count} резултат отговаря на „%2“, (%3 секунди)} other {{count} резултата отговарят на „%2“, (%3 секунди)}}",
     "no-matches": "Няма съвпадения",
     "advanced-search": "Разширено търсене",
     "in": "В",
@@ -106,5 +106,6 @@
     "show-results-as-topics": "Показване на резултатите като теми",
     "show-results-as-posts": "Показване на резултатите като публикации",
     "see-more-results": "Показване на още резултати (%1)",
-    "search-in-category": "Търсене в „%1“"
+    "search-in-category": "Търсене в „%1“",
+    "results.reply-prefix": "ОТГ:"
 }

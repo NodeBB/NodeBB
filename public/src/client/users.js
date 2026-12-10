@@ -28,7 +28,7 @@ define('forum/users', [
 
 	Users.handleSearch = function (params) {
 		searchResultCount = params && params.resultCount;
-		$('#search-user').on('keyup', utils.debounce(doSearch, 250));
+		$('#search-user').on('input', utils.debounce(doSearch, 250));
 		$('.search select, .search input[type="checkbox"]').on('change', doSearch);
 
 		// Populate box with query if present
@@ -53,7 +53,7 @@ define('forum/users', [
 		const activeSection = getActiveSection();
 
 		const query = {
-			section: activeSection || 'users',
+			section: activeSection || 'sort-posts',
 			page: 1,
 		};
 
@@ -90,16 +90,15 @@ define('forum/users', [
 	}
 
 	function getSortBy() {
-		let sortBy;
-		const activeSection = getActiveSection();
+		const activeSection = getActiveSection() || 'sort-posts';
 		if (activeSection === 'sort-posts') {
-			sortBy = 'postcount';
+			return 'postcount';
 		} else if (activeSection === 'sort-reputation') {
-			sortBy = 'reputation';
+			return 'reputation';
 		} else if (activeSection === 'users' || !activeSection) {
-			sortBy = 'joindate';
+			return 'joindate';
 		}
-		return sortBy;
+		return undefined;
 	}
 
 

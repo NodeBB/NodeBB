@@ -44,6 +44,7 @@
 	"settings/social": "חברתי",
 	"settings/cookies": "עוגיות",
 	"settings/web-crawler": "סורק רשת",
+	"settings/meta-tags": "Meta Tags",
 	"settings/sockets": "Sockets",
 	"settings/advanced": "מתקדם",
 
@@ -54,7 +55,7 @@
 	"federation/content": "תוכן",
 	"federation/rules": "סיווג",
 	"federation/relays": "ממסרים",
-	"federation/hashtags": "Hashtags",
+	"federation/hashtags": "האשטאגים",
 	"federation/pruning": "אחסון",
 	"federation/safety": "אמון ובטיחות",
 	"federation/analytics": "ניתוח",
