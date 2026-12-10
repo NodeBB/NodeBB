@@ -231,10 +231,6 @@ module.exports = function (Topics) {
 			await Topics.follow(postData.tid, uid);
 		}
 
-		if (parseInt(uid, 10) || activitypub.helpers.isUri(uid)) {
-			user.setUserField(uid, 'lastonline', Date.now());
-		}
-
 		if (parseInt(uid, 10) || activitypub.helpers.isUri(uid) || meta.config.allowGuestReplyNotifications) {
 			setImmediate(async () => {
 				try {
@@ -255,7 +251,11 @@ module.exports = function (Topics) {
 		return postData;
 	};
 
-	async function onNewPost({ pid, tid, content, uid: postOwner }, { uid, handle }) {
+	async function onNewPost({ pid, tid, content, timestamp, uid: postOwner }, { uid, handle }) {
+		// Public posts reveal activity even for hidden users. Save it before loading the author for live updates.
+		if (timestamp <= Date.now() && (parseInt(postOwner, 10) || activitypub.helpers.isUri(postOwner))) {
+			await user.setUserField(postOwner, 'lastonline', Date.now());
+		}
 		const [[postData], [userInfo]] = await Promise.all([
 			posts.getPostSummaryByPids([pid], uid, { extraFields: ['attachments'] }),
 			posts.getUserInfoForPosts([postOwner], uid),
