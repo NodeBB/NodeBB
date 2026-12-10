@@ -327,10 +327,10 @@ describe('Post\'s', () => {
 			});
 		});
 
-		it('should not allow guests to load post tools without topics:read privilege', async () => {
+		it('should not allow guests to load post tools if they cant read topic', async () => {
 			await privileges.categories.rescind(['groups:topics:read'], cid, 'guests');
 			await assert.rejects(socketPosts.loadPostTools({ uid: 0 }, { pid: postData.pid }), {
-				message: '[[error:no-privileges]]',
+				message: '[[error:no-post]]',
 			});
 			await privileges.categories.give(['groups:topics:read'], cid, 'guests');
 		});
