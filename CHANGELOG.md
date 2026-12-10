@@ -1,3 +1,38 @@
+#### v4.16.10 (2026-12-09)
+
+##### Chores
+
+*  incrementing version number - v4.16.10 (2f3a926f)
+*  update changelog for v4.16.9 (02180152)
+
+##### Bug Fixes
+
+*  untranslated search tip in the create chat room modal (#15201) (d5409590)
+*  preserve hidden users last activity when logging out (#15191) (a89df81f)
+*  preserve actual last activity when logging out (#15186) (fbef6db0)
+*  preserve chat position when maximizing (#15187) (7a2caca4)
+*  closes #15185, translate categories og:title (ca211927)
+*  closes #15162, send notifications for chat messages (200ee8f4)
+*  closes #15163, cleanup on message purge (2fd4028b)
+* **database:**  add noop createIndices to redis module (45a50f84)
+
+##### Other Changes
+
+*  remove unused require (cda2bfd9)
+*  fix typo (dbebae7d)
+
+##### Performance Improvements
+
+*  load userData and remoteId exists check parallel (8ea963ad)
+
+##### Refactors
+
+*  require auth for token reroll/update/delete (cffa0bae)
+*  switch setting remove to use the api route (6c8bef2f)
+*  deprecate admin.config.set/setMultiple/remove (a85fd966)
+*  use Map constructor (c69a0740)
+*  only call _.uniq once (91df6ec3)
+
 #### v4.16.9 (2026-11-20)
 
 ##### Chores
