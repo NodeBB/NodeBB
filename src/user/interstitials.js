@@ -28,9 +28,10 @@ Interstitials.email = async (data) => {
 		return data;
 	}
 
-	const [hasPassword, hasPending] = await Promise.all([
+	const [hasPassword, hasPending, isAdminUser] = await Promise.all([
 		user.hasPassword(data.userData.uid),
 		user.email.isValidationPending(data.userData.uid),
+		privileges.admin.can('admin:users', data.req.uid),
 	]);
 
 	let email;
@@ -47,6 +48,7 @@ Interstitials.email = async (data) => {
 			requireEmailAddress: meta.config.requireEmailAddress,
 			issuePasswordChallenge: hasPassword,
 			hasPending,
+			emailDisableEdit: Boolean(meta.config['email:disableEdit'] && !isAdminUser && data.userData.uid && email),
 		},
 		callback: async (userData, formData) => {
 			if (formData.email) {

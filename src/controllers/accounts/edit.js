@@ -94,8 +94,11 @@ editController.email = async function (req, res, next) {
 		return next();
 	}
 
-	const isAdmin = await privileges.admin.can('admin:users', req.uid);
-	if (meta.config['email:disableEdit'] && !isAdmin) {
+	const [isAdmin, { email, 'email:confirmed': confirmed }] = await Promise.all([
+		privileges.admin.can('admin:users', req.uid),
+		user.getUserFields(targetUid, ['email', 'email:confirmed']),
+	]);
+	if (meta.config['email:disableEdit'] && !isAdmin && email && parseInt(confirmed, 10) === 1) {
 		return helpers.notAllowed(req, res);
 	}
 
