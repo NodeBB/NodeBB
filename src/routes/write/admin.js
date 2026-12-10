@@ -2,8 +2,11 @@
 
 const router = require('express').Router();
 const middleware = require('../../middleware');
+const user = require('../../user');
+const utils = require('../../utils');
 const controllers = require('../../controllers');
 const routeHelpers = require('../helpers');
+const api = require('../../api');
 
 const { setupApiRoute } = routeHelpers;
 
@@ -21,19 +24,54 @@ module.exports = function () {
 	const requireAPIReAuth = middleware.requireAPIReAuth();
 	async function tokenCreateMiddleware(req, res, next) {
 		const uid = String(req.body.uid).trim();
-		if (uid === '0') {
-			// creating master token requires password
-			await middleware.requirePasswordAuth(req, res, next);
-		} else {
-			await requireAPIReAuth(req, res, next);
+		await requireAuth(uid === '0', req, res, next);
+	}
+
+	async function tokenUpdateMiddleware(req, res, next) {
+		try {
+			const uid = String(req.body.uid).trim();
+			if (!utils.isNumber(uid)) {
+				throw new Error('[[error:invalid-uid]]');
+			}
+			if (parseInt(uid, 10) !== 0 && !await user.exists(uid)) {
+				throw new Error('[[error:no-user]]');
+			}
+			const token = await api.utils.tokens.resolveIdentifier(req.params.token);
+			const tokenObj = await api.utils.tokens.get(token);
+			await requireAuth(uid === '0' || String(tokenObj?.uid) === '0', req, res, next);
+		} catch (err) {
+			next(err);
+		}
+	}
+
+	async function tokenRollDeleteMiddleware(req, res, next) {
+		try {
+			const token = await api.utils.tokens.resolveIdentifier(req.params.token);
+			const tokenObj = await api.utils.tokens.get(token);
+			await requireAuth(String(tokenObj?.uid) === '0', req, res, next);
+		} catch (err) {
+			next(err);
+		}
+	}
+
+	async function requireAuth(isMasterToken, req, res, next) {
+		try {
+			if (isMasterToken) {
+				// creating/updating master token requires password
+				await middleware.requirePasswordAuth(req, res, next);
+			} else {
+				await requireAPIReAuth(req, res, next);
+			}
+		} catch (err) {
+			next(err);
 		}
 	}
 
 	setupApiRoute(router, 'post', '/tokens', [...middlewares, tokenCreateMiddleware], controllers.write.admin.generateToken);
 	setupApiRoute(router, 'get', '/tokens/:token', [...middlewares], controllers.write.admin.getToken);
-	setupApiRoute(router, 'put', '/tokens/:token', [...middlewares], controllers.write.admin.updateToken);
-	setupApiRoute(router, 'delete', '/tokens/:token', [...middlewares], controllers.write.admin.deleteToken);
-	setupApiRoute(router, 'post', '/tokens/:token/roll', [...middlewares], controllers.write.admin.rollToken);
+	setupApiRoute(router, 'put', '/tokens/:token', [...middlewares, tokenUpdateMiddleware], controllers.write.admin.updateToken);
+	setupApiRoute(router, 'delete', '/tokens/:token', [...middlewares, tokenRollDeleteMiddleware], controllers.write.admin.deleteToken);
+	setupApiRoute(router, 'post', '/tokens/:token/roll', [...middlewares, tokenRollDeleteMiddleware], controllers.write.admin.rollToken);
 
 	setupApiRoute(router, 'delete', '/chats/:roomId', [...middlewares, middleware.assert.room], controllers.write.admin.chats.deleteRoom);
 

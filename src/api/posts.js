@@ -191,6 +191,9 @@ async function deleteOrRestore(caller, data, params) {
 	if (!data || !data.pid) {
 		throw new Error('[[error:invalid-data]]');
 	}
+	if (!await privileges.posts.canRead(data.pid, caller.uid)) {
+		throw new Error('[[error:no-post]]');
+	}
 	const [postData, { isMain, isLast }] = await Promise.all([
 		posts.tools[params.command](caller.uid, data.pid),
 		isMainAndLastPost(data.pid),

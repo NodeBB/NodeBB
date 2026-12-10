@@ -99,7 +99,7 @@ User.getUsers = async function (uids, uid) {
 };
 
 User.getStatus = function (userData) {
-	if (userData.uid <= 0) {
+	if (userData.uid <= 0 || parseInt(userData['lastonline:offline'], 10) === 1) {
 		return 'offline';
 	}
 	const isOnline = (Date.now() - userData.lastonline) < (meta.config.onlineCutoff * 60000);

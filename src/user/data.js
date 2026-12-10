@@ -115,6 +115,10 @@ module.exports = function (User) {
 		} else {
 			fields = fields.filter(value => value !== 'password');
 		}
+		if (fields.includes('status') && !fields.includes('lastonline:offline')) {
+			fields.push('lastonline:offline');
+			fieldsToRemove.push('lastonline:offline');
+		}
 
 		// Handle when some remoteIds are group actors
 		const combinedUids = uniqueUids.concat(remoteIds);

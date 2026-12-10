@@ -157,6 +157,7 @@ usersAPI.updateSettings = async function (caller, data) {
 };
 
 usersAPI.getStatus = async (caller, { uid }) => {
+	// Return the selected status, not current presence, so chat can check the DND preference even while offline.
 	let status = await db.getObjectField(`user:${uid}`, 'status');
 	if (!user.allowedStatus.includes(status)) {
 		status = 'offline';

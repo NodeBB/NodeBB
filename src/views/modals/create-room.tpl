@@ -9,7 +9,7 @@
 			<label class="form-label">{{tx("modules:chat.add-user")}}</label>
 			<input component="chat/search" class="form-control" type="text" placeholder="{{tx("global:user-search-prompt")}}" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false"/>
 			<ul component="chat/search/list" class="dropdown-menu p-1 overflow-auto" style="max-height: 400px;" role="menu">
-				<li component="chat/search/start-typing"><a href="#" class="dropdown-item rounded-1" role="menuitem">{{tx("admin/menu:search.start-typing")}}</a></li>
+				<li component="chat/search/start-typing"><a href="#" class="dropdown-item rounded-1" role="menuitem">{{tx("search:type-to-search")}}</a></li>
 				<li component="chat/search/no-users" class="hidden"><a href="#" class="dropdown-item rounded-1" role="menuitem">{{tx("users:no-users-found")}}</a></li>
 				{{{ each searchUsers }}}
 				<li component="chat/search/user" data-uid="{./uid}"><a href="#" class="dropdown-item rounded-1" role="menuitem">{{buildAvatar(@value, "24px", true)}} {./username}</a></li>

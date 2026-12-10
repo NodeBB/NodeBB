@@ -343,10 +343,10 @@ describe('Post\'s', () => {
 			});
 		});
 
-		it('should not allow guests to load post tools without topics:read privilege', async () => {
+		it('should not allow guests to load post tools if they cant read topic', async () => {
 			await privileges.categories.rescind(['groups:topics:read'], cid, 'guests');
 			await assert.rejects(socketPosts.loadPostTools({ uid: 0 }, { pid: postData.pid }), {
-				message: '[[error:no-privileges]]',
+				message: '[[error:no-post]]',
 			});
 			await privileges.categories.give(['groups:topics:read'], cid, 'guests');
 		});
@@ -389,6 +389,21 @@ describe('Post\'s', () => {
 				return assert.equal(err.message, '[[error:invalid-data]]');
 			}
 			assert(false);
+		});
+
+		it('should error with no-post for posts in topics the user cannot read', async () => {
+			const category = await categories.create({ name: 'hidden post category' });
+			await privileges.categories.rescind(['groups:topics:read'], category.cid, 'registered-users');
+			const { postData } = await topics.post({ uid: globalModUid, cid: category.cid, title: 'hidden topic', content: 'hidden content' });
+			const otherUid = await user.create({ username: 'hidden post reader' });
+			await assert.rejects(
+				apiPosts.restore({ uid: otherUid }, { pid: postData.pid }),
+				{ message: '[[error:no-post]]' }
+			);
+			await assert.rejects(
+				apiPosts.delete({ uid: otherUid }, { pid: postData.pid }),
+				{ message: '[[error:no-post]]' }
+			);
 		});
 
 		it('should delete a post', async () => {

@@ -2937,6 +2937,18 @@ describe('User', () => {
 	});
 
 	describe('status/online', () => {
+		it('should mark logged out users offline without backdating their last activity', () => {
+			const now = Date.now();
+			const expired = now - (meta.config.onlineCutoff * 60000) - 1;
+			for (const status of ['online', 'away', 'dnd']) {
+				assert.strictEqual(User.getStatus({ uid: 1, status, lastonline: now, 'lastonline:offline': '1' }), 'offline');
+				assert.strictEqual(User.getStatus({ uid: 1, status, lastonline: now, 'lastonline:offline': 0 }), status);
+				assert.strictEqual(User.getStatus({ uid: 1, status, lastonline: now }), status);
+			}
+			assert.strictEqual(User.getStatus({ uid: 1, status: 'online', lastonline: expired }), 'offline');
+			assert.strictEqual(User.getStatus({ uid: 1, status: 'offline', lastonline: now }), 'offline');
+		});
+
 		it('should return offline if user is guest', (done) => {
 			const status = User.getStatus({ uid: 0 });
 			assert.strictEqual(status, 'offline');

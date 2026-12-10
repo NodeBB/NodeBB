@@ -99,8 +99,8 @@ Admin.getToken = async (req, res) => {
 Admin.updateToken = async (req, res) => {
 	const { uid, description } = req.body;
 	const token = await api.utils.tokens.resolveIdentifier(req.params.token);
-
-	helpers.formatApiResponse(200, res, formatTokenForAdmin(await api.utils.tokens.update(token, { uid, description })));
+	const tokenObj = await api.utils.tokens.update(token, { uid, description });
+	helpers.formatApiResponse(200, res, formatTokenForAdmin(tokenObj));
 };
 
 Admin.rollToken = async (req, res) => {
