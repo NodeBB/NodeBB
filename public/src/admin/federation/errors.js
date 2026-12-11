@@ -2,7 +2,12 @@
 
 import { get } from 'api';
 
+// ajaxify.data's errors get stale when filtered
+let errors = [];
+
 export function init() {
+	errors = ajaxify.data.errors || [];
+
 	const errorsEl = document.getElementById('errors');
 	if (errorsEl) {
 		errorsEl.addEventListener('toggle', handleToggle, true);
@@ -32,11 +37,12 @@ function handleFilterChange() {
 	}
 
 	get(`/api${ajaxify.data.url}`, params).then(async (data) => {
+		errors = data.errors;
 		const html = await app.parseAndTranslate('admin/federation/errors', 'errors', { errors: data.errors });
 		const errorsEl = document.getElementById('errors');
 		if (errorsEl) {
 			$(errorsEl).html(html);
-			errorsEl.addEventListener('toggle', handleToggle, true);
+			$(errorsEl).find('.timeago').timeago();
 		}
 		$('#payload').text('');
 	});
@@ -46,11 +52,9 @@ function handleToggle(e) {
 	const payloadEl = document.getElementById('payload');
 
 	if (e.target.open) {
-		const index = e.target.getAttribute('data-index');
-		const error = ajaxify.data.errors[index];
-		console.log(error);
-
-		payloadEl.innerText = error.body;
+		const index = parseInt(e.target.getAttribute('data-index'), 10);
+		const error = errors[index];
+		payloadEl.innerText = error ? error.body : '';
 	} else {
 		payloadEl.innerText = '';
 	}
