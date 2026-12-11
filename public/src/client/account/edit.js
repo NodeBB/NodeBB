@@ -131,15 +131,9 @@ define('forum/account/edit', [
 	}
 
 	function handleEmailConfirm() {
-		$('#confirm-email').on('click', function () {
-			const btn = $(this).attr('disabled', true);
-			socket.emit('user.emailConfirm', {}, function (err) {
-				btn.removeAttr('disabled');
-				if (err) {
-					return alerts.error(err);
-				}
-				alerts.success('[[notifications:email-confirm-sent]]');
-			});
+		$('#confirm-email').on('click', function (e) {
+			e.preventDefault();
+			ajaxify.go(`user/${ajaxify.data.userslug}/edit/email`);
 		});
 	}
 
