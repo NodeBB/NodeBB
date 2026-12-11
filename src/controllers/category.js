@@ -179,8 +179,8 @@ categoryController.get = async function (req, res, next) {
 			categoryData.handleFull = `${categoryData.handle}@${nconf.get('url_parsed').host}`;
 		}
 
-		// Some remote categories don't have `url`, assume same as id
-		if (!utils.isNumber(categoryData.cid) && !categoryData.hasOwnProperty('url')) {
+		// Remote categories may lack a `url` (stored as null, blanked by modifyCategories), assume same as id
+		if (!utils.isNumber(categoryData.cid) && !categoryData.url) {
 			categoryData.url = categoryData.cid;
 		}
 	}
