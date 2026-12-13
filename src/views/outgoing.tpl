@@ -7,7 +7,7 @@
 				<i class="text-secondary fa fa-fw fa-4x fa-external-link"></i>
 			</div>
 
-			<div class="col-10 offset-1 col-md-4 offset-4 d-flex flex-column gap-3">
+			<div class="mx-auto col-10 col-md-4 d-flex flex-column gap-3">
 				<a href="{outgoing}" rel="nofollow noopener noreferrer" class="btn btn-primary text-break">
 					{{tx("notifications:continue-to", txEscape(outgoing))}}
 				</a>
