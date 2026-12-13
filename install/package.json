@@ -136,7 +136,7 @@
         "proxy-addr": "2.0.8",
         "qs": "6.17.2",
         "redis": "5.12.5",
-        "rimraf": "6.1.4",
+        "rimraf": "6.1.5",
         "rss": "1.2.2",
         "rtlcss": "4.4.0",
         "sanitize-html": "2.18.2",
