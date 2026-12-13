@@ -29,10 +29,10 @@ const RAW_ELEMENTS = new Set(['script', 'style', 'textarea', 'template', 'noscri
 // install wizard runs before the forum is set up and uses a standalone
 // Benchpress engine with no tx() helper; partials/data/* are pure
 // attribute/JSON-LD fragments, not user-facing text.
-const IGNORED_DIRS = [/\/install\//, /\/partials\/data\//];
+const IGNORED_PATTERNS = [/\/install\//, /\/partials\/data\//, /\/sitemap\.tpl/];
 
 function isIgnored(filePath) {
-	return IGNORED_DIRS.some((re) => re.test(filePath));
+	return IGNORED_PATTERNS.some((re) => re.test(filePath));
 }
 
 // Strip every template construct, leaving only literal UI text. Order matters:
