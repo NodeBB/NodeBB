@@ -32,7 +32,16 @@
 }
 
 #crop-picture-modal {
-	// cropperjs 2.x renders a web component canvas in place of the image
+	// cropperjs 2.x renders a web component canvas in place of the image.
+	// direction is inherited across Shadow DOM boundaries, and cropper-image / cropper-selection
+	// assume LTR coordinates when computing transforms and exporting via $toCanvas().
+	.cropper,
+	cropper-canvas {
+		/*rtl:begin:ignore*/
+		direction: ltr;
+		/*rtl:end:ignore*/
+	}
+
 	cropper-canvas {
 		width: 100%;
 		max-width: 100%;
