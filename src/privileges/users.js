@@ -149,11 +149,11 @@ privsUsers.canExportData = async function (callerUid, uid) {
 		return true;
 	}
 	const privsAdmin = require('./admin');
-	const [isAdmin, hadAdminUsersPrivilege] = await Promise.all([
-		privsUsers.isAdministrator(callerUid),
+	const [[isAdmin, isTargetAdmin], hadAdminUsersPrivilege] = await Promise.all([
+		privsUsers.isAdministrator([callerUid, uid]),
 		privsAdmin.can('admin:users', callerUid),
 	]);
-	return isAdmin || hadAdminUsersPrivilege;
+	return isAdmin || (hadAdminUsersPrivilege && !isTargetAdmin);
 };
 
 privsUsers.hasBanPrivilege = async uid => await hasGlobalPrivilege('ban', uid);
