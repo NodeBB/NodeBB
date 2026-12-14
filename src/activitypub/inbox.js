@@ -621,7 +621,7 @@ inbox.announce = async (req) => {
 	// Resolve string object references (e.g., Announce wrapping a post URL)
 	if (typeof object === 'string') {
 		try {
-			object = await activitypub.helpers.resolveObjects(object);
+			object = await activitypub.helpers.resolveObjects(object, actor);
 		} catch (e) {
 			activitypub.helpers.log(`[activitypub/inbox.announce] Failed to resolve object, using raw id: ${object}`);
 			object = { id: object };
@@ -710,7 +710,7 @@ inbox.announce = async (req) => {
 			req.body = object;
 			if (typeof req.body.object === 'string') {
 				try {
-					req.body.object = await activitypub.helpers.resolveObjects(req.body.object);
+					req.body.object = await activitypub.helpers.resolveObjects(req.body.object, actor);
 				} catch (e) {
 					activitypub.helpers.log(`[activitypub/inbox.like] Failed to resolve like object, using raw id: ${req.body.object}`);
 					req.body.object = { id: req.body.object };
