@@ -1670,8 +1670,12 @@ describe('Controllers', () => {
 
 	describe('handle errors', () => {
 		const plugins = require('../src/plugins');
+		let savedRouterPageHooks;
+		before(() => {
+			savedRouterPageHooks = (plugins.loadedHooks['response:router.page'] || []).slice();
+		});
 		after(() => {
-			delete plugins.loadedHooks['response:router.page'];
+			plugins.loadedHooks['response:router.page'] = savedRouterPageHooks;
 		});
 
 		it('should handle topic malformed uri', async () => {
