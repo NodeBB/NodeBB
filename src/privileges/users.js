@@ -80,10 +80,9 @@ privsUsers.canEdit = async function (callerUid, uid, allowSelfEdit = true) {
 		return true;
 	}
 
-	const [isAdmin, isGlobalMod, isTargetAdmin, [canManageUsers]] = await Promise.all([
-		privsUsers.isAdministrator(callerUid),
+	const [[isAdmin, isTargetAdmin], isGlobalMod, [canManageUsers]] = await Promise.all([
+		privsUsers.isAdministrator([callerUid, uid]),
 		privsUsers.isGlobalModerator(callerUid),
-		privsUsers.isAdministrator(uid),
 		helpers.isAllowedTo('admin:users', callerUid, [0]),
 	]);
 

@@ -463,7 +463,13 @@ usersAPI.getInviteGroups = async (caller, { uid }) => {
 
 usersAPI.addEmail = async (caller, { email, skipConfirmation, uid }) => {
 	const isSelf = parseInt(caller.uid, 10) === parseInt(uid, 10);
-	const canManage = await privileges.admin.can('admin:users', caller.uid);
+	const [canManage, [isAdmin, isTargetAdmin]] = await Promise.all([
+		privileges.admin.can('admin:users', caller.uid),
+		privileges.users.isAdministrator([caller.uid, uid]),
+	]);
+	if (!isSelf && isTargetAdmin && !isAdmin) {
+		throw new Error('[[error:no-privileges]]');
+	}
 	if (skipConfirmation && canManage && !isSelf) {
 		if (!email.length) {
 			await user.email.remove(uid);
