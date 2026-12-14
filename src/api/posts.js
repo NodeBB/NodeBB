@@ -489,6 +489,9 @@ async function diffsPrivilegeCheck(pid, uid) {
 }
 
 postsAPI.getDiffs = async (caller, data) => {
+	if (!meta.config.enablePostHistory) {
+		throw new Error('[[error:post-history-disabled]]');
+	}
 	await diffsPrivilegeCheck(data.pid, caller.uid);
 	const [timestamps, post, diffs] = await Promise.all([
 		posts.diffs.list(data.pid),
@@ -527,11 +530,18 @@ postsAPI.getDiffs = async (caller, data) => {
 };
 
 postsAPI.loadDiff = async (caller, data) => {
+	if (!meta.config.enablePostHistory) {
+		throw new Error('[[error:post-history-disabled]]');
+	}
 	await diffsPrivilegeCheck(data.pid, caller.uid);
 	return await posts.diffs.load(data.pid, data.since, caller.uid);
 };
 
 postsAPI.restoreDiff = async (caller, data) => {
+	if (!meta.config.enablePostHistory) {
+		throw new Error('[[error:post-history-disabled]]');
+	}
+	await diffsPrivilegeCheck(data.pid, caller.uid);
 	const cid = await posts.getCidByPid(data.pid);
 	const canEdit = await privileges.categories.can('posts:edit', cid, caller.uid);
 	if (!canEdit) {
