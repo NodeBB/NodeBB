@@ -6,7 +6,10 @@ const uploadsController = require('../controllers/uploads');
 const helpers = require('./helpers');
 
 module.exports = function (app, middleware, controllers) {
-	const middlewares = [middleware.autoLocale, middleware.authenticateRequest];
+	// pluginHooks fires `response:router.page` so that plugins which gate the
+	// session (e.g. two-factor enforcement) also see these legacy API routes —
+	// setupApiRoute/setupPageRoute include it, but this hand-rolled router did not.
+	const middlewares = [middleware.autoLocale, middleware.authenticateRequest, middleware.pluginHooks];
 	const router = express.Router();
 	app.use('/api', router);
 
@@ -27,6 +30,7 @@ module.exports = function (app, middleware, controllers) {
 
 	const postMiddlewares = [
 		middleware.maintenanceMode,
+		middleware.pluginHooks,
 		upload.array('files[]', 20),
 		middleware.applyCSRF,
 		middleware.validateFiles,

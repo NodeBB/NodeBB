@@ -172,7 +172,8 @@ function addAdminRoutePrivChecks(router, middleware, mounts) {
 		getAdminRouteRegex('api/admin', mounts.admin),
 		middleware.authenticateRequest,
 		middleware.ensureLoggedIn,
-		middleware.admin.checkPrivileges
+		middleware.admin.checkPrivileges,
+		middleware.pluginHooks
 	);
 
 	router.all(
