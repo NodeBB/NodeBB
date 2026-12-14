@@ -55,14 +55,14 @@ helpers.getUserDataByUserSlug = async function (userslug, callerUID, query = {})
 
 	userData.age = Math.max(0, calculateAge(userData.birthday));
 
-	userData = await user.hidePrivateData(userData, callerUID);
-	userData.emailHidden = !userSettings.showemail;
-	userData.emailClass = userSettings.showemail ? 'hide' : '';
-
 	// If email unconfirmed, hide from result set
 	if (!userData['email:confirmed']) {
 		userData.email = '';
 	}
+
+	userData = await user.hidePrivateData(userData, callerUID);
+	userData.emailHidden = !userSettings.showemail;
+	userData.emailClass = userSettings.showemail ? 'hide' : '';
 
 	if (isAdmin || isSelf || (canViewInfo && !results.isTargetAdmin)) {
 		userData.ips = results.ips;
