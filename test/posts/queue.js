@@ -398,6 +398,108 @@ describe('Post Queue', () => {
 		});
 	});
 
+	describe('topic cid edit validation', () => {
+		const api = require('../../src/api');
+		let authorUid;
+		let adminUid;
+		let postCid;
+		let altCid;
+		let lockedCid;
+		let queueId;
+
+		before(async () => {
+			authorUid = await user.create({ username: 'cid-author-' + utils.generateUUID().slice(0, 6), password: 'testpassword' });
+			adminUid = await user.create({ username: 'cid-admin-' + utils.generateUUID().slice(0, 6), password: 'testpassword' });
+			await groups.join('administrators', adminUid);
+			({ cid: postCid } = await categories.create({ name: 'Queue Edit Source ' + utils.generateUUID().slice(0, 6) }));
+			({ cid: altCid } = await categories.create({ name: 'Queue Edit Alt ' + utils.generateUUID().slice(0, 6) }));
+			({ cid: lockedCid } = await categories.create({ name: 'Queue Edit Locked ' + utils.generateUUID().slice(0, 6) }));
+			await privileges.categories.rescind(['groups:topics:create'], lockedCid, 'registered-users');
+		});
+
+		beforeEach(async () => {
+			const { id } = await posts.addToQueue({
+				uid: authorUid,
+				cid: postCid,
+				title: 'A queued topic',
+				timestamp: Date.now(),
+				content: 'A perfectly ordinary content string',
+			});
+			queueId = id;
+		});
+
+		afterEach(async () => {
+			await posts.removeFromQueue(queueId);
+		});
+
+		after(() => privileges.categories.give(['groups:topics:create'], lockedCid, 'registered-users'));
+
+		it('should keep the queued cid when the author retargets to a category they cannot post in', async () => {
+			await assert.rejects(
+				() => posts.editQueuedContent(authorUid, { id: queueId, cid: lockedCid }),
+				{ message: '[[error:no-privileges]]' }
+			);
+			const item = await posts.getFromQueue(queueId);
+			assert.strictEqual(String(item.data.cid), String(postCid));
+		});
+
+		it('should reject junk cid values for a queued topic', async () => {
+			for (const junk of ['-1', '99999', 0, '0', -1.5, 'xyz', { a: 1 }]) {
+				// eslint-disable-next-line no-await-in-loop
+				await assert.rejects(
+					() => posts.editQueuedContent(authorUid, { id: queueId, cid: junk }),
+					{ message: '[[error:invalid-cid]]' },
+					`expected invalid-cid for cid=${JSON.stringify(junk)}`
+				);
+			}
+			const item = await posts.getFromQueue(queueId);
+			assert.strictEqual(String(item.data.cid), String(postCid));
+		});
+
+		it('should reject invalid cids via the PUT API', async () => {
+			await assert.rejects(
+				() => api.posts.editQueuedPost({ uid: authorUid }, { id: queueId, cid: '99999' }),
+				{ message: '[[error:invalid-cid]]' }
+			);
+			await assert.rejects(
+				() => api.posts.editQueuedPost({ uid: authorUid }, { id: queueId, cid: String(lockedCid) }),
+				{ message: '[[error:no-privileges]]' }
+			);
+			const item = await posts.getFromQueue(queueId);
+			assert.strictEqual(String(item.data.cid), String(postCid));
+		});
+
+		it('should allow the author to retarget to a category they can post in', async () => {
+			await posts.editQueuedContent(authorUid, { id: queueId, cid: altCid });
+			const item = await posts.getFromQueue(queueId);
+			assert.strictEqual(String(item.data.cid), String(altCid));
+		});
+
+		it('should let an admin retarget to any existing category', async () => {
+			await posts.editQueuedContent(adminUid, { id: queueId, cid: lockedCid });
+			const item = await posts.getFromQueue(queueId);
+			assert.strictEqual(String(item.data.cid), String(lockedCid));
+
+			// submit-time privilege checks still block posting into a category the author cannot use
+			await assert.rejects(() => posts.submitFromQueue(queueId), { message: '[[error:no-privileges]]' });
+		});
+
+		it('should ignore cid edits on a reply queue item', async () => {
+			const { topicData } = await topics.post({
+				uid: authorUid,
+				cid: postCid,
+				title: 'Reply source topic',
+				content: 'The topic this queued reply belongs to',
+			});
+			const { id } = await posts.addToQueue({ uid: authorUid, tid: topicData.tid, content: 'A queued reply' });
+			await posts.editQueuedContent(authorUid, { id, cid: lockedCid });
+			const item = await posts.getFromQueue(id);
+			assert.strictEqual(item.type, 'reply');
+			assert.strictEqual(item.data.cid, undefined);
+			await posts.removeFromQueue(id);
+		});
+	});
+
 	describe('crosspost queue hardening', () => {
 		let tid;
 		let destCid;
