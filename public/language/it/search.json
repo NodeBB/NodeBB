@@ -1,6 +1,6 @@
 {
     "type-to-search": "Digita per cercare",
-    "results-matching": "{count, plural, one {{count} result matching \"%2\", (%3 seconds)} other {{count} results matching \"%2\", (%3 seconds)}}",
+    "results-matching": "{count, plural, one {{count} risultato corrispondente a \"%2\", (%3 secondi)} other {{count} risultati corrispondenti a \"%2\", (%3 secondi)}}",
     "no-matches": "Nessuna corrispondenza trovata",
     "advanced-search": "Ricerca Avanzata",
     "in": "In",

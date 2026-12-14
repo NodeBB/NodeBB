@@ -3,7 +3,7 @@
     "all-groups": "Tutti i gruppi",
     "groups": "Gruppi",
     "members": "Membri",
-    "x-members": "{count, plural, one {{count} member} other {{count} members}}",
+    "x-members": "{count, plural, one {{count} membro} other {{count} membri}}",
     "view-group": "Vedi Gruppo",
     "owner": "Proprietario del Gruppo",
     "new-group": "Crea Nuovo Gruppo",
