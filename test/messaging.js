@@ -1182,6 +1182,33 @@ describe('Messaging Library', () => {
 			assert.strictEqual(await Messaging.isUserInRoom(memberUid, roomId), false);
 			assert.strictEqual(await Messaging.isUserInRoom(mocks.users.foo.uid, roomId), true);
 		});
+
+		it('should prevent members from inviting users outside the room\'s groups', async () => {
+			const memberUid = await User.create({ username: utils.generateUUID().slice(0, 10) });
+			const outsiderUid = await User.create({ username: utils.generateUUID().slice(0, 10) });
+			await Groups.create({ name: 'invite-restricted-room' });
+			await Groups.join('invite-restricted-room', memberUid);
+
+			const roomId = await Messaging.newRoom(mocks.users.foo.uid, {
+				type: 'public',
+				roomName: utils.generateUUID(),
+				groups: ['invite-restricted-room'],
+			});
+			await Messaging.loadRoom(memberUid, { roomId });
+			assert(await Messaging.isUserInRoom(memberUid, roomId));
+
+			await assert.rejects(
+				api.chats.invite({ uid: memberUid }, { roomId, uids: [outsiderUid] }),
+				{ message: '[[error:cant-add-users-to-chat-room]]' }
+			);
+			assert.strictEqual(await Messaging.isUserInRoom(outsiderUid, roomId), false);
+
+			// users who are in the room's groups can still be invited
+			const groupMemberUid = await User.create({ username: utils.generateUUID().slice(0, 10) });
+			await Groups.join('invite-restricted-room', groupMemberUid);
+			await api.chats.invite({ uid: memberUid }, { roomId, uids: [groupMemberUid] });
+			assert.strictEqual(await Messaging.isUserInRoom(groupMemberUid, roomId), true);
+		});
 	});
 
 	describe('unread count pushes', () => {

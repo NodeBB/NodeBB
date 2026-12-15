@@ -6,6 +6,7 @@ const db = require('../database');
 const user = require('../user');
 const meta = require('../meta');
 const messaging = require('../messaging');
+const groups = require('../groups');
 const privileges = require('../privileges');
 const plugins = require('../plugins');
 const utils = require('../utils');
@@ -296,6 +297,18 @@ chatsAPI.invite = async (caller, data) => {
 	if (!uidsExist.every(Boolean)) {
 		throw new Error('[[error:no-user]]');
 	}
+
+	if (roomData.public && roomData.groups.length) {
+		// Users invited to a group-restricted public room must be in at least one of its groups
+		const [isMembers, isAdmins] = await Promise.all([
+			Promise.all(data.uids.map(uid => groups.isMemberOfAny(uid, roomData.groups))),
+			groups.isMembers(data.uids, 'administrators'),
+		]);
+		if (isMembers.some((isMember, index) => !isMember && !isAdmins[index])) {
+			throw new Error('[[error:cant-add-users-to-chat-room]]');
+		}
+	}
+
 	await Promise.all(data.uids.map(uid => messaging.canMessageUser(caller.uid, uid)));
 	await messaging.addUsersToRoom(caller.uid, data.uids, data.roomId);
 
