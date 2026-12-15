@@ -151,6 +151,13 @@ module.exports = function (User) {
 
 	User.auth.revokeAllSessions = async function (uids, except) {
 		uids = Array.isArray(uids) ? uids : [uids];
+		// Record the revocation time before snapshotting the session set. Logins that were
+		// already in flight when this runs compare their start time against this stamp and
+		// invalidate their session instead of surviving the revocation (see doLogin).
+		const revokedAt = Date.now();
+		await Promise.all(
+			uids.filter(uid => parseInt(uid, 10) > 0).map(uid => db.set(`uid:${uid}:sessions:revokedAt`, revokedAt))
+		);
 		const sids = await db.getSortedSetsMembers(uids.map(uid => `uid:${uid}:sessions`));
 		const promises = [];
 		uids.forEach((uid, index) => {

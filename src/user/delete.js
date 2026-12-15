@@ -134,6 +134,7 @@ module.exports = function (User) {
 			`uid:${uid}:upvote`, `uid:${uid}:downvote`,
 			`uid:${uid}:flag:pids`,
 			`uid:${uid}:sessions`,
+			`uid:${uid}:sessions:revokedAt`,
 			`uid:${uid}:shares`,
 			`uid:${uid}:profile:pictures`,
 			`uid:${uid}:keys`,

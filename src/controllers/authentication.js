@@ -333,10 +333,14 @@ function redirectAfterLogin(req, res, destination) {
 	}
 }
 
+const destroyAsync = util.promisify((req, callback) => req.session.destroy(callback));
+const logoutAsync = util.promisify((req, callback) => req.logout(callback));
+
 authenticationController.doLogin = async function (req, uid) {
 	if (!uid) {
 		return;
 	}
+	const loginStartedAt = Date.now();
 	// Capture whether this is a forced re-login before clearing forceLogin.
 	// We clear forceLogin BEFORE doLogin so that passport's session
 	// regenerate + merge doesn't carry the stale flag into the new session.
@@ -347,6 +351,19 @@ authenticationController.doLogin = async function (req, uid) {
 	const keepSessionInfo = (req?.res?.locals?.reroll !== false) && (!req.loggedIn || isSelf);
 	await loginAsync({ uid: uid }, { keepSessionInfo });
 	await authenticationController.onSuccessfulLogin(req, uid, true, wasForceLogin);
+
+	// If all sessions for this user were revoked while this login was in flight (e.g. an
+	// email change or password reset confirmed concurrently), invalidate the session that
+	// was just created so it cannot outlive the identity/credential change.
+	const revokedAt = parseInt(await db.get(`uid:${uid}:sessions:revokedAt`), 10);
+	if (revokedAt > loginStartedAt) {
+		await user.auth.revokeSession(req.sessionID, uid);
+		// Drop the login state so subsequent requests are treated as guests. Note that
+		// express-session re-saves the session when the response finishes, but without
+		// the passport user in it the session remains unauthenticated.
+		delete req.session.passport?.user;
+		winston.warn(`[auth] Login for uid ${uid} raced with a session revocation; new session invalidated`);
+	}
 };
 
 authenticationController.onSuccessfulLogin = async function (req, uid, trackSession = true, wasForceLogin) {
@@ -411,9 +428,6 @@ authenticationController.onSuccessfulLogin = async function (req, uid, trackSess
 		throw err;
 	}
 };
-
-const destroyAsync = util.promisify((req, callback) => req.session.destroy(callback));
-const logoutAsync = util.promisify((req, callback) => req.logout(callback));
 
 authenticationController.localLogin = async function (req, username, password, next) {
 	try {
