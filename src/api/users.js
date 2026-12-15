@@ -20,6 +20,9 @@ const tx = require('../translator');
 const sockets = require('../socket.io');
 const utils = require('../utils');
 
+// Direct submodule require: `user.email` is not yet assigned when this module loads (cycle via user/index)
+const { normalize } = require('../user/email');
+
 const usersAPI = module.exports;
 
 const hasAdminPrivilege = async (uid, privilege) => {
@@ -464,21 +467,100 @@ usersAPI.getInviteGroups = async (caller, { uid }) => {
 usersAPI.addEmail = async (caller, { email, skipConfirmation, uid }) => {
 	const isSelf = parseInt(caller.uid, 10) === parseInt(uid, 10);
 	const canManage = await privileges.admin.can('admin:users', caller.uid);
+	if (!isSelf && !canManage) {
+		throw new Error('[[error:no-privileges]]');
+	}
+
+	if (!email || typeof email !== 'string' || !email.trim()) {
+		throw new Error('[[error:invalid-email]]');
+	}
+	const normalizedEmail = normalize(email);
+	if (!utils.isEmailValid(normalizedEmail)) {
+		throw new Error('[[error:invalid-email]]');
+	}
+
+	const isAdminOrGlobalMod = await user.isAdminOrGlobalMod(caller.uid);
+	if (meta.config['email:disableEdit'] && !isAdminOrGlobalMod) {
+		return await db.getSortedSetRangeByScore('email:uid', 0, 500, uid, uid);
+	}
+
+	const emails = await user.email.getEmails(uid);
+	if (emails.includes(normalizedEmail)) {
+		return emails;
+	}
+	if (emails.length >= user.email.MAX_EMAILS) {
+		throw new Error(`[[error:email-limit-reached, ${user.email.MAX_EMAILS}]]`);
+	}
+	if (!await user.email.available(normalizedEmail)) {
+		throw new Error('[[error:email-taken]]');
+	}
+
 	if (skipConfirmation && canManage && !isSelf) {
-		if (!email.length) {
-			await user.email.remove(uid);
-		} else {
-			if (!await user.email.available(email)) {
-				throw new Error('[[error:email-taken]]');
-			}
-			await user.setUserField(uid, 'email', email);
-			await user.email.confirmByUid(uid, caller.uid);
-		}
+		await user.email.addConfirmedEmail(uid, normalizedEmail, caller.uid);
 	} else {
-		await usersAPI.update(caller, { uid, email });
+		await user.email.sendValidationEmail(uid, { email: normalizedEmail, mode: 'secondary' });
 	}
 
 	return await db.getSortedSetRangeByScore('email:uid', 0, 500, uid, uid);
+};
+
+usersAPI.setPrimaryEmail = async (caller, { uid, email }) => {
+	const isSelf = parseInt(caller.uid, 10) === parseInt(uid, 10);
+	const canManage = await privileges.admin.can('admin:users', caller.uid);
+	if (!isSelf && !canManage) {
+		throw new Error('[[error:no-privileges]]');
+	}
+
+	const normalizedEmail = normalize(email);
+	if (!normalizedEmail) {
+		throw new Error('[[error:invalid-email]]');
+	}
+
+	const ownerUid = parseInt(uid, 10);
+	const owner = await db.sortedSetScore('email:uid', normalizedEmail);
+	if (!owner || parseInt(owner, 10) !== ownerUid) {
+		throw new Error('[[error:invalid-data]]');
+	}
+
+	await user.email.setPrimary(ownerUid, normalizedEmail, caller.uid);
+};
+
+usersAPI.removeEmail = async (caller, { uid, email }) => {
+	const isSelf = parseInt(caller.uid, 10) === parseInt(uid, 10);
+	const canManage = await privileges.admin.can('admin:users', caller.uid);
+	if (!isSelf && !canManage) {
+		throw new Error('[[error:no-privileges]]');
+	}
+
+	const ownerUid = parseInt(uid, 10);
+	const normalizedEmail = normalize(email);
+	const emails = await user.email.getEmails(ownerUid);
+	if (!emails.includes(normalizedEmail)) {
+		throw new Error('[[error:invalid-data]]');
+	}
+
+	const primary = normalize(await user.getUserField(ownerUid, 'email'));
+	if (normalizedEmail === primary) {
+		throw new Error('[[error:email-is-primary]]');
+	}
+	if (emails.length === 1 && meta.config.requireEmailAddress) {
+		throw new Error('[[error:email-required]]');
+	}
+
+	await user.email.removeMapping(ownerUid, normalizedEmail);
+
+	const pendingCode = await user.email.getValidationCode(ownerUid, normalizedEmail);
+	if (pendingCode) {
+		await user.email.expireValidationCode(ownerUid, pendingCode);
+	}
+
+	await events.log({
+		type: 'email-change',
+		uid: caller.uid,
+		targetUid: ownerUid,
+		email: normalizedEmail,
+		newEmail: '',
+	});
 };
 
 usersAPI.listEmails = async (caller, { uid }) => {
@@ -499,7 +581,7 @@ usersAPI.getEmail = async (caller, { uid, email }) => {
 	const [isPrivileged, { showemail }, ownerUid] = await Promise.all([
 		user.isAdminOrGlobalMod(caller.uid),
 		user.getSettings(uid),
-		db.sortedSetScore('email:uid', String(email).toLowerCase()),
+		db.sortedSetScore('email:uid', normalize(email)),
 	]);
 	const isSelf = caller.uid === parseInt(uid, 10);
 	const exists = parseInt(ownerUid, 10) === parseInt(uid, 10);
@@ -518,11 +600,11 @@ usersAPI.confirmEmail = async (caller, { uid, email, sessionId }) => {
 		throw new Error('[[error:no-privileges]]');
 	}
 
-	if (pending) { // has active confirmation request
-		const code = await db.get(`confirm:byUid:${uid}`);
+	const code = pending ? await user.email.getValidationCode(uid, email) : null;
+	if (code) { // has active confirmation request for this address
 		await user.email.confirmByCode(code, sessionId);
 		return true;
-	} else if (current && current === email) { // i.e. old account w/ unconf. email in user hash
+	} else if (current && normalize(current) === normalize(email)) { // i.e. old account w/ unconf. email in user hash
 		await user.email.confirmByUid(uid, caller.uid);
 		return true;
 	}

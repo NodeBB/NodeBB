@@ -36,7 +36,11 @@ post:
     - users
   summary: add email to user
   description: |
-    This operation adds an email to the user account, optionally bypassing the confirmation step if requested.
+    This operation adds an email address to the user account as a secondary address.
+
+    When `skipConfirmation` is set (allowed only for administrators with the `admin:users` privilege acting on another account), the address is added immediately as confirmed without altering the primary address. Otherwise a confirmation email is sent, and the address is added as a secondary address once confirmed.
+
+    The primary address is never altered by this route; use `PUT /users/{uid}/emails/{email}/primary` to designate a primary address.
 
     **Note**: The confirmation bypass can only be called by super administrators or users with the `admin:users` privilege.
   parameters:

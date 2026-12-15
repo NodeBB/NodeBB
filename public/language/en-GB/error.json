@@ -46,6 +46,9 @@
 
 	"username-taken": "Username taken",
 	"email-taken": "Email address is already taken.",
+	"email-limit-reached": "{count, plural, one {You can only associate %1 email address with your account.} other {You can associate at most %1 email addresses with your account.}}",
+	"email-is-primary": "This email address is the primary address. Designate another email address as primary before removing it.",
+	"email-required": "At least one email address is required.",
 	"email-nochange": "The email entered is the same as the email already on file.",
 	"email-invited": "Email was already invited",
 	"email-not-confirmed": "Posting in some categories or topics is enabled once your email is confirmed, please click here to send a confirmation email.",
