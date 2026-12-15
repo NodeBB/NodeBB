@@ -519,13 +519,26 @@ describe('Groups', () => {
 			assert.strictEqual(navItems[0].route, '/categories');
 		});
 
-		it('should fail if system groups is being renamed', (done) => {
-			Groups.update('administrators', {
-				name: 'administrators_fail',
-			}, (err) => {
-				assert.equal(err.message, '[[error:not-allowed-to-rename-system-group]]');
-				done();
-			});
+		it('should fail if system groups is being renamed', async () => {
+			await assert.rejects(
+				Groups.update('administrators', { name: 'administrators_fail' }),
+				{ message: '[[error:not-allowed-to-rename-system-group]]' }
+			);
+		});
+
+		it('should fail to rename a system group with a case-only change', async () => {
+			await assert.rejects(
+				Groups.update('administrators', { name: 'Administrators' }),
+				{ message: '[[error:not-allowed-to-rename-system-group]]' }
+			);
+		});
+
+		it('should fail to rename a group to a system group name', async () => {
+			await Groups.create({ name: 'renameto-system-group', system: 0 });
+			await assert.rejects(
+				Groups.update('renameto-system-group', { name: 'administrators' }),
+				{ message: '[[error:invalid-group-name]]' }
+			);
 		});
 
 		it('should fail to rename if group name is invalid', async () => {
