@@ -1,7 +1,7 @@
 'use strict';
 
-const user = require('../../user');
 const api = require('../../api');
+const flags = require('../../flags');
 const helpers = require('../helpers');
 
 const Flags = module.exports;
@@ -9,7 +9,8 @@ const Flags = module.exports;
 Flags.create = async (req, res) => {
 	const { type, id, reason, notifyRemote, roomId } = req.body;
 	const flagObj = await api.flags.create(req, { type, id, reason, notifyRemote, roomId });
-	helpers.formatApiResponse(200, res, await user.isPrivileged(req.uid) ? flagObj : undefined);
+	const canView = await flags.canView(flagObj.flagId, req.uid);
+	helpers.formatApiResponse(200, res, canView ? flagObj : undefined);
 };
 
 Flags.get = async (req, res) => {
