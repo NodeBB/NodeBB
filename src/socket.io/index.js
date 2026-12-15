@@ -200,7 +200,7 @@ async function onMessage(socket, payload) {
 			socket.previousEvents.shift();
 		}
 
-		if (!event.startsWith('admin.') && ratelimit.isFlooding(socket)) {
+		if (await ratelimit.isFlooding(socket)) {
 			winston.warn(`[socket.io] Too many emits! Disconnecting uid : ${socket.uid}. Events : ${socket.previousEvents}`);
 			return socket.disconnect();
 		}
