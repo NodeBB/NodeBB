@@ -229,7 +229,18 @@ describe('socket.io', () => {
 
 	it('should push unread notifications/chats on reconnect', async () => {
 		const socketMeta = require('../src/socket.io/meta');
-		await socketMeta.reconnected({ uid: 1 }, {});
+		const res = await socketMeta.reconnected({ uid: 1 }, {});
+		assert.strictEqual(res['cache-buster'], meta.config['cache-buster']);
+		// Hostname must not be disclosed to clients; an opaque instance token is sent instead
+		assert.strictEqual(res.hostname, meta.instanceToken());
+		assert.notStrictEqual(res.hostname, require('os').hostname());
+	});
+
+	it('should return a deterministic, non-reversible instance token', () => {
+		const token = meta.instanceToken();
+		assert.strictEqual(token.length, 64); // hex-encoded SHA-256 digest
+		assert.strictEqual(token, meta.instanceToken());
+		assert.notStrictEqual(token, require('os').hostname());
 	});
 
 

@@ -1,6 +1,5 @@
 'use strict';
 
-const os = require('os');
 const nconf = require('nconf');
 const winston = require('winston');
 const util = require('util');
@@ -153,7 +152,7 @@ async function onConnect(socket) {
 
 	socket.join(`sess_${socket.request.signedCookies[nconf.get('sessionKey')]}`);
 	socket.emit('checkSession', socket.uid);
-	socket.emit('setHostname', os.hostname());
+	socket.emit('setHostname', require('../meta').instanceToken());
 	plugins.hooks.fire('action:sockets.connect', { socket: socket });
 }
 

@@ -2,6 +2,7 @@
 
 const winston = require('winston');
 const os = require('os');
+const crypto = require('crypto');
 const nconf = require('nconf');
 
 const pubsub = require('../pubsub');
@@ -24,6 +25,11 @@ Meta.secret = require('./secret');
 Meta.templates = require('./templates');
 Meta.blacklist = require('./blacklist');
 Meta.languages = require('./languages');
+
+// in places where a hostname would normally be used, we use a stable hash instead.
+Meta.instanceToken = function instanceToken() {
+	return crypto.createHmac('sha256', String(nconf.get('secret'))).update(os.hostname()).digest('hex');
+};
 
 const user = require('../user');
 const groups = require('../groups');

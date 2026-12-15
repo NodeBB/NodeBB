@@ -1,7 +1,5 @@
 'use strict';
 
-const os = require('os');
-
 const user = require('../user');
 const meta = require('../meta');
 const topics = require('../topics');
@@ -21,7 +19,7 @@ SocketMeta.reconnected = async function (socket) {
 	}
 	return {
 		'cache-buster': meta.config['cache-buster'],
-		hostname: os.hostname(),
+		hostname: meta.instanceToken(),
 	};
 };
 
