@@ -8,8 +8,7 @@ define('forum/account/edit', [
 	'hooks',
 	'modals',
 	'alerts',
-	'admin/modules/change-email',
-], function (header, picture, translator, api, hooks, modals, alerts, changeEmail) {
+], function (header, picture, translator, api, hooks, modals, alerts) {
 	const AccountEdit = {};
 
 	AccountEdit.init = function () {
@@ -23,25 +22,10 @@ define('forum/account/edit', [
 
 		handleAccountDelete();
 		handleEmailConfirm();
+		initEmails();
 		updateSignature();
 		updateAboutMe();
 		handleGroupControls();
-
-		if (!ajaxify.data.isSelf && ajaxify.data.canEdit) {
-			$(`a[href="${config.relative_path}/user/${ajaxify.data.userslug}/edit/email"]`).on('click', () => {
-				api.post(`/users/reauth/verify`).then(() => {
-					changeEmail.init({
-						uid: ajaxify.data.uid,
-						email: ajaxify.data.email,
-						onSuccess: function (newEmail) {
-							ajaxify.data.email = newEmail;
-							alerts.success('[[user:email-updated]]');
-						},
-					});
-				}).catch(alerts.error);
-				return false;
-			});
-		}
 	};
 
 	function updateProfile() {
@@ -140,6 +124,89 @@ define('forum/account/edit', [
 				}
 				alerts.success('[[notifications:email-confirm-sent]]');
 			});
+		});
+	}
+
+	function initEmails() {
+		const $container = $('[component="account/emails"]');
+		if (!$container.length) {
+			return;
+		}
+
+		let emails = [];
+		let primaryEmail = ajaxify.data.email || '';
+
+		translator.translateKeys([
+			'[[user:email-primary]]',
+			'[[user:make-primary]]',
+			'[[user:remove-email]]',
+		]).then(([primaryLabel, makePrimaryLabel, removeLabel]) => {
+			function renderList() {
+				const rest = emails.filter((email) => email !== primaryEmail);
+				const primaries = emails.filter((email) => email === primaryEmail);
+				const rows = [...primaries, ...rest].map((email) => {
+					const isPrimary = email === primaryEmail;
+					const escapedEmail = utils.escapeHTML(email);
+					const indicator = isPrimary ? ` <i class="fa-solid fa-star text-warning" title="${utils.escapeHTML(primaryLabel)}" aria-label="${utils.escapeHTML(primaryLabel)}"></i>` : '';
+					const actions = isPrimary ? '' : `<div class="btn-group" role="group"><button type="button" data-action="make-primary" data-email="${escapedEmail}" class="btn btn-sm btn-outline-secondary" title="${utils.escapeHTML(makePrimaryLabel)}" aria-label="${utils.escapeHTML(makePrimaryLabel)}"><i class="fa-regular fa-star"></i></button><button type="button" data-action="remove-email" data-email="${escapedEmail}" class="btn btn-sm btn-outline-danger" title="${utils.escapeHTML(removeLabel)}" aria-label="${utils.escapeHTML(removeLabel)}"><i class="fa-solid fa-trash"></i></button></div>`;
+					return `<li class="list-group-item email-row d-flex justify-content-between align-items-center"><span>${escapedEmail}${indicator}</span><span>${actions}</span></li>`;
+				}).join('');
+				const $list = $container.find('[component="account/emails/list"]');
+				$list.children('.email-row').remove();
+				if (rows) {
+					$list.children('[component="account/emails/add-item"]').before(rows);
+				}
+			}
+
+			function load() {
+				api.get(`/users/${ajaxify.data.uid}/emails`).then((data) => {
+					emails = data.emails || [];
+					renderList();
+				}).catch(alerts.error);
+			}
+
+			async function runAction(fn, successMessage) {
+				try {
+					await api.post('/users/reauth/verify');
+					await fn();
+					alerts.success(successMessage);
+					load();
+				} catch (err) {
+					alerts.error(err);
+				}
+			}
+
+			$container.on('click', '[data-action="make-primary"]', function () {
+				const email = $(this).attr('data-email');
+				runAction(async () => {
+					await api.put(`/users/${ajaxify.data.uid}/emails/${encodeURIComponent(email)}/primary`);
+					primaryEmail = email;
+				}, '[[user:email-updated]]');
+			});
+
+			$container.on('click', '[data-action="remove-email"]', function () {
+				const email = $(this).attr('data-email');
+				modals.confirm('[[user:remove-email-confirm]]', async (confirmed) => {
+					if (confirmed) {
+						await runAction(() => api.del(`/users/${ajaxify.data.uid}/emails/${encodeURIComponent(email)}`), '[[user:email-removed]]');
+					}
+				});
+			});
+
+			$container.on('submit', 'form[component="account/emails/add"]', function (event) {
+				event.preventDefault();
+				const $form = $(this);
+				const email = $form.find('input').val().trim();
+				if (!email) {
+					return alerts.error('[[error:invalid-email]]');
+				}
+				runAction(async () => {
+					await api.post(`/users/${ajaxify.data.uid}/emails`, { email });
+					$form.find('input').val('');
+				}, '[[notifications:email-confirm-sent]]');
+			});
+
+			load();
 		});
 	}
 
