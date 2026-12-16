@@ -8,6 +8,23 @@ define('forum/topic/postTools', [
 
 	let staleReplyAnyway = false;
 
+	// Post bodies and signatures are user-supplied HTML that is only sanitized, not
+	// generated from templates, so they may legitimately carry `component` and
+	// `data-*` attributes. Delegated action handlers must ignore clicks originating
+	// inside these containers; otherwise a regular user could embed fake controls
+	// (e.g. `component="post/ban-ip"`) in their post to trick an admin or global
+	// moderator into triggering them with a single click.
+	const untrustedContentSelector = '[component="post/content"], [component="post/signature"], .post-signature';
+
+	function onPostClick(container, selector, handler) {
+		container.on('click', selector, function (e) {
+			if ($(this).closest(untrustedContentSelector).length) {
+				return;
+			}
+			return handler.call(this, e);
+		});
+	}
+
 	PostTools.init = function (tid) {
 		staleReplyAnyway = false;
 
@@ -94,47 +111,47 @@ define('forum/topic/postTools', [
 
 		handleSelectionTooltip();
 
-		postContainer.on('click', '[component="post/quote"]', function () {
+		onPostClick(postContainer, '[component="post/quote"]', function () {
 			onQuoteClicked($(this), tid);
 		});
 
-		postContainer.on('click', '[component="post/reply"]', function () {
+		onPostClick(postContainer, '[component="post/reply"]', function () {
 			onReplyClicked($(this), tid);
 		});
 
-		$('.topic').on('click', '[component="topic/reply"]', function (e) {
+		onPostClick($('.topic'), '[component="topic/reply"]', function (e) {
 			e.preventDefault();
 			onReplyClicked($(this), tid);
 		});
 
-		$('.topic').on('click', '[component="topic/reply-as-topic"]', async function () {
+		onPostClick($('.topic'), '[component="topic/reply-as-topic"]', async function () {
 			hooks.fire('action:composer.topic.new', {
 				cid: ajaxify.data.cid,
 				body: await getLinkBackBody(),
 			});
 		});
 
-		postContainer.on('click', '[component="post/bookmark"]', function () {
+		onPostClick(postContainer, '[component="post/bookmark"]', function () {
 			return bookmarkPost($(this), getData($(this), 'data-pid'));
 		});
 
-		postContainer.on('click', '[component="post/upvote"]', function () {
+		onPostClick(postContainer, '[component="post/upvote"]', function () {
 			return votes.toggleVote($(this), '.upvoted', 1);
 		});
 
-		postContainer.on('click', '[component="post/downvote"]', function () {
+		onPostClick(postContainer, '[component="post/downvote"]', function () {
 			return votes.toggleVote($(this), '.downvoted', -1);
 		});
 
-		postContainer.on('click', '[component="post/vote-count"]', function () {
+		onPostClick(postContainer, '[component="post/vote-count"]', function () {
 			votes.showVotes(getData($(this), 'data-pid'));
 		});
 
-		postContainer.on('click', '[component="post/announce-count"]', function () {
+		onPostClick(postContainer, '[component="post/announce-count"]', function () {
 			votes.showAnnouncers(getData($(this), 'data-pid'));
 		});
 
-		postContainer.on('click', '[component="post/flag"]', function () {
+		onPostClick(postContainer, '[component="post/flag"]', function () {
 			const pid = getData($(this), 'data-pid');
 			require(['flags'], function (flags) {
 				flags.showFlagModal({
@@ -144,7 +161,7 @@ define('forum/topic/postTools', [
 			});
 		});
 
-		postContainer.on('click', '[component="post/already-flagged"]', function () {
+		onPostClick(postContainer, '[component="post/already-flagged"]', function () {
 			const flagId = $(this).data('flag-id');
 			require(['flags'], function (flags) {
 				modals.confirm('[[flags:modal-confirm-rescind]]', function (confirm) {
@@ -156,7 +173,7 @@ define('forum/topic/postTools', [
 			});
 		});
 
-		postContainer.on('click', '[component="post/flagUser"]', function () {
+		onPostClick(postContainer, '[component="post/flagUser"]', function () {
 			const uid = getData($(this), 'data-uid');
 			require(['flags'], function (flags) {
 				flags.showFlagModal({
@@ -166,14 +183,14 @@ define('forum/topic/postTools', [
 			});
 		});
 
-		postContainer.on('click', '[component="post/flagResolve"]', function () {
+		onPostClick(postContainer, '[component="post/flagResolve"]', function () {
 			const flagId = $(this).attr('data-flagId');
 			require(['flags'], function (flags) {
 				flags.resolve(flagId);
 			});
 		});
 
-		postContainer.on('click', '[component="post/edit"]', function () {
+		onPostClick(postContainer, '[component="post/edit"]', function () {
 			const btn = $(this);
 
 			const timestamp = parseInt(getData(btn, 'data-timestamp'), 10);
@@ -187,7 +204,7 @@ define('forum/topic/postTools', [
 		});
 
 		if (config.enablePostHistory && ajaxify.data.privileges['posts:history']) {
-			postContainer.on('click', '[component="post/view-history"], [component="post/edit-indicator"]', function () {
+			onPostClick(postContainer, '[component="post/view-history"], [component="post/edit-indicator"]', function () {
 				const btn = $(this);
 				require(['forum/topic/diffs'], function (diffs) {
 					diffs.open(getData(btn, 'data-pid'));
@@ -195,7 +212,7 @@ define('forum/topic/postTools', [
 			});
 		}
 
-		postContainer.on('click', '[component="post/delete"]', function () {
+		onPostClick(postContainer, '[component="post/delete"]', function () {
 			const btn = $(this);
 			const timestamp = parseInt(getData(btn, 'data-timestamp'), 10);
 			const postDeleteDuration = parseInt(ajaxify.data.postDeleteDuration, 10);
@@ -236,46 +253,57 @@ define('forum/topic/postTools', [
 			return true;
 		}
 
-		postContainer.on('click', '[component="post/restore"]', function () {
+		onPostClick(postContainer, '[component="post/restore"]', function () {
 			togglePostDelete($(this));
 		});
 
-		postContainer.on('click', '[component="post/purge"]', function () {
+		onPostClick(postContainer, '[component="post/purge"]', function () {
 			purgePost($(this));
 		});
 
-		postContainer.on('click', '[component="post/move"]', function () {
+		onPostClick(postContainer, '[component="post/move"]', function () {
 			const btn = $(this);
 			require(['forum/topic/move-post'], function (movePost) {
 				movePost.init(btn.parents('[data-pid]'));
 			});
 		});
 
-		postContainer.on('click', '[component="post/change-owner"]', function () {
+		onPostClick(postContainer, '[component="post/change-owner"]', function () {
 			const btn = $(this);
 			require(['forum/topic/change-owner'], function (changeOwner) {
 				changeOwner.init(btn.parents('[data-pid]'));
 			});
 		});
 
-		postContainer.on('click', '[component="post/manage-editors"]', function () {
+		onPostClick(postContainer, '[component="post/manage-editors"]', function () {
 			const btn = $(this);
 			require(['forum/topic/manage-editors'], function (manageEditors) {
 				manageEditors.init(btn.parents('[data-pid]'));
 			});
 		});
 
-		postContainer.on('click', '[component="post/ban-ip"]', function () {
+		onPostClick(postContainer, '[component="post/ban-ip"]', function () {
 			const ip = $(this).attr('data-ip');
-			socket.emit('blacklist.addRule', ip, function (err) {
-				if (err) {
-					return alerts.error(err);
+			if (!ip) {
+				return;
+			}
+			modals.confirm({
+				title: '[[topic:ban-ip]]',
+				message: `[[topic:ban-ip-confirm, ${utils.escapeHTML(ip)}]]`,
+			}, function (confirm) {
+				if (!confirm) {
+					return;
 				}
-				alerts.success('[[admin/manage/blacklist:ban-ip]]');
+				socket.emit('blacklist.addRule', ip, function (err) {
+					if (err) {
+						return alerts.error(err);
+					}
+					alerts.success('[[ip-blacklist:ip-banned]]');
+				});
 			});
 		});
 
-		postContainer.on('click', '[component="post/chat"]', function () {
+		onPostClick(postContainer, '[component="post/chat"]', function () {
 			openChat($(this));
 		});
 	}

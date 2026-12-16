@@ -16,6 +16,23 @@ define('forum/topic/threadTools', [
 ], function (components, translator, handleBack, posts, api, hooks, modals, alerts, bootstrap, helpers, Benchpress) {
 	const ThreadTools = {};
 
+	// Post bodies and signatures are user-supplied HTML that is only sanitized, not
+	// generated from templates, so they may legitimately carry `component` and
+	// `data-*` attributes. Delegated action handlers must ignore clicks originating
+	// inside these containers; otherwise a regular user could embed fake controls
+	// (e.g. `component="topic/lock"`) in their post to trick an admin or global
+	// moderator into triggering them with a single click.
+	const untrustedContentSelector = '[component="post/content"], [component="post/signature"], .post-signature';
+
+	function onTopicClick(container, selector, handler) {
+		container.on('click', selector, function (e) {
+			if ($(this).closest(untrustedContentSelector).length) {
+				return;
+			}
+			return handler.call(this, e);
+		});
+	}
+
 	ThreadTools.init = function (tid, topicContainer) {
 		renderMenu(topicContainer);
 
@@ -27,42 +44,42 @@ define('forum/topic/threadTools', [
 		ThreadTools.observeTopicLabels($('[component="topic/labels"]'));
 
 		// function topicCommand(method, path, command, onComplete) {
-		topicContainer.on('click', '[component="topic/delete"]', function () {
+		onTopicClick(topicContainer, '[component="topic/delete"]', function () {
 			topicCommand('del', '/state', 'delete');
 			return false;
 		});
 
-		topicContainer.on('click', '[component="topic/restore"]', function () {
+		onTopicClick(topicContainer, '[component="topic/restore"]', function () {
 			topicCommand('put', '/state', 'restore');
 			return false;
 		});
 
-		topicContainer.on('click', '[component="topic/purge"]', function () {
+		onTopicClick(topicContainer, '[component="topic/purge"]', function () {
 			topicCommand('del', '', 'purge');
 			return false;
 		});
 
-		topicContainer.on('click', '[component="topic/lock"]', function () {
+		onTopicClick(topicContainer, '[component="topic/lock"]', function () {
 			topicCommand('put', '/lock', 'lock');
 			return false;
 		});
 
-		topicContainer.on('click', '[component="topic/unlock"]', function () {
+		onTopicClick(topicContainer, '[component="topic/unlock"]', function () {
 			topicCommand('del', '/lock', 'unlock');
 			return false;
 		});
 
-		topicContainer.on('click', '[component="topic/pin"]', function () {
+		onTopicClick(topicContainer, '[component="topic/pin"]', function () {
 			topicCommand('put', '/pin', 'pin');
 			return false;
 		});
 
-		topicContainer.on('click', '[component="topic/unpin"]', function () {
+		onTopicClick(topicContainer, '[component="topic/unpin"]', function () {
 			topicCommand('del', '/pin', 'unpin');
 			return false;
 		});
 
-		topicContainer.on('click', '[component="topic/mark-unread"]', function () {
+		onTopicClick(topicContainer, '[component="topic/mark-unread"]', function () {
 			topicCommand('del', '/read', undefined, () => {
 				if (app.previousUrl && !app.previousUrl.match('^/topic')) {
 					ajaxify.go(app.previousUrl, function () {
@@ -76,7 +93,7 @@ define('forum/topic/threadTools', [
 			});
 		});
 
-		topicContainer.on('click', '[component="topic/mark-unread-for-all"]', function () {
+		onTopicClick(topicContainer, '[component="topic/mark-unread-for-all"]', function () {
 			const btn = $(this);
 			topicCommand('put', '/bump', undefined, () => {
 				alerts.success('[[topic:markAsUnreadForAll.success]]');
@@ -84,7 +101,7 @@ define('forum/topic/threadTools', [
 			});
 		});
 
-		topicContainer.on('click', '[component="topic/event/delete"]', function () {
+		onTopicClick(topicContainer, '[component="topic/event/delete"]', function () {
 			const eventId = $(this).attr('data-topic-event-id');
 			const eventEl = $(this).parents('[data-topic-event-id]');
 			modals.confirm('[[topic:delete-event-confirm]]', (ok) => {
@@ -110,32 +127,32 @@ define('forum/topic/threadTools', [
 			});
 		});
 
-		topicContainer.on('click', '[component="topic/move"]', function () {
+		onTopicClick(topicContainer, '[component="topic/move"]', function () {
 			require(['forum/topic/move'], function (move) {
 				move.init([tid], ajaxify.data.cid);
 			});
 			return false;
 		});
 
-		topicContainer.on('click', '[component="topic/crosspost"]', () => {
+		onTopicClick(topicContainer, '[component="topic/crosspost"]', () => {
 			require(['forum/topic/crosspost'], (crosspost) => {
 				crosspost.init(tid, ajaxify.data.cid);
 			});
 		});
 
-		topicContainer.on('click', '[component="topic/delete/posts"]', function () {
+		onTopicClick(topicContainer, '[component="topic/delete/posts"]', function () {
 			require(['forum/topic/delete-posts'], function (deletePosts) {
 				deletePosts.init();
 			});
 		});
 
-		topicContainer.on('click', '[component="topic/fork"]', function () {
+		onTopicClick(topicContainer, '[component="topic/fork"]', function () {
 			require(['forum/topic/fork'], function (fork) {
 				fork.init();
 			});
 		});
 
-		topicContainer.on('click', '[component="topic/merge"]', function () {
+		onTopicClick(topicContainer, '[component="topic/merge"]', function () {
 			require(['forum/topic/merge'], function (merge) {
 				merge.init(function () {
 					merge.addTopic(ajaxify.data.tid);
@@ -143,25 +160,25 @@ define('forum/topic/threadTools', [
 			});
 		});
 
-		topicContainer.on('click', '[component="topic/tag"]', function () {
+		onTopicClick(topicContainer, '[component="topic/tag"]', function () {
 			require(['forum/topic/tag'], function (tag) {
 				tag.init([ajaxify.data], ajaxify.data.tagWhitelist);
 			});
 		});
 
-		topicContainer.on('click', '[component="topic/move-posts"]', function () {
+		onTopicClick(topicContainer, '[component="topic/move-posts"]', function () {
 			require(['forum/topic/move-post'], function (movePosts) {
 				movePosts.init();
 			});
 		});
 
-		topicContainer.on('click', '[component="topic/following"]', function () {
+		onTopicClick(topicContainer, '[component="topic/following"]', function () {
 			changeWatching('follow');
 		});
-		topicContainer.on('click', '[component="topic/not-following"]', function () {
+		onTopicClick(topicContainer, '[component="topic/not-following"]', function () {
 			changeWatching('follow', 0);
 		});
-		topicContainer.on('click', '[component="topic/ignoring"]', function () {
+		onTopicClick(topicContainer, '[component="topic/ignoring"]', function () {
 			changeWatching('ignore');
 		});
 
