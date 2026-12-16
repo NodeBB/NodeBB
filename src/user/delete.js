@@ -17,6 +17,7 @@ const batch = require('../batch');
 const utils = require('../utils');
 
 module.exports = function (User) {
+	const { normalize } = User.email;
 	const deletesInProgress = {};
 
 	User.delete = async (callerUid, uid) => {
@@ -146,9 +147,14 @@ module.exports = function (User) {
 			['userslug:uid', userData.userslug],
 			['fullname:uid', userData.fullname],
 		];
+		const emailMappings = isLocal ? await db.getSortedSetRangeByScore('email:uid', 0, -1, uid, uid) : [];
+		const emailSet = new Set(emailMappings.map(normalize));
 		if (userData.email) {
-			bulkRemove.push(['email:uid', userData.email.toLowerCase()]);
-			bulkRemove.push(['email:sorted', `${userData.email.toLowerCase()}:${uid}`]);
+			emailSet.add(normalize(userData.email));
+		}
+		for (const email of emailSet) {
+			bulkRemove.push(['email:uid', email]);
+			bulkRemove.push(['email:sorted', `${email}:${uid}`]);
 		}
 
 		if (userData.fullname) {

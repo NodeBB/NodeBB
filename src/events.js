@@ -54,6 +54,7 @@ events.types = [
 	'password-change',
 	'email-confirmation-sent',
 	'email-change',
+	'email-added',
 	'username-change',
 	'ip-blacklist-save',
 	'ip-blacklist-addRule',

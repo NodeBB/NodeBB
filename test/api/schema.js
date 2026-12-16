@@ -198,6 +198,19 @@ async function setupData() {
 
 	mocks.get['/api/confirm/{code}'][0].example = await db.get(`confirm:byUid:${emailConfirmationUid}`);
 
+	// Multi-email fixture for PUT/DELETE /users/{uid}/emails routes
+	const multiEmailUid = await user.create({ username: 'multimail', password: '123456', email: 'multi@example.org' }, { emailVerification: 'verify' });
+	await user.email.addConfirmedEmail(multiEmailUid, 'secondary@example.org', multiEmailUid);
+
+	mocks.put['/users/{uid}/emails/{email}/primary'] = [
+		{ in: 'path', name: 'uid', example: multiEmailUid },
+		{ in: 'path', name: 'email', example: 'multi@example.org' },
+	];
+	mocks.delete['/users/{uid}/emails/{email}'] = [
+		{ in: 'path', name: 'uid', example: multiEmailUid },
+		{ in: 'path', name: 'email', example: 'secondary@example.org' },
+	];
+
 	for (let x = 0; x < 4; x++) {
 		await user.create({ username: 'deleteme', password: '123456' }); // for testing of DELETE /users (uids 5, 6) and DELETE /user/:uid/account (uid 7)
 	}

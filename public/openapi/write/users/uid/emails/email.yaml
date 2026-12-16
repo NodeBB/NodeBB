@@ -23,3 +23,35 @@ get:
   responses:
     '204':
       description: user's email data successfully retrieved
+delete:
+  tags:
+    - users
+  summary: remove an email from a user account
+  description: |
+    This operation removes one of the user's email addresses. The primary address cannot be removed until another address has been designated as primary, and the last remaining address cannot be removed while the `requireEmailAddress` setting is enabled.
+
+    This route is only accessible to administrators with the `admin:users` privilege (or superadmins), or to the user themselves.
+  parameters:
+    - in: path
+      required: true
+      name: uid
+      schema:
+        type: number
+      description: A valid user id
+      example: 1
+    - in: path
+      required: true
+      name: email
+      schema:
+        type: string
+      description: An email address of the account to remove
+      example: test@example.org
+  responses:
+    '204':
+      description: email successfully removed from user account
+    '400':
+      description: error occured (aka primary email, last required email, or unknown email)
+    "401":
+      $ref: ../../../../components/responses/401.yaml#/401
+    "403":
+      $ref: ../../../../components/responses/403.yaml#/403

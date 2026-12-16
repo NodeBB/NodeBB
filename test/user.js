@@ -2691,6 +2691,183 @@ describe('User', () => {
 		});
 	});
 
+	describe('multiple emails', () => {
+		it('should confirm a secondary email without replacing the primary', async () => {
+			const uid = await User.create({ username: 'multi-primary', email: 'primary-multi@example.com' }, { emailVerification: 'verify' });
+
+			assert.strictEqual(await db.isSortedSetMember('email:uid', 'primary-multi@example.com'), true);
+
+			const code = await User.email.sendValidationEmail(uid, { email: 'secondary-multi@example.com', mode: 'secondary', force: 1 });
+			await User.email.confirmByCode(code);
+
+			const emails = await db.getSortedSetRangeByScore('email:uid', 0, -1, uid, uid);
+			assert.ok(emails.includes('primary-multi@example.com'));
+			assert.ok(emails.includes('secondary-multi@example.com'));
+			assert.strictEqual(await User.getUserField(uid, 'email'), 'primary-multi@example.com');
+			assert.strictEqual(parseInt(await db.getObjectField(`user:${uid}`, 'email:confirmed'), 10), 1);
+		});
+
+		it('should auto-promote a confirmed secondary when no primary is confirmed', async () => {
+			const uid = await User.create({ username: 'multi-promote', email: 'unconfirmed-multi@example.com' });
+			await User.email.addConfirmedEmail(uid, 'promoted-multi@example.com', uid);
+
+			assert.strictEqual(await User.getUserField(uid, 'email'), 'promoted-multi@example.com');
+			assert.strictEqual(parseInt(await db.getObjectField(`user:${uid}`, 'email:confirmed'), 10), 1);
+			assert.ok(await db.isSortedSetMember('email:uid', 'promoted-multi@example.com'));
+			assert.strictEqual(await groups.isMember(uid, 'verified-users'), true);
+		});
+
+		it('should enforce the email limit', async () => {
+			const uid = await User.create({ username: 'multi-limit' });
+			await User.email.addConfirmedEmail(uid, 'limit1@example.com', uid); // promotes to primary (no confirmed primary yet)
+			for (let i = 2; i <= User.email.MAX_EMAILS; i++) {
+				await User.email.addConfirmedEmail(uid, `limit${i}@example.com`, uid);
+			}
+			const emails = await db.getSortedSetRangeByScore('email:uid', 0, -1, uid, uid);
+			assert.strictEqual(emails.length, User.email.MAX_EMAILS);
+			await assert.rejects(
+				User.email.addConfirmedEmail(uid, 'limit6@example.com', uid),
+				/error:email-limit-reached/
+			);
+		});
+
+		it('should designate a new primary via setPrimary', async () => {
+			const uid = await User.create({ username: 'multi-setprimary', email: 'sp-one@example.com' }, { emailVerification: 'verify' });
+			await User.email.addConfirmedEmail(uid, 'sp-two@example.com', uid);
+
+			await User.email.setPrimary(uid, 'sp-two@example.com', uid);
+
+			assert.strictEqual(await User.getUserField(uid, 'email'), 'sp-two@example.com');
+			assert.strictEqual(parseInt(await db.getObjectField(`user:${uid}`, 'email:confirmed'), 10), 1);
+			const history = await db.getSortedSetRange(`user:${uid}:emails`, 0, -1);
+			assert.ok(history.some(entry => entry.startsWith('sp-two@example.com:')));
+		});
+
+		it('should preserve secondary emails when the primary is changed', async () => {
+			const uid = await User.create({ username: 'multi-keep', email: 'keep-old@example.com' }, { emailVerification: 'verify' });
+			await User.email.addConfirmedEmail(uid, 'keep-secondary@example.com', uid);
+
+			const code = await User.email.sendValidationEmail(uid, { email: 'keep-new@example.com', force: 1 });
+			await User.email.confirmByCode(code);
+
+			const emails = await db.getSortedSetRangeByScore('email:uid', 0, -1, uid, uid);
+			assert.ok(!emails.includes('keep-old@example.com'));
+			assert.ok(emails.includes('keep-secondary@example.com'));
+			assert.ok(emails.includes('keep-new@example.com'));
+			assert.strictEqual(await User.getUserField(uid, 'email'), 'keep-new@example.com');
+		});
+
+		it('should keep a pending secondary confirmation when the primary confirmation completes', async () => {
+			const uid = await User.create({ username: 'multi-concurrent', email: 'conc-primary@example.com' }, { emailVerification: 'verify' });
+
+			const primaryCode = await User.email.sendValidationEmail(uid, { email: 'conc-newprimary@example.com', force: 1 });
+			const secondaryCode = await User.email.sendValidationEmail(uid, { email: 'conc-secondary@example.com', mode: 'secondary', force: 1 });
+
+			assert.strictEqual(await User.email.isValidationPending(uid, 'conc-newprimary@example.com'), true);
+			assert.strictEqual(await User.email.isValidationPending(uid, 'conc-secondary@example.com'), true);
+
+			await User.email.confirmByCode(primaryCode);
+
+			// the secondary confirmation must survive the primary confirmation
+			assert.strictEqual(await User.email.isValidationPending(uid, 'conc-secondary@example.com'), true);
+			await User.email.confirmByCode(secondaryCode);
+
+			const emails = await db.getSortedSetRangeByScore('email:uid', 0, -1, uid, uid);
+			assert.ok(emails.includes('conc-newprimary@example.com'));
+			assert.ok(emails.includes('conc-secondary@example.com'));
+		});
+
+		it('should not clobber secondary mappings on confirmByUid', async () => {
+			const uid = await User.create({ username: 'multi-clobber', email: 'clobber-primary@example.com' }, { emailVerification: 'verify' });
+			await User.email.addConfirmedEmail(uid, 'clobber-secondary@example.com', uid);
+
+			await User.email.confirmByUid(uid);
+
+			const emails = await db.getSortedSetRangeByScore('email:uid', 0, -1, uid, uid);
+			assert.ok(emails.includes('clobber-primary@example.com'));
+			assert.ok(emails.includes('clobber-secondary@example.com'));
+		});
+
+		it('should transfer a contested primary without clobbering the old owner\'s other emails', async () => {
+			const uidB = await User.create({ username: 'transfer-old', email: 'transfer-old@example.com' }, { emailVerification: 'verify' });
+			await User.email.addConfirmedEmail(uidB, 'transfer-secondary@example.com', uidB);
+			const uidA = await User.create({ username: 'transfer-new', email: 'transfer-new@example.com' }, { emailVerification: 'verify' });
+
+			// uidA confirms an address currently confirmed on uidB (primary mode)
+			const code = await User.email.sendValidationEmail(uidA, { email: 'transfer-old@example.com', force: true });
+			await User.email.confirmByCode(code);
+
+			const emailsA = await db.getSortedSetRangeByScore('email:uid', 0, -1, uidA, uidA);
+			assert.ok(emailsA.includes('transfer-old@example.com'));
+			assert(!emailsA.includes('transfer-new@example.com'));
+			assert.strictEqual(await User.getUserField(uidA, 'email'), 'transfer-old@example.com');
+
+			// old owner keeps its other address, promoted to primary
+			const emailsB = await db.getSortedSetRangeByScore('email:uid', 0, -1, uidB, uidB);
+			assert(!emailsB.includes('transfer-old@example.com'));
+			assert.ok(emailsB.includes('transfer-secondary@example.com'));
+			assert.strictEqual(await User.getUserField(uidB, 'email'), 'transfer-secondary@example.com');
+			assert.strictEqual(parseInt(await User.getUserField(uidB, 'email:confirmed'), 10), 1);
+			assert(await groups.isMember(uidB, 'verified-users'));
+		});
+
+		it('should remove all mappings when clearing a user email', async () => {
+			const uid = await User.create({ username: 'multi-removeall', email: 'ra-one@example.com' }, { emailVerification: 'verify' });
+			await User.email.addConfirmedEmail(uid, 'ra-two@example.com', uid);
+
+			await User.email.remove(uid);
+
+			assert.strictEqual(await db.sortedSetScore('email:uid', 'ra-one@example.com'), null);
+			assert.strictEqual(await db.sortedSetScore('email:uid', 'ra-two@example.com'), null);
+			assert.strictEqual(await User.getUserField(uid, 'email'), '');
+		});
+
+		it('should add a confirmed secondary via the api without changing primary', async () => {
+			const uid = await User.create({ username: 'multi-api' });
+			const adminUid = await User.create({ username: 'multi-admin' });
+			await groups.join('administrators', adminUid);
+
+			const primary = 'api-primary@example.com';
+			await User.email.addConfirmedEmail(uid, primary, uid); // promotes to primary
+
+			const emails = await apiUser.addEmail({ uid: adminUid }, { uid, email: 'api-secondary@example.com', skipConfirmation: true });
+			assert.ok(emails.includes('api-secondary@example.com'));
+			assert.strictEqual(await User.getUserField(uid, 'email'), primary);
+		});
+
+		it('should send a secondary confirmation for self-add', async () => {
+			const uid = await User.create({ username: 'multi-self', email: 'self-primary@example.com' }, { emailVerification: 'verify' });
+
+			await apiUser.addEmail({ uid }, { uid, email: 'self-secondary@example.com' });
+
+			assert.strictEqual(await User.email.isValidationPending(uid, 'self-secondary@example.com'), true);
+			assert.strictEqual(await db.isSortedSetMember('email:uid', 'self-secondary@example.com'), false);
+		});
+
+		it('should block removing the primary and enforce requireEmailAddress', async () => {
+			const uid = await User.create({ username: 'multi-block' });
+			await User.email.addConfirmedEmail(uid, 'block-only@example.com', uid); // becomes primary
+
+			await assert.rejects(
+				apiUser.removeEmail({ uid }, { uid, email: 'block-only@example.com' }),
+				/error:email-is-primary/
+			);
+
+			meta.config.requireEmailAddress = 1;
+			try {
+				// single mapped email that is not the hash-field primary
+				await User.setUserField(uid, 'email', 'block-other@example.com');
+				await User.setUserField(uid, 'email:confirmed', 0);
+				await assert.rejects(
+					apiUser.removeEmail({ uid }, { uid, email: 'block-only@example.com' }),
+					/error:email-required/
+				);
+			} finally {
+				meta.config.requireEmailAddress = 0;
+			}
+		});
+	});
+
 	describe('user jobs', () => {
 		it('should start user jobs', async () => {
 			await User.startJobs();

@@ -82,6 +82,8 @@ function authenticatedRoutes() {
 	setupApiRoute(router, 'post', '/:uid/emails', [...middlewares, middleware.assert.user, reauthMiddleware], controllers.write.users.addEmail);
 	setupApiRoute(router, 'get', '/:uid/emails/:email', [...middlewares, middleware.assert.user], controllers.write.users.getEmail);
 	setupApiRoute(router, 'post', '/:uid/emails/:email/confirm', [...middlewares, middleware.assert.user], controllers.write.users.confirmEmail);
+	setupApiRoute(router, 'put', '/:uid/emails/:email/primary', [...middlewares, middleware.assert.user, reauthMiddleware], controllers.write.users.setPrimaryEmail);
+	setupApiRoute(router, 'delete', '/:uid/emails/:email', [...middlewares, middleware.assert.user, reauthMiddleware], controllers.write.users.removeEmail);
 
 	setupApiRoute(router, 'head', '/:uid/exports/:type', [...middlewares, middleware.assert.user], controllers.write.users.checkExportByType);
 	setupApiRoute(router, 'get', '/:uid/exports/:type', [...middlewares, middleware.assert.user], controllers.write.users.getExportByType);

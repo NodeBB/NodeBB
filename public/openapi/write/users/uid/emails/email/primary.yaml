@@ -1,0 +1,32 @@
+put:
+  tags:
+    - users
+  summary: designate primary email for user
+  description: |
+    This operation designates one of the user's confirmed email addresses as the primary address. The primary address receives all outbound mail and is displayed as the account's email address.
+
+    The specified address must already be a confirmed address of the account. This route is only accessible to administrators with the `admin:users` privilege (or superadmins), or to the user themselves.
+  parameters:
+    - in: path
+      required: true
+      name: uid
+      schema:
+        type: number
+      description: A valid user id
+      example: 1
+    - in: path
+      required: true
+      name: email
+      schema:
+        type: string
+      description: A confirmed email address of the account
+      example: test@example.org
+  responses:
+    '204':
+      description: primary email successfully designated
+    '400':
+      description: error occured (aka email is not a confirmed address of this user)
+    "401":
+      $ref: '../../../../../components/responses/401.yaml#/401'
+    "403":
+      $ref: '../../../../../components/responses/403.yaml#/403'

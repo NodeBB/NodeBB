@@ -205,6 +205,16 @@ Users.confirmEmail = async (req, res) => {
 	helpers.formatApiResponse(ok ? 200 : 404, res);
 };
 
+Users.setPrimaryEmail = async (req, res) => {
+	await api.users.setPrimaryEmail(req, { ...req.params });
+	helpers.formatApiResponse(204, res);
+};
+
+Users.removeEmail = async (req, res) => {
+	await api.users.removeEmail(req, { ...req.params });
+	helpers.formatApiResponse(204, res);
+};
+
 Users.checkExportByType = async (req, res) => {
 	const stat = await api.users.checkExportByType(req, { ...req.params });
 	const modified = new Date(stat.mtimeMs);
