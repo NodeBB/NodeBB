@@ -71,6 +71,8 @@
 	"user-too-new": "{count, plural, one {Sorry, you are required to wait {count} second before making your first post} other {Sorry, you are required to wait {count} seconds before making your first post}}",
 	"blacklisted-ip": "Sorry, uw IP-adres is verbannen uit deze community. Als u meent dat dit onterecht is, neem dan contact op met een beheerder.",
 	"cant-blacklist-self-ip": "You can't blacklist your own IP",
+	"invalid-rule": "Invalid IP blacklist rule",
+	"blacklist-rule-too-broad": "That IP range is too broad to blacklist. Use the IP blacklist settings page to ban a wide range.",
 	"ban-expiry-missing": "Geef een einddatum op voor deze ban.",
 
 	"no-category": "Categorie bestaat niet",

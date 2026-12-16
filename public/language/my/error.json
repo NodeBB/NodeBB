@@ -71,6 +71,8 @@
 	"user-too-new": "{count, plural, one {Sorry, you are required to wait {count} second before making your first post} other {Sorry, you are required to wait {count} seconds before making your first post}}",
 	"blacklisted-ip": "တောင်းပန်ပါသည်၊ သင်၏ IP လိပ်စာကို ဤအသိုင်းအဝိုင်းမှ တားမြစ်ထားပါသည်။ မှားယွင်းမှုဖြစ်သည်ဟု ယူဆပါက စီမံခန့်ခွဲသူထံ ဆက်သွယ်ပါ။",
 	"cant-blacklist-self-ip": "သင်၏ ကိုယ်ပိုင် IP ကို ပိတ်ပင်၍ မရပါ",
+	"invalid-rule": "Invalid IP blacklist rule",
+	"blacklist-rule-too-broad": "That IP range is too broad to blacklist. Use the IP blacklist settings page to ban a wide range.",
 	"ban-expiry-missing": "ဤတားမြစ်ချက်အတွက် ကုန်ဆုံးမည့်ရက်ကို ထည့်ပါ",
 
 	"no-category": "ကဏ္ဍမရှိသေးပါ",

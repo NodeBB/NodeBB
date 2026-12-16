@@ -71,6 +71,8 @@
 	"user-too-new": "{count, plural, one {Sorry, you are required to wait {count} second before making your first post} other {Sorry, you are required to wait {count} seconds before making your first post}}",
 	"blacklisted-ip": "Ներողություն, ձեր IP հասցեն արգելվել է այս համայնքում: Եթե կարծում եք, որ սա սխալ է, դիմեք ադմինիստրատորին:",
 	"cant-blacklist-self-ip": "Դուք չեք կարող սև ցուցակում ներառել ձեր սեփական IP-ն",
+	"invalid-rule": "Invalid IP blacklist rule",
+	"blacklist-rule-too-broad": "That IP range is too broad to blacklist. Use the IP blacklist settings page to ban a wide range.",
 	"ban-expiry-missing": "Խնդրում ենք նշել այս արգելքի ավարտի ամսաթիվը",
 
 	"no-category": "Կատեգորիա գոյություն չունի",

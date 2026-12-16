@@ -71,6 +71,8 @@
 	"user-too-new": "{count, plural, one {Sorry, you are required to wait {count} second before making your first post} other {Sorry, you are required to wait {count} seconds before making your first post}}",
 	"blacklisted-ip": "Üzr istəyirik, sizin IP ünvanınız bu saytda qadağan edilib. Əgər bunun səhv olduğunu düşünürsünüzsə, lütfən, administratorla əlaqə saxlayın.",
 	"cant-blacklist-self-ip": "Siz öz IP-ni qara siyahıya sala bilməzsiniz",
+	"invalid-rule": "Invalid IP blacklist rule",
+	"blacklist-rule-too-broad": "That IP range is too broad to blacklist. Use the IP blacklist settings page to ban a wide range.",
 	"ban-expiry-missing": "Zəhmət olmasa, bu qadağanın bitmə tarixini qeyd edin",
 
 	"no-category": "Kateqoriya mövcud deyil",

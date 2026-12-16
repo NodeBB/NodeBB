@@ -42,6 +42,7 @@
     "copy-code": "Zkopírovat kód",
     "copy-ip": "Kopírovat IP",
     "ban-ip": "Zakázat IP",
+    "ban-ip-confirm": "Add %1 to the IP blacklist? All future requests from this address will be blocked.",
     "view-history": "Upravit historii",
     "wrote-ago": "napsal <a href=\"%1\" class=\"timeago text-muted\" title=\"%2\"></a>",
     "wrote-on": "napsal na <a href=\"%1\" class=\"timeago text-muted\" title=\"%2\"></a>",

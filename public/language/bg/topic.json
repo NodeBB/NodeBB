@@ -42,6 +42,7 @@
     "copy-code": "Копиране на кода",
     "copy-ip": "Копиране на IP адреса",
     "ban-ip": "Блокиране на IP адреса",
+    "ban-ip-confirm": "Add %1 to the IP blacklist? All future requests from this address will be blocked.",
     "view-history": "История на редакциите",
     "wrote-ago": "писа <a href=\"%1\" class=\"timeago text-muted\" title=\"%2\"></a>",
     "wrote-on": "писа на <a href=\"%1\" class=\"timeago text-muted\" title=\"%2\"></a>",

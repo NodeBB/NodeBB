@@ -71,6 +71,8 @@
 	"user-too-new": "{count, plural, one {Перед первым сообщением нужно подождать {count} секунду} few {Перед первым сообщением нужно подождать {count} секунды} many {Перед первым сообщением нужно подождать {count} секунд} other {Перед первым сообщением нужно подождать {count} секунды}}",
 	"blacklisted-ip": "Извините, ваш IP адрес был заблокирован этим сообществом. Если вы считаете, что это ошибка, пожалуйста, свяжитесь с администратором.",
 	"cant-blacklist-self-ip": "Нельзя заблокировать собственный IP-адрес",
+	"invalid-rule": "Invalid IP blacklist rule",
+	"blacklist-rule-too-broad": "That IP range is too broad to blacklist. Use the IP blacklist settings page to ban a wide range.",
 	"ban-expiry-missing": "Пожалуйста, укажите дату окончания этой блокировки",
 
 	"no-category": "Такой категории не существует",

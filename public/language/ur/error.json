@@ -71,6 +71,8 @@
 	"user-too-new": "{count, plural, one {Sorry, you are required to wait {count} second before making your first post} other {Sorry, you are required to wait {count} seconds before making your first post}}",
 	"blacklisted-ip": "معذرت، لیکن آپ کا IP ایڈریس اس کمیونٹی میں استعمال کے لیے ممنوع ہے۔ اگر آپ کو لگتا ہے کہ یہ غلطی ہے، تو براہ کرم ایڈمنسٹریٹر سے رابطہ کریں۔",
 	"cant-blacklist-self-ip": "آپ اپنا IP ایڈریس بلیک لسٹ میں شامل نہیں کر سکتے",
+	"invalid-rule": "Invalid IP blacklist rule",
+	"blacklist-rule-too-broad": "That IP range is too broad to blacklist. Use the IP blacklist settings page to ban a wide range.",
 	"ban-expiry-missing": "براہ کرم اس پابندی کے لیے اختتامی تاریخ متعین کریں",
 
 	"no-category": "زمرہ موجود نہیں ہے",

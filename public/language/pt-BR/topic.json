@@ -42,6 +42,7 @@
     "copy-code": "Copiar Código",
     "copy-ip": "Copiar IP",
     "ban-ip": "Banir IP",
+    "ban-ip-confirm": "Add %1 to the IP blacklist? All future requests from this address will be blocked.",
     "view-history": "Histórico de Edição",
     "wrote-ago": "escreveu <a href=\"%1\" class=\"timeago text-muted\" title=\"%2\"></a>",
     "wrote-on": "escreveu em <a href=\"%1\" class=\"timeago text-muted\" title=\"%2\"></a>",

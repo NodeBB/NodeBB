@@ -71,6 +71,8 @@
 	"user-too-new": "{count, plural, one {Beklager, du må vente {count} sekund før du kan skrive ditt første innlegg} other {Beklager, du må vente {count} sekunder før du kan skrive ditt første innlegg}}",
 	"blacklisted-ip": "Beklager, din IP-adresse har blitt utestengt fra dette forumet. Hvis du mener dette er en feil, vennligst kontakt en sideadministrator.",
 	"cant-blacklist-self-ip": "Du kan ikke svarteliste din egen IP",
+	"invalid-rule": "Invalid IP blacklist rule",
+	"blacklist-rule-too-broad": "That IP range is too broad to blacklist. Use the IP blacklist settings page to ban a wide range.",
 	"ban-expiry-missing": "Vennligst oppgi et sluttidspunkt for denne utestengingen.",
 
 	"no-category": "Kategorien eksisterer ikke",

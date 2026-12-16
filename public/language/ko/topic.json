@@ -42,6 +42,7 @@
     "copy-code": "코드 복사",
     "copy-ip": "IP 복사",
     "ban-ip": "IP 차단",
+    "ban-ip-confirm": "Add %1 to the IP blacklist? All future requests from this address will be blocked.",
     "view-history": "편집 기록 보기",
     "wrote-ago": "<a href=\"%1\" class=\"timeago text-muted\" title=\"%2\"></a>에 작성함",
     "wrote-on": "<a href=\"%1\" class=\"timeago text-muted\" title=\"%2\"></a>에 작성함",

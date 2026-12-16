@@ -71,6 +71,8 @@
 	"user-too-new": "{count, plural, other {Xin lỗi, bạn cần đợi {count} giây trước khi đăng bài viết đầu tiên}}",
 	"blacklisted-ip": "Xin lỗi, địa chỉ IP bạn bị cấm khỏi cộng đồng. Nếu bạn cảm thấy dây là do lỗi, hãy liên lạc với quản trị viên.",
 	"cant-blacklist-self-ip": "Bạn không thể đưa IP của chính mình vào danh sách đen",
+	"invalid-rule": "Invalid IP blacklist rule",
+	"blacklist-rule-too-broad": "That IP range is too broad to blacklist. Use the IP blacklist settings page to ban a wide range.",
 	"ban-expiry-missing": "Vui lòng cung cấp ngày hết lệnh cấm này",
 
 	"no-category": "Chuyên mục không tồn tại",

@@ -71,6 +71,8 @@
 	"user-too-new": "{count, plural, one {Sorry, you are required to wait {count} second before making your first post} other {Sorry, you are required to wait {count} seconds before making your first post}}",
 	"blacklisted-ip": "申し訳ありませんが、あなたのIPアドレスはこのコミュニティで遮断されています。誤りだと思われる場合は、管理者にお問い合わせください。",
 	"cant-blacklist-self-ip": "自分のIPアドレスをブラックリストに追加することはできません",
+	"invalid-rule": "Invalid IP blacklist rule",
+	"blacklist-rule-too-broad": "That IP range is too broad to blacklist. Use the IP blacklist settings page to ban a wide range.",
 	"ban-expiry-missing": "この利用停止の終了日を入力してください。",
 
 	"no-category": "カテゴリは存在しません",

@@ -42,6 +42,7 @@
     "copy-code": "העתקת קוד",
     "copy-ip": "העתקת IP",
     "ban-ip": "הרחקת IP",
+    "ban-ip-confirm": "Add %1 to the IP blacklist? All future requests from this address will be blocked.",
     "view-history": "עריכת היסטוריה",
     "wrote-ago": "כתב <a href=\"%1\" class=\"timeago text-muted\" title=\"%2\"></a>",
     "wrote-on": "כתב ב<a href=\"%1\" class=\"timeago text-muted\" title=\"%2\"></a>",

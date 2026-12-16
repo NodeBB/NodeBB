@@ -42,6 +42,7 @@
     "copy-code": "Kopier kode",
     "copy-ip": "Kopier IP",
     "ban-ip": "Blokker IP",
+    "ban-ip-confirm": "Add %1 to the IP blacklist? All future requests from this address will be blocked.",
     "view-history": "Redigeringshistorikk",
     "wrote-ago": "skreiv <a href=\"%1\" class=\"timeago text-muted\" title=\"%2\"></a>",
     "wrote-on": "skreiv den <a href=\"%1\" class=\"timeago text-muted\" title=\"%2\"></a>",

@@ -71,6 +71,8 @@
 	"user-too-new": "{count, plural, one {Sorry, you are required to wait {count} second before making your first post} other {Sorry, you are required to wait {count} seconds before making your first post}}",
 	"blacklisted-ip": "커뮤니티에 대한 IP 주소가 차단되었습니다. 이 문제가 오류라고 생각하면 관리자에게 문의하세요.",
 	"cant-blacklist-self-ip": "자신의 IP를 차단할 수 없습니다",
+	"invalid-rule": "Invalid IP blacklist rule",
+	"blacklist-rule-too-broad": "That IP range is too broad to blacklist. Use the IP blacklist settings page to ban a wide range.",
 	"ban-expiry-missing": "이 차단에 대한 종료 날짜를 제공하세요",
 
 	"no-category": "카테고리가 존재하지 않습니다",

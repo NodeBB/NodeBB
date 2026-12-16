@@ -71,6 +71,8 @@
 	"user-too-new": "{count, plural, one {Przepraszamy, musisz odczekać {count} sekundę przed utworzeniem pierwszego posta} few {Przepraszamy, musisz odczekać {count} sekundy przed utworzeniem pierwszego posta} many {Przepraszamy, musisz odczekać {count} sekund przed utworzeniem pierwszego posta} other {Przepraszamy, musisz odczekać {count} sekund przed utworzeniem pierwszego posta}}",
 	"blacklisted-ip": "Twój adres IP został zablokowany na tej społeczności. Jeśli uważasz to za błąd, zgłoś to administratorowi.",
 	"cant-blacklist-self-ip": "Nie możesz dodać do czarnej listy własnego adresu IP",
+	"invalid-rule": "Invalid IP blacklist rule",
+	"blacklist-rule-too-broad": "That IP range is too broad to blacklist. Use the IP blacklist settings page to ban a wide range.",
 	"ban-expiry-missing": "Wprowadź datę końca blokady",
 
 	"no-category": "Kategoria nie istnieje",

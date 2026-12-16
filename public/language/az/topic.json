@@ -42,6 +42,7 @@
     "copy-code": "Kodu kopyala",
     "copy-ip": "IP-ni kopyala",
     "ban-ip": "İP-ni qadağan et",
+    "ban-ip-confirm": "Add %1 to the IP blacklist? All future requests from this address will be blocked.",
     "view-history": "Tarixçəni redaktə et",
     "wrote-ago": "yazdı <a href=\"%1\" class=\"timeago text-muted\" title=\"%2\"></a>",
     "wrote-on": "<a href=\"%1\" class=\"timeago text-muted\" title=\"%2\"></a> üzərində yazmışdı",

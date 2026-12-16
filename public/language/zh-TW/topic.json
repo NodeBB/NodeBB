@@ -42,6 +42,7 @@
     "copy-code": "拷貝原始碼",
     "copy-ip": "複製IP",
     "ban-ip": "禁用IP",
+    "ban-ip-confirm": "Add %1 to the IP blacklist? All future requests from this address will be blocked.",
     "view-history": "編輯歷史",
     "wrote-ago": "編寫 <a href=\"%1\" class=\"timeago text-muted\" title=\"%2\"></a>",
     "wrote-on": "寫於 <a href=\"%1\" class=\"timeago text-muted\" title=\"%2\"></a>",

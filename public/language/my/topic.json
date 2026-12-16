@@ -42,6 +42,7 @@
     "copy-code": "ကုဒ် ကူးယူရန်",
     "copy-ip": "IP ကူးယူရန်",
     "ban-ip": "IP ကို ပိတ်ပင်ရန်",
+    "ban-ip-confirm": "Add %1 to the IP blacklist? All future requests from this address will be blocked.",
     "view-history": "တည်းဖြတ်မှု မှတ်တမ်း",
     "wrote-ago": "ရေးသားခဲ့သည် <a href=\"%1\" class=\"timeago text-muted\" title=\"%2\"></a>",
     "wrote-on": "ရေးသားခဲ့သည် <a href=\"%1\" class=\"timeago text-muted\" title=\"%2\"></a>",

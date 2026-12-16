@@ -42,6 +42,7 @@
     "copy-code": "コードをコピー",
     "copy-ip": "IPをコピー",
     "ban-ip": "IPを遮断",
+    "ban-ip-confirm": "Add %1 to the IP blacklist? All future requests from this address will be blocked.",
     "view-history": "編集履歴",
     "wrote-ago": "が投稿 <a href=\"%1\" class=\"timeago text-muted\" title=\"%2\"></a>",
     "wrote-on": "が <a href=\"%1\" class=\"timeago text-muted\" title=\"%2\"></a> に投稿",
