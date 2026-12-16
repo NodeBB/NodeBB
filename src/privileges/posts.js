@@ -159,15 +159,17 @@ privsPosts.canEdit = async function (pid, uid) {
 		return { flag: true };
 	}
 
+	const canEdit = results.isOwner || results.isEditor || results.isGroupEditor;
+
 	if (
-		!isRemote && !results.isMod &&
+		!isRemote && !results.isMod && canEdit &&
 		meta.config.postEditDuration &&
 		(Date.now() - results.postData.timestamp > meta.config.postEditDuration * 1000)
 	) {
 		return { flag: false, message: `[[error:post-edit-duration-expired, ${meta.config.postEditDuration}]]` };
 	}
 	if (
-		!isRemote && !results.isMod &&
+		!isRemote && !results.isMod && canEdit &&
 		meta.config.newbiePostEditDuration > 0 &&
 		meta.config.newbieReputationThreshold > results.userData.reputation &&
 		Date.now() - results.postData.timestamp > meta.config.newbiePostEditDuration * 1000
