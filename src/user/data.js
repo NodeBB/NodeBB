@@ -27,7 +27,9 @@ const intFields = [
 
 // fields only the user themselves or privileged users can see
 const privateFields = [
-	'flags', 'banned:expire', 'email:confirmed', 'mutedUntil', 'mutedReason',
+	'flags', 'email:confirmed',
+	'banned:expire', 'banned_until', 'banned_until_readable',
+	'mutedUntil', 'mutedReason', 'muted_until_readable',
 ];
 
 module.exports = function (User) {
