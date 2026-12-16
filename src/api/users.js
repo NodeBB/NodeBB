@@ -495,7 +495,7 @@ usersAPI.addEmail = async (caller, { email, skipConfirmation, uid }) => {
 		throw new Error('[[error:email-taken]]');
 	}
 
-	if (skipConfirmation && canManage && !isSelf) {
+	if (skipConfirmation && canManage) {
 		await user.email.addConfirmedEmail(uid, normalizedEmail, caller.uid);
 	} else {
 		await user.email.sendValidationEmail(uid, { email: normalizedEmail, mode: 'secondary' });
