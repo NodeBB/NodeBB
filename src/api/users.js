@@ -726,9 +726,9 @@ const exportMetadata = new Map([
 ]);
 
 const prepareExport = async ({ uid, type }) => {
-	const [extension] = exportMetadata.get(type);
-	const filename = `${uid}_${type}.${extension}`;
 	try {
+		const [extension] = exportMetadata.get(type);
+		const filename = `${uid}_${type}.${extension}`;
 		const stat = await fs.stat(path.join(__dirname, '../../build/export', filename));
 		return stat;
 	} catch (e) {
@@ -737,6 +737,9 @@ const prepareExport = async ({ uid, type }) => {
 };
 
 usersAPI.checkExportByType = async (caller, { uid, type }) => {
+	if (!exportMetadata.has(type)) {
+		throw new Error('[[error:invalid-data]]');
+	}
 	if (!await privileges.users.canExportData(caller.uid, uid)) {
 		throw new Error('[[error:no-privileges]]');
 	}
@@ -744,6 +747,9 @@ usersAPI.checkExportByType = async (caller, { uid, type }) => {
 };
 
 usersAPI.getExportByType = async (caller, { uid, type }) => {
+	if (!exportMetadata.has(type)) {
+		throw new Error('[[error:invalid-data]]');
+	}
 	if (!await privileges.users.canExportData(caller.uid, uid)) {
 		throw new Error('[[error:no-privileges]]');
 	}
@@ -759,13 +765,13 @@ usersAPI.getExportByType = async (caller, { uid, type }) => {
 };
 
 usersAPI.generateExport = async (caller, { uid, type }) => {
+	if (!exportMetadata.has(type)) {
+		throw new Error('[[error:invalid-data]]');
+	}
 	if (!await privileges.users.canExportData(caller.uid, uid)) {
 		throw new Error('[[error:no-privileges]]');
 	}
-	const validTypes = ['profile', 'posts', 'uploads'];
-	if (!validTypes.includes(type)) {
-		throw new Error('[[error:invalid-data]]');
-	}
+
 	if (!utils.isNumber(uid) || !(parseInt(uid, 10) > 0)) {
 		throw new Error('[[error:invalid-uid]]');
 	}
