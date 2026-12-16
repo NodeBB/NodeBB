@@ -147,7 +147,7 @@ module.exports = function (User) {
 			['userslug:uid', userData.userslug],
 			['fullname:uid', userData.fullname],
 		];
-		const emailMappings = await db.getSortedSetRangeByScore('email:uid', 0, -1, uid, uid);
+		const emailMappings = isLocal ? await db.getSortedSetRangeByScore('email:uid', 0, -1, uid, uid) : [];
 		const emailSet = new Set(emailMappings.map(normalize));
 		if (userData.email) {
 			emailSet.add(normalize(userData.email));
