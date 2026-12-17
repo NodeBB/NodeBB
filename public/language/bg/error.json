@@ -88,6 +88,7 @@
 	"category-disabled": "Категорията е изключена",
 	"post-deleted": "Публикацията е изтрита",
 	"topic-locked": "Темата е заключена",
+	"post-history-disabled": "Post history is disabled",
 	"post-edit-duration-expired": "{count, plural, one {Можете да редактирате публикациите си до {count} секунда, след като ги пуснете} other {Можете да редактирате публикациите си до {count} секунди, след като ги пуснете}}",
 	"post-edit-duration-expired-minutes": "{count, plural, one {Можете да редактирате публикациите си до {count} минута, след като ги пуснете} other {Можете да редактирате публикациите си до {count} минути, след като ги пуснете}}",
 	"post-edit-duration-expired-minutes-seconds": "Можете да редактирате публикациите си до %1 минута/и и %2 секунда/и, след като ги пуснете",

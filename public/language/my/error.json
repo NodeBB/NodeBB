@@ -88,6 +88,7 @@
 	"category-disabled": "ပိတ်ထားခဲ့သည့် ကဏ္ဍ",
 	"post-deleted": "ပို့စ် ဖျက်လိုက်ပါပြီ",
 	"topic-locked": "အကြောင်းအရာ ပိတ်ခတ်ထားပါသည်",
+	"post-history-disabled": "Post history is disabled",
 	"post-edit-duration-expired": "{count, plural, one {You are only allowed to edit posts for {count} second after posting} other {You are only allowed to edit posts for {count} seconds after posting}}",
 	"post-edit-duration-expired-minutes": "{count, plural, one {You are only allowed to edit posts for {count} minute after posting} other {You are only allowed to edit posts for {count} minutes after posting}}",
 	"post-edit-duration-expired-minutes-seconds": "ပို့စ်တင်ပြီးနောက် (%1) မိနစ် (%2) စက္ကန့်အတွင်းသာ ပို့စ်များကို တည်းဖြတ်ခွင့်ရှိသည်",

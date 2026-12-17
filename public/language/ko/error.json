@@ -88,6 +88,7 @@
 	"category-disabled": "카테고리가 비활성화되었습니다.",
 	"post-deleted": "Post deleted",
 	"topic-locked": "Topic locked",
+	"post-history-disabled": "Post history is disabled",
 	"post-edit-duration-expired": "{count, plural, one {You are only allowed to edit posts for {count} second after posting} other {You are only allowed to edit posts for {count} seconds after posting}}",
 	"post-edit-duration-expired-minutes": "{count, plural, one {You are only allowed to edit posts for {count} minute after posting} other {You are only allowed to edit posts for {count} minutes after posting}}",
 	"post-edit-duration-expired-minutes-seconds": "게시된 후 %1분 %2초 동안에만 게시물을 편집할 수 있습니다",

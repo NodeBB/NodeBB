@@ -88,6 +88,7 @@
 	"category-disabled": "Kateqoriya deaktiv edilib",
 	"post-deleted": "Yazı silindi",
 	"topic-locked": "Mövzu kilidləndi",
+	"post-history-disabled": "Post history is disabled",
 	"post-edit-duration-expired": "{count, plural, one {You are only allowed to edit posts for {count} second after posting} other {You are only allowed to edit posts for {count} seconds after posting}}",
 	"post-edit-duration-expired-minutes": "{count, plural, one {You are only allowed to edit posts for {count} minute after posting} other {You are only allowed to edit posts for {count} minutes after posting}}",
 	"post-edit-duration-expired-minutes-seconds": "Göndərdikdən sonra yalnız %1 dəqiqə %2 saniyə ərzində yazıları redaktə etməyə icazəniz var",

@@ -88,6 +88,7 @@
 	"category-disabled": "Kategorie zakázána",
 	"post-deleted": "Příspěvek smazán",
 	"topic-locked": "Téma zamčeno",
+	"post-history-disabled": "Post history is disabled",
 	"post-edit-duration-expired": "{count, plural, one {You are only allowed to edit posts for {count} second after posting} other {You are only allowed to edit posts for {count} seconds after posting}}",
 	"post-edit-duration-expired-minutes": "{count, plural, one {You are only allowed to edit posts for {count} minute after posting} other {You are only allowed to edit posts for {count} minutes after posting}}",
 	"post-edit-duration-expired-minutes-seconds": "Je vám umožněno upravit příspěvky jen po %1 minut/y a %2 sekund/y od jeho vytvoření",

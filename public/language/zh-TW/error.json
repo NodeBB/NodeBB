@@ -88,6 +88,7 @@
 	"category-disabled": "版面已停用",
 	"post-deleted": "Post deleted",
 	"topic-locked": "Topic locked",
+	"post-history-disabled": "Post history is disabled",
 	"post-edit-duration-expired": "{count, plural, one {You are only allowed to edit posts for {count} second after posting} other {You are only allowed to edit posts for {count} seconds after posting}}",
 	"post-edit-duration-expired-minutes": "{count, plural, one {You are only allowed to edit posts for {count} minute after posting} other {You are only allowed to edit posts for {count} minutes after posting}}",
 	"post-edit-duration-expired-minutes-seconds": "您只能在發表後 %1 分 %2 秒內修改內容",

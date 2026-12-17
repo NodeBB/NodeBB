@@ -88,6 +88,7 @@
 	"category-disabled": "Kategori deaktivert",
 	"post-deleted": "Innlegget er sletta",
 	"topic-locked": "Innlegget er låst",
+	"post-history-disabled": "Post history is disabled",
 	"post-edit-duration-expired": "{count, plural, one {Du kan berre redigere innlegg i {count} sekund etter at dei er publiserte} other {Du kan berre redigere innlegg i {count} sekund etter at dei er publiserte}}",
 	"post-edit-duration-expired-minutes": "{count, plural, one {Du kan berre redigere innlegg i {count} minutt etter at dei er publiserte} other {Du kan berre redigere innlegg i {count} minutt etter at dei er publiserte}}",
 	"post-edit-duration-expired-minutes-seconds": "Du kan berre redigere innlegg i %1 minutt %2 sekund etter posting",

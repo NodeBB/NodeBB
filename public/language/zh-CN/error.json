@@ -88,6 +88,7 @@
 	"category-disabled": "版块已禁用",
 	"post-deleted": "帖子已删除",
 	"topic-locked": "主题已锁定",
+	"post-history-disabled": "Post history is disabled",
 	"post-edit-duration-expired": "{count, plural, other {您只能在发布帖子后的 {count} 秒内对其进行编辑}}",
 	"post-edit-duration-expired-minutes": "{count, plural, other {您只能在发布帖子后的 {count} 分钟内对其进行编辑}}",
 	"post-edit-duration-expired-minutes-seconds": "您只能在发表后 %1 分 %2 秒内修改内容",

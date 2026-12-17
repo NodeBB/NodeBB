@@ -88,6 +88,7 @@
 	"category-disabled": "Kategorija je onemogočena.",
 	"post-deleted": "Post deleted",
 	"topic-locked": "Topic locked",
+	"post-history-disabled": "Post history is disabled",
 	"post-edit-duration-expired": "{count, plural, one {You are only allowed to edit posts for {count} second after posting} other {You are only allowed to edit posts for {count} seconds after posting}}",
 	"post-edit-duration-expired-minutes": "{count, plural, one {You are only allowed to edit posts for {count} minute after posting} other {You are only allowed to edit posts for {count} minutes after posting}}",
 	"post-edit-duration-expired-minutes-seconds": "Urejanje objave je dovoljeno le %1 min in %2 s po objavi.",

@@ -88,6 +88,7 @@
 	"category-disabled": "Catégorie désactivée",
 	"post-deleted": "Message supprimé",
 	"topic-locked": "Sujet verrouillé",
+	"post-history-disabled": "Post history is disabled",
 	"post-edit-duration-expired": "{count, plural, one {Vous ne pouvez modifier un message que pendant {count} seconde après l'avoir posté} many {Vous ne pouvez modifier un message que pendant {count} secondes après l'avoir posté} other {Vous ne pouvez modifier un message que pendant {count} secondes après l'avoir posté}}",
 	"post-edit-duration-expired-minutes": "{count, plural, one {Vous ne pouvez modifier un message que pendant {count} minute après l'avoir posté} many {Vous ne pouvez modifier un message que pendant {count} minutes après l'avoir posté} other {Vous ne pouvez modifier un message que pendant {count} minutes après l'avoir posté}}",
 	"post-edit-duration-expired-minutes-seconds": "Vous ne pouvez modifier un message que pendant %1 minute(s) %2 seconde(s) après l'avoir posté",

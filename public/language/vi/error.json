@@ -88,6 +88,7 @@
 	"category-disabled": "Chuyên mục bị khóa",
 	"post-deleted": "Đã xóa bài",
 	"topic-locked": "Đã khóa chủ đề",
+	"post-history-disabled": "Post history is disabled",
 	"post-edit-duration-expired": "{count, plural, other {Bạn chỉ được phép chỉnh sửa bài viết trong {count} giây sau khi đăng}}",
 	"post-edit-duration-expired-minutes": "{count, plural, other {Bạn chỉ được phép chỉnh sửa bài viết trong vòng {count} phút sau khi đăng}}",
 	"post-edit-duration-expired-minutes-seconds": "Bạn chỉ được phép sửa các bài viết sau khi đăng %1 phút(s) %2 giây(s)",

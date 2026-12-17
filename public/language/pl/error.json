@@ -88,6 +88,7 @@
 	"category-disabled": "Kategoria wyłączona",
 	"post-deleted": "Skasowany wpis",
 	"topic-locked": "Zamknięty wątek",
+	"post-history-disabled": "Post history is disabled",
 	"post-edit-duration-expired": "{count, plural, one {Możesz edytować posty tylko przez {count} sekundę po ich napisaniu} few {Możesz edytować posty tylko przez {count} sekundy po ich napisaniu} many {Możesz edytować posty tylko przez {count} sekund po ich napisaniu} other {Możesz edytować posty tylko przez {count} sekund po ich napisaniu}}",
 	"post-edit-duration-expired-minutes": "{count, plural, one {Możesz edytować posty tylko przez {count} minutę od ich napisania} few {Możesz edytować posty tylko przez {count} minuty od ich napisania} many {Możesz edytować posty tylko przez {count} minut od ich napisania} other {Możesz edytować posty tylko przez {count} minut od ich napisania}}",
 	"post-edit-duration-expired-minutes-seconds": "Możesz edytować posty tylko przez %1 minut(y) i %2 sekund(y) po ich napisaniu",

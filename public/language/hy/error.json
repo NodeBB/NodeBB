@@ -88,6 +88,7 @@
 	"category-disabled": "Կատեգորիան անջատված է",
 	"post-deleted": "Post deleted",
 	"topic-locked": "Topic locked",
+	"post-history-disabled": "Post history is disabled",
 	"post-edit-duration-expired": "{count, plural, one {You are only allowed to edit posts for {count} second after posting} other {You are only allowed to edit posts for {count} seconds after posting}}",
 	"post-edit-duration-expired-minutes": "{count, plural, one {You are only allowed to edit posts for {count} minute after posting} other {You are only allowed to edit posts for {count} minutes after posting}}",
 	"post-edit-duration-expired-minutes-seconds": "Ձեզ թույլատրվում է խմբագրել գրառումները միայն %1 րոպե(ներ) %2 վայրկյան(ներ) փակցնելուց հետո",
