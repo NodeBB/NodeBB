@@ -41,6 +41,28 @@ describe('API tokens', () => {
 			assert(tokenObj);
 			assert.strictEqual(parseInt(tokenObj.uid, 10), uid);
 		});
+
+		it('should reject non-canonical uids that parse to zero', async () => {
+			const uids = ['00', '+0', '-0', '0.0', '0.5', '0x0'];
+			await Promise.all(uids.map((uid) => assert.rejects(api.utils.tokens.generate({ uid }), { message: '[[error:invalid-uid]]' })));
+		});
+	});
+
+	describe('.parseUid()', () => {
+		const invalidUids = ['00', '+0', '-0', '0.0', '0.5', '0x0', '1e0', 'abc', '', ' ', null, undefined, -1];
+		invalidUids.forEach((uid) => {
+			it(`should reject invalid uid ${JSON.stringify(uid)}`, () => {
+				assert.throws(() => api.utils.tokens.parseUid(uid), { message: '[[error:invalid-uid]]' });
+			});
+		});
+
+		it('should accept canonical uids', () => {
+			assert.strictEqual(api.utils.tokens.parseUid(0), 0);
+			assert.strictEqual(api.utils.tokens.parseUid('0'), 0);
+			assert.strictEqual(api.utils.tokens.parseUid(42), 42);
+			assert.strictEqual(api.utils.tokens.parseUid('42'), 42);
+			assert.strictEqual(api.utils.tokens.parseUid(' 42 '), 42);
+		});
 	});
 
 	describe('.get()', () => {

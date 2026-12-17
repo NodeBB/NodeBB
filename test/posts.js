@@ -1201,11 +1201,12 @@ describe('Post\'s', () => {
 		});
 
 		it('should edit topic category in queue', async () => {
-			await apiPosts.editQueuedPost({ uid: globalModUid }, { id: topicQueueId, cid: 2 });
+			const { cid: targetCid } = await categories.create({ name: 'Queue Retarget Target' });
+			await apiPosts.editQueuedPost({ uid: globalModUid }, { id: topicQueueId, cid: targetCid });
 			const { body } = await request.get(`${nconf.get('url')}/api/post-queue`, { jar });
 			const { posts } = body;
 			assert.equal(posts[0].type, 'topic');
-			assert.equal(posts[0].data.cid, 2);
+			assert.equal(posts[0].data.cid, targetCid);
 			await apiPosts.editQueuedPost({ uid: globalModUid }, { id: topicQueueId, cid: cid });
 		});
 
@@ -1218,7 +1219,8 @@ describe('Post\'s', () => {
 				apiPosts.acceptQueuedPost({ uid: uid }, { id: id }),
 				{ message: '[[error:no-post]]' },
 			);
-			await apiPosts.editQueuedPost({ uid: uid }, { id: id, cid: [2] });
+			// junk cids are rejected by validation now; use a title edit to exercise a benign edit
+			await apiPosts.editQueuedPost({ uid: uid }, { id: id, title: 'edited by owner' });
 			await assert.rejects(
 				apiPosts.acceptQueuedPost({ uid: uid }, { id: id }),
 				{ message: '[[error:no-post]]' },

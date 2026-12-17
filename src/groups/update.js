@@ -159,7 +159,10 @@ module.exports = function (Groups) {
 	}
 
 	async function checkNameChange(currentName, newName) {
-		if (Groups.isPrivilegeGroup(newName)) {
+		if (isSystemGroupName(currentName)) {
+			throw new Error('[[error:not-allowed-to-rename-system-group]]');
+		}
+		if (Groups.isPrivilegeGroup(newName) || isSystemGroupName(newName)) {
 			throw new Error('[[error:invalid-group-name]]');
 		}
 		const currentSlug = slugify(currentName);
@@ -184,6 +187,11 @@ module.exports = function (Groups) {
 		if (group.system) {
 			throw new Error('[[error:not-allowed-to-rename-system-group]]');
 		}
+	}
+
+	function isSystemGroupName(name) {
+		const lowerName = String(name).toLowerCase();
+		return Groups.systemGroups.some(groupName => groupName.toLowerCase() === lowerName);
 	}
 
 	Groups.renameGroup = async function (oldName, newName) {

@@ -526,6 +526,85 @@ describe('Messaging Library', () => {
 			assert.equal(content, 'admin will see this');
 		});
 
+		it('should not allow global moderators to read raw messages outside their rooms', async () => {
+			const gmodUid = await User.create({ username: 'chatglobalmod', password: 'globalmod123' });
+			await Groups.join([Groups.GLOBAL_MODERATORS], gmodUid);
+			mocks.users.chatglobalmod = {};
+			({ jar: mocks.users.chatglobalmod.jar, csrf_token: mocks.users.chatglobalmod.csrf } =
+				await helpers.loginUser('chatglobalmod', 'globalmod123'));
+			const gmodMateUid = await User.create({ username: 'chatglobalmodmate' });
+			const privateMateUid = await User.create({ username: 'chatprivatemate' });
+
+			// a room the global moderator is a member of
+			const { body: gmodRoomBody } = await callv3API('post', '/chats', { uids: [gmodMateUid] }, 'chatglobalmod');
+			const gmodRoomId = gmodRoomBody.response.roomId;
+
+			// a private room between two other users
+			const { body: privateRoomBody } = await callv3API('post', '/chats', { uids: [privateMateUid] }, 'bar');
+			const privateRoomId = privateRoomBody.response.roomId;
+			const { body: msgBody } = await callv3API('post', `/chats/${privateRoomId}`, {
+				roomId: privateRoomId, message: 'private conversation content',
+			}, 'bar');
+			const privateMid = msgBody.response.messageId;
+
+			const { response, body } = await callv3API('get', `/chats/${gmodRoomId}/messages/${privateMid}/raw`, {}, 'chatglobalmod');
+			assert.strictEqual(response.statusCode, 400);
+			assert.strictEqual(body.status.message, await translator.translate('[[error:invalid-mid]]'));
+
+			// the API check must reject it as well, even when called directly
+			await assert.rejects(
+				api.chats.getRawMessage({ uid: gmodUid }, { mid: privateMid, roomId: gmodRoomId }),
+				{ message: '[[error:not-allowed]]' }
+			);
+
+			await Groups.leave([Groups.GLOBAL_MODERATORS], gmodUid);
+		});
+
+		it('should not return raw content of deleted messages to global moderators', async () => {
+			const gmodUid = await User.create({ username: 'chatglobalmod2', password: 'globalmod123' });
+			await Groups.join([Groups.GLOBAL_MODERATORS], gmodUid);
+
+			const { body: roomBody } = await callv3API('post', '/chats', { uids: [gmodUid] }, 'bar');
+			const roomId = roomBody.response.roomId;
+
+			const { body: msgBody } = await callv3API('post', `/chats/${roomId}`, {
+				roomId: roomId, message: 'deleted in a room the global mod is in',
+			}, 'bar');
+			const messageId = msgBody.response.messageId;
+
+			await callv3API('delete', `/chats/${roomId}/messages/${messageId}/state`, {}, 'bar');
+
+			await assert.rejects(
+				api.chats.getRawMessage({ uid: gmodUid }, { mid: messageId, roomId: roomId }),
+				{ message: '[[error:not-allowed]]' }
+			);
+
+			// admins can still read the raw content of deleted messages
+			const { content } = await api.chats.getRawMessage(
+				{ uid: mocks.users.foo.uid }, { mid: messageId, roomId: roomId }
+			);
+			assert.equal(content, 'deleted in a room the global mod is in');
+
+			await Groups.leave([Groups.GLOBAL_MODERATORS], gmodUid);
+		});
+
+		it('should still return raw content to global moderators in rooms they belong to', async () => {
+			const gmodUid = await User.create({ username: 'chatglobalmod3', password: 'globalmod123' });
+			await Groups.join([Groups.GLOBAL_MODERATORS], gmodUid);
+
+			const { body: roomBody } = await callv3API('post', '/chats', { uids: [gmodUid] }, 'bar');
+			const roomId = roomBody.response.roomId;
+
+			const { body: msgBody } = await callv3API('post', `/chats/${roomId}`, {
+				roomId: roomId, message: 'visible to room members',
+			}, 'bar');
+			const messageId = msgBody.response.messageId;
+
+			const { content } = await api.chats.getRawMessage({ uid: gmodUid }, { mid: messageId, roomId: roomId });
+			assert.equal(content, 'visible to room members');
+
+			await Groups.leave([Groups.GLOBAL_MODERATORS], gmodUid);
+		});
 
 		it('should notify offline users of message', async () => {
 			meta.config.notificationSendDelay = 0.1;
@@ -1181,6 +1260,33 @@ describe('Messaging Library', () => {
 
 			assert.strictEqual(await Messaging.isUserInRoom(memberUid, roomId), false);
 			assert.strictEqual(await Messaging.isUserInRoom(mocks.users.foo.uid, roomId), true);
+		});
+
+		it('should prevent members from inviting users outside the room\'s groups', async () => {
+			const memberUid = await User.create({ username: utils.generateUUID().slice(0, 10) });
+			const outsiderUid = await User.create({ username: utils.generateUUID().slice(0, 10) });
+			await Groups.create({ name: 'invite-restricted-room' });
+			await Groups.join('invite-restricted-room', memberUid);
+
+			const roomId = await Messaging.newRoom(mocks.users.foo.uid, {
+				type: 'public',
+				roomName: utils.generateUUID(),
+				groups: ['invite-restricted-room'],
+			});
+			await Messaging.loadRoom(memberUid, { roomId });
+			assert(await Messaging.isUserInRoom(memberUid, roomId));
+
+			await assert.rejects(
+				api.chats.invite({ uid: memberUid }, { roomId, uids: [outsiderUid] }),
+				{ message: '[[error:cant-add-users-to-chat-room]]' }
+			);
+			assert.strictEqual(await Messaging.isUserInRoom(outsiderUid, roomId), false);
+
+			// users who are in the room's groups can still be invited
+			const groupMemberUid = await User.create({ username: utils.generateUUID().slice(0, 10) });
+			await Groups.join('invite-restricted-room', groupMemberUid);
+			await api.chats.invite({ uid: memberUid }, { roomId, uids: [groupMemberUid] });
+			assert.strictEqual(await Messaging.isUserInRoom(groupMemberUid, roomId), true);
 		});
 	});
 

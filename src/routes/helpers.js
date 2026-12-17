@@ -64,6 +64,7 @@ helpers.setupApiRoute = function (...args) {
 		middleware.autoLocale,
 		middleware.applyBlacklist,
 		middleware.authenticateRequest,
+		middleware.redirectToHomeIfBanned,
 		middleware.maintenanceMode,
 		middleware.registrationComplete,
 		middleware.pluginHooks,

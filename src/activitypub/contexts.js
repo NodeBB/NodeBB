@@ -1,6 +1,7 @@
 'use strict';
 
 const db = require('../database');
+const meta = require('../meta');
 const posts = require('../posts');
 const topics = require('../topics');
 
@@ -68,12 +69,21 @@ Contexts.getItems = async (uid, id, options) => {
 		options.root = true;
 	}
 
+	// circular/malicious pagination guard
+	if (!options._traversal) {
+		options._traversal = { visited: new Set(), pages: 0 };
+	}
+	const traversal = options._traversal;
+
 	// Page object instead of id
 	let object;
 	if (!id && options.object) {
 		object = options.object;
 	} else {
 		activitypub.helpers.log(`[activitypub/context] Retrieving context/page ${id}`);
+		if (activitypub.helpers.isUri(id)) {
+			traversal.visited.add(id);
+		}
 		try {
 			object = await activitypub.get('uid', uid, id, { cache: false });
 		} catch (e) {
@@ -119,8 +129,22 @@ Contexts.getItems = async (uid, id, options) => {
 	}
 
 	if (next) {
-		activitypub.helpers.log('[activitypub/context] Fetching next page...');
 		const isUrl = activitypub.helpers.isUri(next);
+		const maxPages = meta.config.activitypubContextTraversalDepth || 50;
+		if (isUrl && traversal.visited.has(next)) {
+			activitypub.helpers.log(`[activitypub/context] Context page ${next} already visited, terminating collection walk.`);
+			return chain;
+		}
+		if (traversal.pages >= maxPages) {
+			activitypub.helpers.log(`[activitypub/context] Page limit reached (${maxPages}), terminating collection walk.`);
+			return chain;
+		}
+		traversal.pages += 1;
+		if (isUrl) {
+			traversal.visited.add(next);
+		}
+
+		activitypub.helpers.log('[activitypub/context] Fetching next page...');
 		Array
 			.from(await Contexts.getItems(uid, isUrl && next, {
 				...options,

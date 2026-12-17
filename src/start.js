@@ -70,7 +70,8 @@ start.start = async function () {
 		}
 
 		// Either way, bad stuff happened. Abort start.
-		process.exit();
+		// Exit non-zero so supervisors (loader.js, Docker, systemd) treat it as a failure and restart.
+		process.exit(1);
 	}
 };
 

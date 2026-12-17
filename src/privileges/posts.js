@@ -50,12 +50,12 @@ privsPosts.get = async function (pids, uid) {
 	privData['posts:history'] = _.zipObject(uniqueCids, results['posts:history']);
 	privData['posts:view_deleted'] = _.zipObject(uniqueCids, results['posts:view_deleted']);
 	privData.disabled = _.zipObject(uniqueCids, results.categoryData.map(c => c && c.disabled));
-
+	const isCallerGuest = String(uid) === '0';
 	const privileges = postData.map((post, i) => {
 		const topic = tidToTopic[post.tid] || {};
 		const { cid } = topic;
-		const isPostOwner = String(post.uid) === String(uid);
-		const isTopicOwner = String(topic.uid) === String(uid);
+		const isPostOwner = !isCallerGuest && String(post.uid) === String(uid);
+		const isTopicOwner = !isCallerGuest && String(topic.uid) === String(uid);
 		const isAdminOrMod = results.isAdmin || isModerator[cid];
 		const editable = (privData['posts:edit'][cid] && (isPostOwner || results.isModerator[i])) || results.isAdmin;
 		const viewDeletedPosts = isPostOwner || privData['posts:view_deleted'][cid] || results.isAdmin;
@@ -159,15 +159,17 @@ privsPosts.canEdit = async function (pid, uid) {
 		return { flag: true };
 	}
 
+	const canEdit = results.isOwner || results.isEditor || results.isGroupEditor;
+
 	if (
-		!isRemote && !results.isMod &&
+		!isRemote && !results.isMod && canEdit &&
 		meta.config.postEditDuration &&
 		(Date.now() - results.postData.timestamp > meta.config.postEditDuration * 1000)
 	) {
 		return { flag: false, message: `[[error:post-edit-duration-expired, ${meta.config.postEditDuration}]]` };
 	}
 	if (
-		!isRemote && !results.isMod &&
+		!isRemote && !results.isMod && canEdit &&
 		meta.config.newbiePostEditDuration > 0 &&
 		meta.config.newbieReputationThreshold > results.userData.reputation &&
 		Date.now() - results.postData.timestamp > meta.config.newbiePostEditDuration * 1000

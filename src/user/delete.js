@@ -115,6 +115,7 @@ module.exports = function (User) {
 			deleteChats(uid),
 			User.auth.revokeAllSessions(uid),
 		]);
+		await require('../socket.io').disconnectUser(uid);
 
 		const keys = [
 			`uid:${uid}:notifications:read`,
@@ -134,6 +135,7 @@ module.exports = function (User) {
 			`uid:${uid}:upvote`, `uid:${uid}:downvote`,
 			`uid:${uid}:flag:pids`,
 			`uid:${uid}:sessions`,
+			`uid:${uid}:sessions:revokedAt`,
 			`uid:${uid}:shares`,
 			`uid:${uid}:profile:pictures`,
 			`uid:${uid}:keys`,

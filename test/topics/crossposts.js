@@ -171,6 +171,19 @@ describe('Crossposting (& related logic)', () => {
 			assert.strictEqual(after.length, 1);
 			assert.strictEqual(parseInt(after[0].uid, 10), otherUid);
 		});
+
+		it('should not allow a crosspost into a category the user cannot read', async () => {
+			({ cid: cid2 } = await categories.create({ name: utils.generateUUID().slice(0, 8) }));
+			await privileges.categories.rescind(['groups:topics:read'], cid2, 'registered-users');
+			try {
+				await assert.rejects(
+					topics.crossposts.add(tid, cid2, uid),
+					{ message: '[[error:not-allowed]]' }
+				);
+			} finally {
+				await privileges.categories.give(['groups:topics:read'], cid2, 'registered-users');
+			}
+		});
 	});
 
 	describe('uncrosspost', () => {

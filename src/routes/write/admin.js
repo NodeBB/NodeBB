@@ -3,7 +3,6 @@
 const router = require('express').Router();
 const middleware = require('../../middleware');
 const user = require('../../user');
-const utils = require('../../utils');
 const controllers = require('../../controllers');
 const routeHelpers = require('../helpers');
 const api = require('../../api');
@@ -23,22 +22,23 @@ module.exports = function () {
 	setupApiRoute(router, 'get', '/analytics/:set', [...middlewares], controllers.write.admin.getAnalyticsData);
 	const requireAPIReAuth = middleware.requireAPIReAuth();
 	async function tokenCreateMiddleware(req, res, next) {
-		const uid = String(req.body.uid).trim();
-		await requireAuth(uid === '0', req, res, next);
+		try {
+			const uid = api.utils.tokens.parseUid(req.body.uid);
+			await requireAuth(uid === 0, req, res, next);
+		} catch (err) {
+			next(err);
+		}
 	}
 
 	async function tokenUpdateMiddleware(req, res, next) {
 		try {
-			const uid = String(req.body.uid).trim();
-			if (!utils.isNumber(uid)) {
-				throw new Error('[[error:invalid-uid]]');
-			}
-			if (parseInt(uid, 10) !== 0 && !await user.exists(uid)) {
+			const uid = api.utils.tokens.parseUid(req.body.uid);
+			if (uid !== 0 && !await user.exists(uid)) {
 				throw new Error('[[error:no-user]]');
 			}
 			const token = await api.utils.tokens.resolveIdentifier(req.params.token);
 			const tokenObj = await api.utils.tokens.get(token);
-			await requireAuth(uid === '0' || String(tokenObj?.uid) === '0', req, res, next);
+			await requireAuth(uid === 0 || tokenObj?.uid === 0, req, res, next);
 		} catch (err) {
 			next(err);
 		}
