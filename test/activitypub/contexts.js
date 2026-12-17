@@ -194,6 +194,96 @@ describe('ActivityPub context origin checks', () => {
 		});
 	});
 
+	describe('context collection pagination guards', () => {
+		let originalGet;
+		let fetchCount;
+
+		function seedCollectionPage(url, items, next) {
+			activitypub._cache.set(`0;${url}`, {
+				type: 'OrderedCollection',
+				id: url,
+				orderedItems: items,
+				next,
+			});
+		}
+
+		function makeNote(actor, url) {
+			return {
+				id: url,
+				type: 'Note',
+				attributedTo: actor.id,
+				content: '<p>pagination test note</p>',
+				published: new Date().toISOString(),
+				to: [PUBLIC],
+			};
+		}
+
+		beforeEach(() => {
+			originalGet = activitypub.get;
+			fetchCount = 0;
+			activitypub.get = async function (...args) {
+				// Count only context collection page fetches, not internal lookups
+				if (typeof args[2] === 'string' && args[2].includes('/ctx/')) {
+					fetchCount += 1;
+				}
+				return originalGet.apply(activitypub, args);
+			};
+		});
+
+		afterEach(() => {
+			activitypub.get = originalGet;
+			delete meta.config.activitypubContextTraversalDepth;
+		});
+
+		it('should terminate when a collection page references itself via next', async () => {
+			const actor = seedActor(`https://example.org/user/pager-${utils.generateUUID()}`, `pager${utils.generateUUID()}`);
+			const collectionUrl = `https://example.org/ctx/selfref-${utils.generateUUID()}`;
+			const noteId = `https://example.org/object/selfref-note-${utils.generateUUID()}`;
+			seedCollectionPage(collectionUrl, [makeNote(actor, noteId)], collectionUrl);
+
+			const chain = await activitypub.contexts.getItems(0, collectionUrl, {});
+
+			assert(chain instanceof Set);
+			assert(fetchCount === 1, `self-referencing page must not be refetched, got ${fetchCount} fetches`);
+			const pids = Array.from(chain).map(p => p && p.pid);
+			assert(pids.includes(noteId), 'first-page items must still be returned');
+		});
+
+		it('should terminate when pages loop back to an earlier page', async () => {
+			const actor = seedActor(`https://example.org/user/pager2-${utils.generateUUID()}`, `pager2${utils.generateUUID()}`);
+			const urlA = `https://example.org/ctx/cycle-a-${utils.generateUUID()}`;
+			const urlB = `https://example.org/ctx/cycle-b-${utils.generateUUID()}`;
+			seedCollectionPage(urlA, [makeNote(actor, `https://example.org/object/a1-${utils.generateUUID()}`)], urlB);
+			seedCollectionPage(urlB, [makeNote(actor, `https://example.org/object/b1-${utils.generateUUID()}`)], urlA);
+
+			const chain = await activitypub.contexts.getItems(0, urlA, {});
+
+			assert(chain instanceof Set);
+			assert(fetchCount === 2, `page cycle must terminate after both pages, got ${fetchCount} fetches`);
+		});
+
+		it('should stop walking pages at the configured traversal depth', async () => {
+			meta.config.activitypubContextTraversalDepth = 3;
+
+			const actor = seedActor(`https://example.org/user/pager3-${utils.generateUUID()}`, `pager3${utils.generateUUID()}`);
+			const pageCount = 8;
+			const urls = [];
+			for (let i = 0; i < pageCount; i += 1) {
+				urls.push(`https://example.org/ctx/deep-${i}-${utils.generateUUID()}`);
+			}
+			urls.forEach((url, i) => {
+				seedCollectionPage(url, [makeNote(actor, `https://example.org/object/deep-${i}-${utils.generateUUID()}`)], urls[(i + 1) % pageCount]);
+			});
+
+			const chain = await activitypub.contexts.getItems(0, urls[0], {});
+
+			assert(chain instanceof Set);
+			// Root page plus at most `activitypubContextTraversalDepth` recursive fetches
+			assert(fetchCount <= 4, `walk must respect the page cap, got ${fetchCount} fetches`);
+			assert(chain.size <= 4, `collected items must be bounded, got ${chain.size}`);
+		});
+	});
+
 	describe('parent chain (inReplyTo) origin', () => {
 		it('should not attribute a parent to an actor on a different origin than the parent id', async () => {
 			const victim = seedActor('https://example.org/user/victim', 'victim');
