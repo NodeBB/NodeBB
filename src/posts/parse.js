@@ -13,6 +13,7 @@ const devMode = process.env.NODE_ENV === 'development';
 
 const COLOR_VALUE = /^(?:#[0-9a-fA-F]{3,8}|[a-zA-Z]+|(?:rgb|hsl)a?\([0-9a-z\s.,%/]+\))$/;
 const LENGTH_VALUE = /^(?:normal|[0-9]*\.?[0-9]+(?:px|em|rem|%)?)$/i;
+const WIDTH_VALUE = /^(?:none|[0-9]*\.?[0-9]+(?:px|em|rem|%|vw|vh)?)$/i;
 
 let sanitizeConfig = {
 	allowedTags: sanitize.defaults.allowedTags.concat([
@@ -42,7 +43,9 @@ let sanitizeConfig = {
 	// minimal styling allowed, revert if problematic (Dec 2026)
 	allowedStyles: {
 		'*': {
+			'--avatar-size': [LENGTH_VALUE],
 			'background-color': [COLOR_VALUE],
+			'border-color': [COLOR_VALUE],
 			color: [COLOR_VALUE],
 			'font-family': [/^[a-zA-Z0-9\s,'"_-]+$/],
 			'font-size': [/^(?:[0-9]*\.?[0-9]+(?:px|em|rem|%|pt)|xx?-?small|smaller|larger|x{1,2}-large|medium)$/i],
@@ -50,6 +53,8 @@ let sanitizeConfig = {
 			'font-weight': [/^(?:[1-9]00|normal|bold|bolder|lighter)$/i],
 			'letter-spacing': [LENGTH_VALUE],
 			'line-height': [LENGTH_VALUE],
+			'max-width': [WIDTH_VALUE],
+			'min-width': [WIDTH_VALUE],
 			'text-align': [/^(?:left|right|center|justify|start|end)$/i],
 			'text-decoration': [/^(?:none|underline|overline|line-through)(?:\s+(?:underline|overline|line-through))*$/i],
 			'white-space': [/^(?:normal|nowrap|pre|pre-wrap|pre-line)$/i],
