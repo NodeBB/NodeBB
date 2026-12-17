@@ -11,6 +11,9 @@ const utils = require('../utils');
 const postCache = require('./cache');
 const devMode = process.env.NODE_ENV === 'development';
 
+const COLOR_VALUE = /^(?:#[0-9a-fA-F]{3,8}|[a-zA-Z]+|(?:rgb|hsl)a?\([0-9a-z\s.,%/]+\))$/;
+const LENGTH_VALUE = /^(?:normal|[0-9]*\.?[0-9]+(?:px|em|rem|%)?)$/i;
+
 let sanitizeConfig = {
 	allowedTags: sanitize.defaults.allowedTags.concat([
 		// Some safe-to-use tags to add
@@ -35,6 +38,22 @@ let sanitizeConfig = {
 	transformTags: {
 		iframe: neutralizeLocalSrc,
 		embed: neutralizeLocalSrc,
+	},
+	// minimal styling allowed, revert if problematic (Dec 2026)
+	allowedStyles: {
+		'*': {
+			'background-color': [COLOR_VALUE],
+			color: [COLOR_VALUE],
+			'font-family': [/^[a-zA-Z0-9\s,'"_-]+$/],
+			'font-size': [/^(?:[0-9]*\.?[0-9]+(?:px|em|rem|%|pt)|xx?-?small|smaller|larger|x{1,2}-large|medium)$/i],
+			'font-style': [/^(?:normal|italic|oblique)$/i],
+			'font-weight': [/^(?:[1-9]00|normal|bold|bolder|lighter)$/i],
+			'letter-spacing': [LENGTH_VALUE],
+			'line-height': [LENGTH_VALUE],
+			'text-align': [/^(?:left|right|center|justify|start|end)$/i],
+			'text-decoration': [/^(?:none|underline|overline|line-through)(?:\s+(?:underline|overline|line-through))*$/i],
+			'white-space': [/^(?:normal|nowrap|pre|pre-wrap|pre-line)$/i],
+		},
 	},
 };
 const allowedTypes = new Set(['default', 'plaintext', 'activitypub.note', 'activitypub.article', 'markdown']);
@@ -141,6 +160,7 @@ module.exports = function (Posts) {
 			allowedAttributes: sanitizeConfig.allowedAttributes,
 			allowedClasses: sanitizeConfig.allowedClasses,
 			transformTags: sanitizeConfig.transformTags,
+			allowedStyles: sanitizeConfig.allowedStyles,
 		});
 	};
 
