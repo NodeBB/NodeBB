@@ -37,7 +37,7 @@ const passportAuthenticateAsync = function (req, res) {
 	});
 };
 
-const verifyBearerTokenAsync = async function (headerValue) {
+const verifyBearerTokenAsync = async function (headerValue, sessionUid) {
 	const [, token] = headerValue.split(' ');
 	if (!token) {
 		return false;
@@ -45,7 +45,11 @@ const verifyBearerTokenAsync = async function (headerValue) {
 
 	return await new Promise((resolve) => {
 		auth.verifyToken(token, (err, user) => {
-			resolve(!err && !!user);
+			if (err || !user) {
+				resolve(false);
+				return;
+			}
+			resolve(user.master === true || parseInt(user.uid, 10) === parseInt(sessionUid, 10));
 		});
 	});
 };
@@ -74,7 +78,7 @@ module.exports = function (middleware) {
 			}
 
 			if (typeof req.headers.authorization === 'string' && req.headers.authorization.startsWith('Bearer ')) {
-				req.bearerTokenVerified = await verifyBearerTokenAsync(req.headers.authorization);
+				req.bearerTokenVerified = await verifyBearerTokenAsync(req.headers.authorization, req.uid);
 			}
 
 			return true;
