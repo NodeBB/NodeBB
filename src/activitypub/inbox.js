@@ -264,6 +264,12 @@ inbox.update = async (req) => {
 		try {
 			const refetched = await activitypub.get('uid', 0, object.id);
 			if (refetched) {
+				const requestedHost = new URL(object.id).host;
+				const fetchedHost = refetched.id ? new URL(refetched.id).host : null;
+				if (fetchedHost !== requestedHost) {
+					activitypub.helpers.log(`[activitypub/inbox.update] Refetched object id (${refetched.id}) origin does not match the requested id (${object.id}); rejecting.`);
+					return null;
+				}
 				object = refetched;
 			}
 		} catch (e) {
