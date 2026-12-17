@@ -177,7 +177,9 @@ helpers.getCustomUserFields = async function (callerUID, userData) {
 
 	fields.forEach((f) => {
 		let userValue = userData[f.key];
-		f.verified = userData[`verified:${f.key}`];
+		const storedVerification = userData[`verified:${f.key}`];
+		f.verified = f.type === 'input-link' && Boolean(storedVerification) &&
+			storedVerification === user.links.hashValue(userValue || '');
 		if (f.type === 'select-multi' && userValue) {
 			userValue = user.customFields.parseValue(f, userValue) || [];
 		}

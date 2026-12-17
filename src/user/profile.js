@@ -2,6 +2,7 @@
 'use strict';
 
 const _ = require('lodash');
+const crypto = require('crypto');
 const nconf = require('nconf');
 const validator = require('validator');
 const winston = require('winston');
@@ -17,6 +18,14 @@ const request = require('../request');
 const tx = require('../translator');
 
 module.exports = function (User) {
+	async function getChangedLinkFieldKeys(oldData, newData) {
+		const fields = await User.customFields.getFields();
+		return fields
+			.filter(field => field.type === 'input-link')
+			.map(field => field.key)
+			.filter(key => newData[key] !== undefined && newData[key] !== (oldData[key] || ''));
+	}
+
 	User.updateProfile = async function (uid, data, extraFields) {
 		let fields = [
 			'username', 'email', 'fullname',
@@ -63,8 +72,14 @@ module.exports = function (User) {
 
 		if (Object.keys(updateData).length) {
 			await User.setUserFields(updateUid, updateData);
-			// Fire-and-forget XFN (rel="me") verification for changed URL fields
-			User.links.verifyChanged(updateUid, oldData, updateData).catch(err => winston.warn(`[user.profile] link verification error: ${err.message}`));
+
+			const changedLinkKeys = await getChangedLinkFieldKeys(oldData, updateData);
+			if (changedLinkKeys.length) {
+				const cleared = changedLinkKeys.map(key => User.links.setVerified(updateUid, key, false));
+				await Promise.all(cleared);
+				// Fire-and-forget XFN (rel="me") verification for changed URL fields
+				User.links.verifyChanged(updateUid, oldData, updateData).catch(err => winston.warn(`[user.profile] link verification error: ${err.message}`));
+			}
 		}
 
 		plugins.hooks.fire('action:user.updateProfile', {
@@ -83,20 +98,15 @@ module.exports = function (User) {
 
 	User.links = {};
 
-	/**
-	 * Fire-and-forget XFN (rel="me") verification for input-link custom fields
-	 * whose values changed on a profile save.
-	 */
 	User.links.verifyChanged = async function (uid, oldData, newData) {
-		const fields = await User.customFields.getFields();
-		const changedKeys = fields
-			.filter(field => field.type === 'input-link')
-			.map(field => field.key)
-			.filter(key => newData[key] !== undefined && newData[key] !== (oldData[key] || ''));
+		const changedKeys = await getChangedLinkFieldKeys(oldData, newData);
 
 		if (!changedKeys.length) {
 			return;
 		}
+
+		// clear verification first
+		await Promise.all(changedKeys.map(key => User.links.setVerified(uid, key, false)));
 
 		// Per-user cooldown — prevents hammering remote sites by toggling values
 		const cooldownKey = `user:${uid}:verify-links:cooldown`;
@@ -119,11 +129,6 @@ module.exports = function (User) {
 		}));
 	};
 
-	/**
-	 * Fetch the URL and check for a <link>/<a> element with rel="me" pointing
-	 * back to this user's profile. Sets/clears the `verified:<key>` user field.
-	 * Fetch failures leave the existing verification state untouched.
-	 */
 	User.links.verify = async function (uid, key, value) {
 		let result;
 		try {
@@ -144,16 +149,23 @@ module.exports = function (User) {
 
 		const userslug = await User.getUserField(uid, 'userslug');
 		const verified = findMeLink(result.body, result.url, uid, userslug) !== null;
-		return await User.links.setVerified(uid, key, verified);
+		return await User.links.setVerified(uid, key, verified, value);
 	};
 
-	User.links.setVerified = async function (uid, key, verified) {
+	User.links.setVerified = async function (uid, key, verified, value) {
 		const field = `verified:${key}`;
-		if (verified) {
-			await User.setUserField(uid, field, Date.now());
-		} else {
-			await User.setUserField(uid, field, '');
+		if (!verified || !value) {
+			return await User.setUserField(uid, field, '');
 		}
+		const currentValue = await User.getUserField(uid, key);
+		if (currentValue !== value) {
+			return;
+		}
+		await User.setUserField(uid, field, User.links.hashValue(value));
+	};
+
+	User.links.hashValue = function (value) {
+		return crypto.createHash('sha256').update(String(value)).digest('hex');
 	};
 
 	async function validateData(callerUid, data) {

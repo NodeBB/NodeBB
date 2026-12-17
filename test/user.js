@@ -2245,6 +2245,7 @@ describe('User', () => {
 		});
 
 		it('should mark a field verified when the remote page has a rel="me" backlink', async () => {
+			await User.setUserField(fieldUid, 'mastodon', 'https://mastodon.social/@test');
 			stubGet(`<html><head><link rel="me" href="${base}/user/xfnverifyuser"></head></html>`);
 			await User.links.verifyChanged(fieldUid, {}, { mastodon: 'https://mastodon.social/@test' });
 			assert(await User.getUserField(fieldUid, 'verified:mastodon'));
@@ -2252,6 +2253,7 @@ describe('User', () => {
 
 		it('should accept /uid/:uid backlinks and <a> elements', async () => {
 			await db.delete(cooldownKey(fieldUid));
+			await User.setUserField(fieldUid, 'mastodon', 'https://example.com/@test');
 			stubGet(`<html><body><a rel="me noopener" href="${base}/uid/${fieldUid}">my profile</a></body></html>`, 'text/html', 'https://example.com/@test');
 			await User.links.verifyChanged(fieldUid, {}, { mastodon: 'https://example.com/@test' });
 			assert(await User.getUserField(fieldUid, 'verified:mastodon'));
@@ -2259,6 +2261,7 @@ describe('User', () => {
 
 		it('should not verify a rel="me" link pointing to a different profile', async () => {
 			await db.delete(cooldownKey(fieldUid));
+			await User.setUserField(fieldUid, 'mastodon', 'https://mastodon.social/@other');
 			stubGet(`<link rel="me" href="${base}/user/someoneelse">`);
 			await User.links.verifyChanged(fieldUid, {}, { mastodon: 'https://mastodon.social/@other' });
 			assert.strictEqual(await User.getUserField(fieldUid, 'verified:mastodon'), '');
@@ -2266,6 +2269,7 @@ describe('User', () => {
 
 		it('should clear verification when the remote page has no rel="me" backlink', async () => {
 			await db.delete(cooldownKey(fieldUid));
+			await User.setUserField(fieldUid, 'mastodon', 'https://mastodon.social/@test');
 			await User.setUserField(fieldUid, 'verified:mastodon', Date.now());
 			stubGet(`<html><head><link rel="nofollow" href="${base}/user/xfnverifyuser"></head></html>`);
 			await User.links.verifyChanged(fieldUid, {}, { mastodon: 'https://mastodon.social/@test' });
@@ -2274,18 +2278,21 @@ describe('User', () => {
 
 		it('should clear verification for non-html responses', async () => {
 			await db.delete(cooldownKey(fieldUid));
+			await User.setUserField(fieldUid, 'mastodon', 'https://mastodon.social/@test');
 			await User.setUserField(fieldUid, 'verified:mastodon', Date.now());
 			stubGet('{"json":true}', 'application/json');
 			await User.links.verifyChanged(fieldUid, {}, { mastodon: 'https://mastodon.social/@test' });
 			assert.strictEqual(await User.getUserField(fieldUid, 'verified:mastodon'), '');
 		});
 
-		it('should leave verification untouched when the fetch fails', async () => {
+		it('should clear verification when the fetch fails', async () => {
 			await db.delete(cooldownKey(fieldUid));
+			await User.setUserField(fieldUid, 'mastodon', 'https://mastodon.social/@test');
 			await User.setUserField(fieldUid, 'verified:mastodon', Date.now());
 			request.get = async () => { throw new Error('fetch failed'); };
 			await User.links.verifyChanged(fieldUid, {}, { mastodon: 'https://mastodon.social/@test' });
-			assert(await User.getUserField(fieldUid, 'verified:mastodon'));
+			// A changed value must never keep a previous verification when re-verification fails
+			assert.strictEqual(await User.getUserField(fieldUid, 'verified:mastodon'), '');
 		});
 
 		it('should clear the verified flag when the field is emptied', async () => {
@@ -2299,13 +2306,86 @@ describe('User', () => {
 		it('should not fetch again within the cooldown window', async () => {
 			await db.delete(cooldownKey(fieldUid));
 			let calls = 0;
-			request.get = async () => {
+			request.get = async (url) => {
 				calls += 1;
-				return { body: '', response: { headers: { 'content-type': 'text/html' } }, url: 'https://a.example/' };
+				return { body: '', response: { headers: { 'content-type': 'text/html' } }, url };
 			};
+			await User.setUserField(fieldUid, 'mastodon', 'https://a.example/@1');
 			await User.links.verifyChanged(fieldUid, {}, { mastodon: 'https://a.example/@1' });
-			await User.links.verifyChanged(fieldUid, {}, { mastodon: 'https://b.example/@2' });
+			// Simulate a verification flag left over from a previous value
+			await User.setUserField(fieldUid, 'verified:mastodon', Date.now());
+			await User.setUserField(fieldUid, 'mastodon', 'https://b.example/@2');
+			await User.links.verifyChanged(fieldUid, { mastodon: 'https://a.example/@1' }, { mastodon: 'https://b.example/@2' });
 			assert.strictEqual(calls, 1);
+			// The changed value must not inherit the stale verification even when skipped by cooldown
+			assert.strictEqual(await User.getUserField(fieldUid, 'verified:mastodon'), '');
+		});
+
+		it('should not keep verification when the field value changes during the cooldown window', async () => {
+			await db.delete(cooldownKey(fieldUid));
+			stubGet(`<link rel="me" href="${base}/user/xfnverifyuser">`);
+			await User.setUserField(fieldUid, 'mastodon', 'https://mastodon.social/@test');
+			await User.links.verifyChanged(fieldUid, {}, { mastodon: 'https://mastodon.social/@test' });
+			assert(await User.getUserField(fieldUid, 'verified:mastodon'));
+
+			// Swap the field to a different URL within the cooldown window — the flag must
+			// be cleared even though no re-verification happens during the window
+			const fetchedUrls = [];
+			request.get = async (url) => {
+				fetchedUrls.push(url);
+				return { body: '<html></html>', response: { headers: { 'content-type': 'text/html' } }, url };
+			};
+			await User.updateProfile(fieldUid, { uid: fieldUid, mastodon: 'https://attacker.example/@evil' });
+			// Give the fire-and-forget verification a chance to run
+			await setTimeout(250);
+			assert(!fetchedUrls.some(url => String(url).includes('attacker.example')));
+			assert.strictEqual(await User.getUserField(fieldUid, 'verified:mastodon'), '');
+		});
+
+		it('should not store verification if the field value changed while fetching', async () => {
+			await db.delete(cooldownKey(fieldUid));
+			const url = 'https://mastodon.social/@test';
+			await User.setUserField(fieldUid, 'mastodon', url);
+			await User.setUserField(fieldUid, 'verified:mastodon', '');
+			let resolveFetch;
+			request.get = () => new Promise((resolve) => {
+				resolveFetch = resolve;
+			});
+			const pending = User.links.verify(fieldUid, 'mastodon', url);
+			// The value changes while the fetch is in flight
+			await User.setUserField(fieldUid, 'mastodon', 'https://attacker.example/@evil');
+			resolveFetch({
+				body: `<link rel="me" href="${base}/user/xfnverifyuser">`,
+				response: { headers: { 'content-type': 'text/html' } },
+				url,
+			});
+			await pending;
+			assert.strictEqual(await User.getUserField(fieldUid, 'verified:mastodon'), '');
+		});
+
+		it('should bind the stored verification to the exact verified value', async () => {
+			const accountHelpers = require('../src/controllers/accounts/helpers');
+			await db.delete(cooldownKey(fieldUid));
+			await User.setUserField(fieldUid, 'mastodon', 'https://mastodon.social/@test');
+			stubGet(`<link rel="me" href="${base}/user/xfnverifyuser">`);
+			await User.links.verifyChanged(fieldUid, {}, { mastodon: 'https://mastodon.social/@test' });
+
+			const stored = await User.getUserField(fieldUid, 'verified:mastodon');
+			assert(stored, 'field should be verified');
+			assert.notStrictEqual(stored, 'https://mastodon.social/@test', 'raw URL must not be stored');
+			assert(!/^\d+$/.test(String(stored)), 'verification should be a hash, not a timestamp');
+
+			const readVerified = async () => {
+				const userData = await User.getUserData(fieldUid);
+				const fields = await accountHelpers.getCustomUserFields(fieldUid, userData);
+				return fields.find(f => f.key === 'mastodon').verified;
+			};
+
+			assert(await readVerified(), 'should report verified while the value matches');
+
+			// Stale flag scenario: field swapped without re-verification (e.g. legacy data)
+			await User.setUserField(fieldUid, 'mastodon', 'https://attacker.example/@evil');
+			assert(!(await readVerified()), 'must not report verified when the value no longer matches');
 		});
 
 		it('should trigger verification on profile save', async () => {

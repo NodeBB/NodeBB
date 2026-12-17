@@ -75,7 +75,7 @@ module.exports = function (User) {
 
 	User.reloadCustomFieldWhitelist = async () => {
 		const keys = await User.customFields.getKeys();
-		customFieldWhiteList = keys.concat(keys.map(key => `verified:${key}`)); // XFN verification timestamps
+		customFieldWhiteList = keys.concat(keys.map(key => `verified:${key}`)); // XFN verification hashes
 	};
 
 	User.getUserFieldWhitelist = async function () {
