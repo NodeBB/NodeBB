@@ -139,7 +139,7 @@
         "rimraf": "6.1.5",
         "rss": "1.2.2",
         "rtlcss": "4.4.0",
-        "sanitize-html": "2.18.2",
+        "sanitize-html": "2.19.0",
         "sass": "1.109.0",
         "satori": "0.65.0",
         "sbd": "^1.0.19",
