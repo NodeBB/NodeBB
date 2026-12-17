@@ -71,8 +71,8 @@
 	"user-too-new": "{count, plural, other {Xin lỗi, bạn cần đợi {count} giây trước khi đăng bài viết đầu tiên}}",
 	"blacklisted-ip": "Xin lỗi, địa chỉ IP bạn bị cấm khỏi cộng đồng. Nếu bạn cảm thấy dây là do lỗi, hãy liên lạc với quản trị viên.",
 	"cant-blacklist-self-ip": "Bạn không thể đưa IP của chính mình vào danh sách đen",
-	"invalid-rule": "Invalid IP blacklist rule",
-	"blacklist-rule-too-broad": "That IP range is too broad to blacklist. Use the IP blacklist settings page to ban a wide range.",
+	"invalid-rule": "Quy tắc danh sách đen IP không hợp lệ",
+	"blacklist-rule-too-broad": "Dải địa chỉ IP đó quá rộng để đưa vào danh sách đen. Hãy sử dụng trang cài đặt danh sách đen IP để chặn một dải địa chỉ rộng hơn.",
 	"ban-expiry-missing": "Vui lòng cung cấp ngày hết lệnh cấm này",
 
 	"no-category": "Chuyên mục không tồn tại",
@@ -252,7 +252,7 @@
 	"too-many-downvotes-today": "Bạn chỉ có thể phản đối %1 lần một ngày",
 	"too-many-downvotes-today-user": "Bạn chỉ được phản đối người dùng %1 lần một ngày",
 
-	"reload-failed": "NodeBB gặp sự cố trong khi tải lại: \"%1\". NodeBB sẽ tiếp tục hoạt động với dữ liệu trước đó, tuy nhiên bạn nên tháo gỡ những gì bạn vừa thực hiện trước khi tải lại.",
+	"reload-failed": "NodeBB gặp sự cố trong khi tải lại: \"%1\". NodeBB sẽ tiếp tục cung cấp các tài nguyên phía máy khách hiện có, mặc dù bạn nên hoàn tác những gì bạn đã làm ngay trước khi tải lại.",
 
 	"registration-error": "Lỗi Đăng Ký",
 	"parse-error": "Đã xảy ra lỗi khi phân tích phản hồi của máy chủ",

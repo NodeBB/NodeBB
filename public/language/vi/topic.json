@@ -42,7 +42,7 @@
     "copy-code": "Sao Chép Mã",
     "copy-ip": "Sao chép IP",
     "ban-ip": "Cấm IP",
-    "ban-ip-confirm": "Add %1 to the IP blacklist? All future requests from this address will be blocked.",
+    "ban-ip-confirm": "Thêm %1 vào danh sách đen IP? Tất cả các yêu cầu trong tương lai từ địa chỉ này sẽ bị chặn.",
     "view-history": "Lịch sử chỉnh sửa",
     "wrote-ago": "đã viết <a href=\"%1\" class=\"timeago text-muted\" title=\"%2\"></a>",
     "wrote-on": "đã viết trên <a href=\"%1\" class=\"timeago text-muted\" title=\"%2\"></a>",
