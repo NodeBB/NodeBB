@@ -27,6 +27,11 @@ const accountHelpers = require('../controllers/accounts/helpers');
 const activitypub = module.parent.exports;
 const Mocks = module.exports;
 
+function isSafeActorUrl(url) {
+	// eslint-disable-next-line no-control-regex -- control characters are never legitimate in a url
+	return typeof url === 'string' && !/[\s'"<>`\\\u0000-\u001F\u007F]/.test(url) && activitypub.helpers.isUri(url);
+}
+
 /**
  * A more restrictive html sanitization run on top of standard sanitization from core.
  * Done so the output HTML is stripped of all non-essential items; mainly classes from plugins..
@@ -325,7 +330,7 @@ Mocks.profile = async (actors) => {
 			followingCount,
 
 			apType: Array.isArray(actor.type) ? actor.type.join(',') : actor.type,
-			url: activitypub.helpers.isUri(url) ? url : null,
+			...(isSafeActorUrl(url) ? { url } : {}),
 			inbox,
 			sharedInbox: endpoints ? endpoints.sharedInbox : null,
 			followersUrl: followers,
@@ -402,7 +407,7 @@ Mocks.category = async (actors) => {
 			// followerCount,
 			// followingCount,
 
-			url: activitypub.helpers.isUri(url) ? url : null,
+			...(isSafeActorUrl(url) ? { url } : {}),
 			inbox,
 			sharedInbox: endpoints ? endpoints.sharedInbox : null,
 			followersUrl: followers,

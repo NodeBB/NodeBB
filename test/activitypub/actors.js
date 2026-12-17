@@ -88,6 +88,56 @@ describe('as:Person (Actor asserton)', () => {
 		});
 	});
 
+	describe('actor url sanitization', () => {
+		function cacheActor(actorUri, preferredUsername, url) {
+			activitypub._cache.set(`0;${actorUri}`, {
+				'@context': 'https://www.w3.org/ns/activitystreams',
+				id: actorUri,
+				url,
+
+				type: 'Person',
+				name: preferredUsername,
+				preferredUsername,
+				inbox: `${actorUri}/inbox`,
+				outbox: `${actorUri}/outbox`,
+
+				publicKey: {
+					id: `${actorUri}#key`,
+					owner: actorUri,
+					publicKeyPem: 'somekey',
+				},
+			});
+			activitypub.helpers._webfingerCache.set(`${preferredUsername}@example.org`, { actorUri });
+		}
+
+		it('should drop an actor url containing characters unsafe for HTML attribute interpolation', async () => {
+			const uid = utils.generateUUID().slice(0, 8);
+			const preferredUsername = `evilurl${uid}`;
+			const actorUri = `https://example.org/user/${uid}`;
+			cacheActor(actorUri, preferredUsername, `https://example.org/user/${uid}"onmouseover="alert(1)`);
+
+			const result = await activitypub.actors.assert([actorUri]);
+			assert(result && result.length);
+
+			const storedUrl = await user.getUserField(actorUri, 'url');
+			assert.strictEqual(storedUrl, null);
+		});
+
+		it('should keep a valid actor url containing parentheses', async () => {
+			const uid = utils.generateUUID().slice(0, 8);
+			const preferredUsername = `wikiurl${uid}`;
+			const actorUri = `https://example.org/user/${uid}`;
+			const safeUrl = `https://example.org/user/${uid}/Foo_(bar)`;
+			cacheActor(actorUri, preferredUsername, safeUrl);
+
+			const result = await activitypub.actors.assert([actorUri]);
+			assert(result && result.length);
+
+			const storedUrl = await user.getUserField(actorUri, 'url');
+			assert.strictEqual(storedUrl, safeUrl);
+		});
+	});
+
 	describe('less happy paths', () => {
 		describe('actor.id hostname mismatch (spoofed id)', () => {
 			it('should reject an actor whose id hostname does not match the queried URL', async () => {
