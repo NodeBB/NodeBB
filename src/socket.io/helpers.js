@@ -208,6 +208,12 @@ SocketHelpers.emitToUids = async function (event, data, uids) {
 	uids.forEach(toUid => websockets.in(`uid_${toUid}`).emit(event, data));
 };
 
+SocketHelpers.emitToTopic = async function (event, data, tid) {
+	const uids = await websockets.getUidsInRoom(`topic_${tid}`);
+	const allowedUids = await privileges.topics.filterUids('topics:read', tid, uids);
+	allowedUids.forEach(toUid => websockets.in(`uid_${toUid}`).emit(event, data));
+};
+
 SocketHelpers.removeSocketsFromRoomByUids = async function (uids, roomId) {
 	const sockets = _.flatten(
 		await Promise.all(uids.map(uid => websockets.in(`uid_${uid}`).fetchSockets()))

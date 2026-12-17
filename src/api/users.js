@@ -244,6 +244,7 @@ usersAPI.ban = async function (caller, data) {
 	if (!canLoginIfBanned) {
 		await user.auth.revokeAllSessions(data.uid);
 	}
+	await sockets.disconnectUser(data.uid);
 };
 
 usersAPI.unban = async function (caller, data) {

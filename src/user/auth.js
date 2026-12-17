@@ -147,6 +147,7 @@ module.exports = function (User) {
 			db.sortedSetRemove(`uid:${uid}:sessions`, sessionIds),
 			destroySids(sessionIds),
 		]);
+		await require('../socket.io').disconnectSessions(uid, sessionIds);
 	};
 
 	User.auth.revokeAllSessions = async function (uids, except) {

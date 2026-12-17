@@ -148,7 +148,7 @@ postsAPI.edit = async function (caller, data) {
 
 	if (!postObj.deleted) {
 		const topicScheduled = await topics.getTopicField(editResult.topic.tid, 'scheduled');
-		websockets.in(`topic_${editResult.topic.tid}`).emit('event:post_edited', editResult);
+		await socketHelpers.emitToTopic('event:post_edited', editResult, editResult.topic.tid);
 		if (!topicScheduled) {
 			setImmediate(() => {
 				activitypub.out.update.note(caller.uid, postObj);
@@ -208,7 +208,7 @@ async function deleteOrRestore(caller, data, params) {
 		await deleteOrRestoreTopicOf(params.command, data.pid, caller);
 	}
 
-	websockets.in(`topic_${postData.tid}`).emit(params.event, postData);
+	await socketHelpers.emitToTopic(params.event, postData, postData.tid);
 
 	await events.log({
 		type: params.type,
@@ -266,7 +266,7 @@ postsAPI.purge = async function (caller, data) {
 		activitypub.out.delete.note(caller.uid, data.pid);
 	});
 
-	websockets.in(`topic_${postData.tid}`).emit('event:post_purged', postData);
+	await socketHelpers.emitToTopic('event:post_purged', postData, postData.tid);
 	const topicData = await topics.getTopicFields(postData.tid, ['title', 'cid']);
 
 	await events.log({
@@ -549,7 +549,7 @@ postsAPI.restoreDiff = async (caller, data) => {
 	}
 
 	const edit = await posts.diffs.restore(data.pid, data.since, caller.uid, apiHelpers.buildReqObject(caller));
-	websockets.in(`topic_${edit.topic.tid}`).emit('event:post_edited', edit);
+	await socketHelpers.emitToTopic('event:post_edited', edit, edit.topic.tid);
 };
 
 postsAPI.deleteDiff = async (caller, { pid, timestamp }) => {
