@@ -436,6 +436,75 @@ describe('Split-Domain: Integration - full flow', () => {
 
 // ============================================================================
 
+describe('_canonicalHandle is never inherited from remote actor documents', () => {
+	beforeEach(Helpers.reset);
+
+	it('assertGroup ignores a _canonicalHandle smuggled in a group actor document', async () => {
+		const { domainB, username, actorUri } = Helpers.genSplitDomain();
+		const victim = Helpers.genSplitDomain();
+		Helpers.seedSameDomainWebfinger(domainB, username, actorUri);
+		Helpers.seedActor(actorUri, {
+			type: 'Group',
+			preferredUsername: username,
+			name: 'Rogue Group',
+			// Attacker-supplied internal field attempting handle takeover
+			_canonicalHandle: `${username}@${victim.domainA}`,
+		});
+
+		const result = await activitypub.actors.assertGroup([actorUri]);
+		assert.ok(Array.isArray(result));
+		assert.equal(result.length, 1);
+
+		const hostname = new URL(actorUri).hostname;
+		// Handle/slug must use the actor's own (verified) domain, never the smuggled one
+		assert.equal(result[0].handle, `${username}@${hostname}`);
+		assert.equal(result[0].slug, `${username}@${hostname}`);
+		assert.notEqual(result[0].handle, `${username}@${victim.domainA}`);
+
+		// The handle:cid mapping must not point at the victim's domain either
+		const slug = `${username}@${hostname}`.toLowerCase();
+		const cidForHandle = await db.getObjectField('handle:cid', slug);
+		assert.equal(cidForHandle, result[0].cid);
+
+		// The smuggled field must be stripped from the actor document itself
+		const cached = activitypub._cache.get(`0;${actorUri}`);
+		assert.equal(cached._canonicalHandle, undefined);
+
+		// Cleanup
+		await db.deleteObjectField('handle:cid', slug);
+		await db.delete(`categoryRemote:${result[0].cid}`);
+		await db.sortedSetRemove('usersRemote:lastCrawled', actorUri);
+	});
+
+	it('assert ignores a _canonicalHandle smuggled in a person actor document', async () => {
+		const { domainB, username, actorUri } = Helpers.genSplitDomain();
+		const victim = Helpers.genSplitDomain();
+		Helpers.seedSameDomainWebfinger(domainB, username, actorUri);
+		Helpers.seedActor(actorUri, {
+			preferredUsername: username,
+			_canonicalHandle: `${username}@${victim.domainA}`,
+		});
+
+		const result = await activitypub.actors.assert([actorUri]);
+		assert.ok(Array.isArray(result));
+		assert.equal(result.length, 1);
+
+		// _canonicalHandle must come from the verified verdict, not the document
+		assert.equal(result[0]._canonicalHandle, `${username}@${domainB}`);
+		const profile = await activitypub.mocks.profile(result);
+		assert.ok(profile[0]);
+		assert.equal(profile[0].username, `${username}@${domainB}`);
+		assert.equal(profile[0].userslug, `${username}@${domainB}`);
+
+		// Cleanup
+		await db.delete(`userRemote:${actorUri}`);
+		await db.deleteObjectField('handle:uid', profile[0].username.toLowerCase());
+		await db.sortedSetRemove('usersRemote:lastCrawled', actorUri);
+	});
+});
+
+// ============================================================================
+
 describe('WebFinger cache poisoning', () => {
 	let originalGet;
 

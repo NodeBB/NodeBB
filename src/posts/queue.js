@@ -564,8 +564,18 @@ module.exports = function (Posts) {
 		if (editData.title !== undefined) {
 			data.data.title = String(editData.title);
 		}
-		if (editData.cid !== undefined) {
-			data.data.cid = String(editData.cid);
+		if (editData.cid !== undefined && data.type === 'topic') {
+			// cid changes only on queued topics (not crossposts, not posts)
+			const cid = parseInt(editData.cid, 10);
+			if (!utils.isNumber(editData.cid) || Number(editData.cid) !== cid || !(cid > 0) ||
+					!(await categories.exists(cid))) {
+				throw new Error('[[error:invalid-cid]]');
+			}
+			if (parseInt(uid, 10) === parseInt(data.uid, 10) &&
+					!(await privileges.categories.can('topics:create', cid, uid))) {
+				throw new Error('[[error:no-privileges]]');
+			}
+			data.data.cid = String(cid);
 		}
 		if (Array.isArray(editData.tags)) {
 			data.data.tags = editData.tags.map(String);

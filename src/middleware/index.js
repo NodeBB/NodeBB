@@ -351,8 +351,10 @@ middleware.requireAPIReAuth = function ({ reauthWindowMinutes = 2 } = {}) {
 			return await controllers.helpers.formatApiResponse(401, res);
 		}
 
-		// bearer token sessions exempt from reauth challenge
-		if (typeof req.headers.authorization === 'string' && req.headers.authorization.startsWith('Bearer ')) {
+		// Verified bearer tokens are exempt from the reauth challenge. An arbitrary
+		// Authorization header must not earn this exemption: `req.bearerTokenVerified`
+		// is only set once the token has actually been verified by core auth.
+		if (req.bearerTokenVerified) {
 			return next();
 		}
 

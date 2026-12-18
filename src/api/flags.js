@@ -1,5 +1,7 @@
 'use strict';
 
+const winston = require('winston');
+
 const flags = require('../flags');
 
 const flagsApi = module.exports;
@@ -20,7 +22,7 @@ flagsApi.create = async (caller, data) => {
 	});
 
 	const flagObj = await flags.create(type, id, caller.uid, reason, undefined, undefined, notifyRemote);
-	flags.notify(flagObj, caller.uid);
+	flags.notify(flagObj, caller.uid).catch(err => winston.error(err.message));
 
 	return flagObj;
 };

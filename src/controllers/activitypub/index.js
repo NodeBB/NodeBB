@@ -421,9 +421,24 @@ Controller.postInbox = async (req, res) => {
 		await activitypub.analytics.receipt(req.body);
 		await helpers.formatApiResponse(202, res);
 	} catch (e) {
-		activitypub.analytics.receiptError(originalBody, e);
-		if (originalBody?.type && originalBody?.object && originalBody?.actor) {
-			activitypub.inbox._reject(originalBody.type, originalBody.object, originalBody.actor);
+		// The error path must never echo back resolved object contents: object resolution may
+		// have expanded private local objects (messages, restricted posts). Only a minimal
+		// reference is sent back to the sender and stored in the error receipt.
+		const minimize = (obj) => {
+			if (!obj || typeof obj !== 'object') {
+				return obj;
+			}
+			if (Array.isArray(obj)) {
+				return obj.map(minimize);
+			}
+			return { id: obj.id, type: obj.type };
+		};
+		const safeBody = originalBody && typeof originalBody === 'object' ?
+			{ ...originalBody, object: minimize(originalBody.object) } :
+			originalBody;
+		activitypub.analytics.receiptError(safeBody, e);
+		if (safeBody?.type && safeBody?.object && safeBody?.actor) {
+			activitypub.inbox._reject(safeBody.type, safeBody.object, safeBody.actor);
 		} else {
 			helpers.formatApiResponse(500, res, e).catch(err => winston.error(err.stack));
 		}

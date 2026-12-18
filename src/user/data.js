@@ -25,6 +25,13 @@ const intFields = [
 	'blocksCount', 'passwordExpiry', 'muted', 'mutedUntil', 'flags',
 ];
 
+// fields only the user themselves or privileged users can see
+const privateFields = [
+	'flags', 'email:confirmed',
+	'banned:expire', 'banned_until', 'banned_until_readable',
+	'mutedUntil', 'mutedReason', 'muted_until_readable',
+];
+
 module.exports = function (User) {
 	const fieldWhitelist = [
 		'uid', 'username', 'userslug', 'url', 'email', 'email:confirmed', 'joindate',
@@ -68,7 +75,7 @@ module.exports = function (User) {
 
 	User.reloadCustomFieldWhitelist = async () => {
 		const keys = await User.customFields.getKeys();
-		customFieldWhiteList = keys.concat(keys.map(key => `verified:${key}`)); // XFN verification timestamps
+		customFieldWhiteList = keys.concat(keys.map(key => `verified:${key}`)); // XFN verification hashes
 	};
 
 	User.getUserFieldWhitelist = async function () {
@@ -253,6 +260,13 @@ module.exports = function (User) {
 			}
 			if (!privilegedOrSelf && !userSettings[idx].showfullname) {
 				_userData.fullname = '';
+			}
+			if (!privilegedOrSelf) {
+				privateFields.forEach((field) => {
+					if (Object.hasOwn(_userData, field)) {
+						_userData[field] = undefined;
+					}
+				});
 			}
 			User.customFields.hideCustomFields(callerUID, _userData, isAdmin || isModOfAny, customFields);
 			return _userData;

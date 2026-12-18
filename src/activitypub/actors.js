@@ -142,6 +142,9 @@ Actors.assert = async (ids, options = {}) => {
 			activitypub.helpers.log(`[activitypub/actors] Processing ${id}`);
 			const actor = (typeof id === 'object' && id.hasOwnProperty('id')) ? id : await activitypub.get('uid', 0, id, { cache: process.env.CI === 'true' });
 
+			// internal values not accepted here.
+			delete actor._canonicalHandle;
+
 			// Verify actor.id hostname matches the queried URL's hostname (prevent spoofed id overwrite).
 			// This check runs unconditionally — before any WebFinger logic.
 			if (typeof id === 'string') {
@@ -344,6 +347,11 @@ Actors.assertGroup = async (ids, options = {}) => {
 		try {
 			activitypub.helpers.log(`[activitypub/actors] Processing group ${id}`);
 			const actor = (typeof id === 'object' && id.hasOwnProperty('id')) ? id : await activitypub.get('uid', 0, id, { cache: process.env.CI === 'true' });
+
+			// Groups never get a canonical handle assigned. Strip any `_canonicalHandle`
+			// smuggled in via the (untrusted) actor document so it cannot be inherited
+			// and used to spoof the category's handle/slug.
+			delete actor._canonicalHandle;
 
 			// Verify actor.id hostname matches the queried URL's hostname (prevent spoofed id overwrite).
 			if (typeof id === 'string') {

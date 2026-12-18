@@ -244,6 +244,7 @@ usersAPI.ban = async function (caller, data) {
 	if (!canLoginIfBanned) {
 		await user.auth.revokeAllSessions(data.uid);
 	}
+	await sockets.disconnectUser(data.uid);
 };
 
 usersAPI.unban = async function (caller, data) {
@@ -463,7 +464,13 @@ usersAPI.getInviteGroups = async (caller, { uid }) => {
 
 usersAPI.addEmail = async (caller, { email, skipConfirmation, uid }) => {
 	const isSelf = parseInt(caller.uid, 10) === parseInt(uid, 10);
-	const canManage = await privileges.admin.can('admin:users', caller.uid);
+	const [canManage, [isAdmin, isTargetAdmin]] = await Promise.all([
+		privileges.admin.can('admin:users', caller.uid),
+		privileges.users.isAdministrator([caller.uid, uid]),
+	]);
+	if (!isSelf && isTargetAdmin && !isAdmin) {
+		throw new Error('[[error:no-privileges]]');
+	}
 	if (skipConfirmation && canManage && !isSelf) {
 		if (!email.length) {
 			await user.email.remove(uid);
@@ -720,9 +727,9 @@ const exportMetadata = new Map([
 ]);
 
 const prepareExport = async ({ uid, type }) => {
-	const [extension] = exportMetadata.get(type);
-	const filename = `${uid}_${type}.${extension}`;
 	try {
+		const [extension] = exportMetadata.get(type);
+		const filename = `${uid}_${type}.${extension}`;
 		const stat = await fs.stat(path.join(__dirname, '../../build/export', filename));
 		return stat;
 	} catch (e) {
@@ -731,6 +738,9 @@ const prepareExport = async ({ uid, type }) => {
 };
 
 usersAPI.checkExportByType = async (caller, { uid, type }) => {
+	if (!exportMetadata.has(type)) {
+		throw new Error('[[error:invalid-data]]');
+	}
 	if (!await privileges.users.canExportData(caller.uid, uid)) {
 		throw new Error('[[error:no-privileges]]');
 	}
@@ -738,6 +748,9 @@ usersAPI.checkExportByType = async (caller, { uid, type }) => {
 };
 
 usersAPI.getExportByType = async (caller, { uid, type }) => {
+	if (!exportMetadata.has(type)) {
+		throw new Error('[[error:invalid-data]]');
+	}
 	if (!await privileges.users.canExportData(caller.uid, uid)) {
 		throw new Error('[[error:no-privileges]]');
 	}
@@ -753,13 +766,13 @@ usersAPI.getExportByType = async (caller, { uid, type }) => {
 };
 
 usersAPI.generateExport = async (caller, { uid, type }) => {
+	if (!exportMetadata.has(type)) {
+		throw new Error('[[error:invalid-data]]');
+	}
 	if (!await privileges.users.canExportData(caller.uid, uid)) {
 		throw new Error('[[error:no-privileges]]');
 	}
-	const validTypes = ['profile', 'posts', 'uploads'];
-	if (!validTypes.includes(type)) {
-		throw new Error('[[error:invalid-data]]');
-	}
+
 	if (!utils.isNumber(uid) || !(parseInt(uid, 10) > 0)) {
 		throw new Error('[[error:invalid-uid]]');
 	}

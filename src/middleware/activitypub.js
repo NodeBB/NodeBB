@@ -168,7 +168,8 @@ middleware.resolveObjects = async function (req, res, next) {
 	if (type !== 'Delete' && (typeof object === 'string' || (Array.isArray(object) && object.every(o => typeof o === 'string')))) {
 		activitypub.helpers.log('[middleware/activitypub] Resolving object(s)...');
 		try {
-			req.body.object = await activitypub.helpers.resolveObjects(object);
+			// Resolve local references with the caller's visibility (req.uid is the verified actor)
+			req.body.object = await activitypub.helpers.resolveObjects(object, req.uid);
 			activitypub.helpers.log('[middleware/activitypub] Object(s) successfully resolved.');
 		} catch (e) {
 			activitypub.helpers.log('[middleware/activitypub] Failed to resolve object(s).');

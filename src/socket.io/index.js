@@ -95,6 +95,7 @@ Sockets.init = async function (server) {
 function onConnection(socket) {
 	socket.uid = socket.request.uid;
 	socket.data.uid = String(socket.uid); // socket.data is shared between nodes via fetchSockets
+	socket.data.sessionId = socket.request.sessionId;
 	socket.ip = socketIp.getClientIp(socket.request);
 	socket.request.ip = socket.ip;
 	logger.io_one(socket, socket.uid);
@@ -200,7 +201,7 @@ async function onMessage(socket, payload) {
 			socket.previousEvents.shift();
 		}
 
-		if (!event.startsWith('admin.') && ratelimit.isFlooding(socket)) {
+		if (await ratelimit.isFlooding(socket)) {
 			winston.warn(`[socket.io] Too many emits! Disconnecting uid : ${socket.uid}. Events : ${socket.previousEvents}`);
 			return socket.disconnect();
 		}
@@ -288,6 +289,7 @@ async function authorize(request, callback) {
 		sessionId: request.signedCookies ? request.signedCookies[nconf.get('sessionKey')] : null,
 		request: request,
 	});
+	request.sessionId = sessionId;
 
 	const sessionData = await db.sessionStoreGet(sessionId);
 	request.session = sessionData;
@@ -301,6 +303,34 @@ async function authorize(request, callback) {
 
 Sockets.in = function (room) {
 	return Sockets.server && Sockets.server.in(room);
+};
+
+Sockets.disconnectSessions = async function (uid, sessionIds) {
+	if (!Sockets.server) {
+		return;
+	}
+	try {
+		const revoked = new Set(sessionIds.map(String));
+		const sockets = await Sockets.server.in(`uid_${uid}`).fetchSockets();
+		for (const s of sockets) {
+			if (!s.data.sessionId || revoked.has(String(s.data.sessionId))) {
+				s.disconnect(true);
+			}
+		}
+	} catch (err) {
+		winston.error(err);
+	}
+};
+
+Sockets.disconnectUser = async function (uid) {
+	if (!Sockets.server) {
+		return;
+	}
+	try {
+		await Sockets.server.in(`uid_${uid}`).disconnectSockets(true);
+	} catch (err) {
+		winston.error(err);
+	}
 };
 
 Sockets.getUserSocketCount = function (uid) {

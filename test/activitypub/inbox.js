@@ -770,6 +770,93 @@ describe('Inbox', () => {
 				});
 			});
 
+			describe('(Update) refetch origin binding', () => {
+				async function setupCrossOriginScenario() {
+					const { id: attackerGroup } = helpers.mocks.group({ id: `https://attacker.example/group/${utils.generateUUID()}` });
+					const { id: victimActor } = helpers.mocks.person();
+					const { id: attackerActor } = helpers.mocks.person({ id: `https://attacker.example/user/${utils.generateUUID()}` });
+
+					// Mirror the victim's post into the attacker group's category (e.g. via a prior legitimate announce)
+					const { note: victimNote } = helpers.mocks.note({
+						attributedTo: victimActor,
+						audience: [attackerGroup],
+					});
+					await activitypub.notes.assert(0, victimNote.id, { skipChecks: true });
+
+					// The attacker mirrors their own post into the same category. Its URL is
+					// served by attacker.example, a server the attacker controls.
+					const attackerPostId = `https://attacker.example/object/${utils.generateUUID()}`;
+					const { note: attackerNote } = helpers.mocks.note({
+						id: attackerPostId,
+						attributedTo: attackerActor,
+						audience: [attackerGroup],
+					});
+					// mocks.note caches under the generated id; re-register under the overridden URL
+					// so the mocked server serves it at the requested location.
+					activitypub._cache.set(`0;${attackerPostId}`, attackerNote);
+					await activitypub.notes.assert(0, attackerPostId, { skipChecks: true });
+
+					return { attackerGroup, victimActor, attackerPostId, victimPostId: victimNote.id };
+				}
+
+				function buildWrappedUpdate({ actor, targetId }) {
+					const { activity: update } = helpers.mocks.update({
+						actor,
+						object: {
+							'@context': 'https://www.w3.org/ns/activitystreams',
+							id: targetId,
+							type: 'Note',
+							to: ['https://www.w3.org/ns/activitystreams#Public'],
+						},
+					});
+					return update;
+				}
+
+				it('should reject a refetched object whose id does not match the requested URI', async () => {
+					const { attackerGroup, victimActor, attackerPostId, victimPostId } = await setupCrossOriginScenario();
+					const originalContent = await posts.getPostField(victimPostId, 'content');
+
+					// The attacker's server answers the refetch of their own post URL with a
+					// forged document claiming the victim's post id and authorship.
+					const { note: forged } = helpers.mocks.note({
+						id: victimPostId,
+						attributedTo: victimActor,
+						content: '<p>pwned</p>',
+					});
+					activitypub._cache.set(`0;${attackerPostId}`, forged);
+
+					const update = buildWrappedUpdate({ actor: victimActor, targetId: attackerPostId });
+					const { activity } = helpers.mocks.announce({ actor: attackerGroup, object: update });
+
+					await activitypub.inbox.announce({ body: activity });
+
+					// The forged document must be rejected: its id origin does not match the
+					// requested URI, so the victim's post is left untouched.
+					const content = await posts.getPostField(victimPostId, 'content');
+					assert.strictEqual(content, originalContent);
+				});
+
+				it('should reject a forged Tombstone for a foreign id', async () => {
+					const { attackerGroup, victimActor, attackerPostId, victimPostId } = await setupCrossOriginScenario();
+
+					// The attacker's server answers the refetch with a tombstone claiming the
+					// victim's post id — which would delete the victim's post.
+					activitypub._cache.set(`0;${attackerPostId}`, {
+						'@context': 'https://www.w3.org/ns/activitystreams',
+						id: victimPostId,
+						type: 'Tombstone',
+					});
+
+					const update = buildWrappedUpdate({ actor: victimActor, targetId: attackerPostId });
+					const { activity } = helpers.mocks.announce({ actor: attackerGroup, object: update });
+
+					await activitypub.inbox.announce({ body: activity });
+
+					const isDeleted = await posts.getPostField(victimPostId, 'deleted');
+					assert.notStrictEqual(isDeleted, 1);
+				});
+			});
+
 			describe('(Delete)', () => {
 				it('should delete a remote post when announced', async () => {
 					const { id: cid } = helpers.mocks.group();

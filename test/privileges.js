@@ -35,5 +35,41 @@ describe('Privileges', () => {
 			false
 		);
 	});
+
+	describe('canExportData', () => {
+		let delegatedUid;
+		let otherUid;
+
+		before(async () => {
+			otherUid = await user.create({ username: 'export-target' });
+			delegatedUid = await user.create({ username: 'delegated-manager' });
+			await privileges.admin.give(['admin:users'], delegatedUid);
+		});
+
+		after(async () => {
+			await privileges.admin.rescind(['admin:users'], delegatedUid);
+		});
+
+		it('should allow exporting one\'s own data', async () => {
+			assert.strictEqual(await privileges.users.canExportData(otherUid, otherUid), true);
+		});
+
+		it('should allow administrators to export any user\'s data', async () => {
+			assert.strictEqual(await privileges.users.canExportData(adminUid, otherUid), true);
+			assert.strictEqual(await privileges.users.canExportData(adminUid, delegatedUid), true);
+		});
+
+		it('should allow admin:users holders to export regular users\' data', async () => {
+			assert.strictEqual(await privileges.users.canExportData(delegatedUid, otherUid), true);
+		});
+
+		it('should deny regular users exporting other users\' data', async () => {
+			assert.strictEqual(await privileges.users.canExportData(otherUid, regularUid), false);
+		});
+
+		it('should not let admin:users holders export administrators\' data', async () => {
+			assert.strictEqual(await privileges.users.canExportData(delegatedUid, adminUid), false);
+		});
+	});
 });
 

@@ -264,6 +264,12 @@ inbox.update = async (req) => {
 		try {
 			const refetched = await activitypub.get('uid', 0, object.id);
 			if (refetched) {
+				const requestedHost = new URL(object.id).host;
+				const fetchedHost = refetched.id ? new URL(refetched.id).host : null;
+				if (fetchedHost !== requestedHost) {
+					activitypub.helpers.log(`[activitypub/inbox.update] Refetched object id (${refetched.id}) origin does not match the requested id (${object.id}); rejecting.`);
+					return null;
+				}
 				object = refetched;
 			}
 		} catch (e) {
@@ -621,7 +627,7 @@ inbox.announce = async (req) => {
 	// Resolve string object references (e.g., Announce wrapping a post URL)
 	if (typeof object === 'string') {
 		try {
-			object = await activitypub.helpers.resolveObjects(object);
+			object = await activitypub.helpers.resolveObjects(object, actor);
 		} catch (e) {
 			activitypub.helpers.log(`[activitypub/inbox.announce] Failed to resolve object, using raw id: ${object}`);
 			object = { id: object };
@@ -710,7 +716,7 @@ inbox.announce = async (req) => {
 			req.body = object;
 			if (typeof req.body.object === 'string') {
 				try {
-					req.body.object = await activitypub.helpers.resolveObjects(req.body.object);
+					req.body.object = await activitypub.helpers.resolveObjects(req.body.object, actor);
 				} catch (e) {
 					activitypub.helpers.log(`[activitypub/inbox.like] Failed to resolve like object, using raw id: ${req.body.object}`);
 					req.body.object = { id: req.body.object };

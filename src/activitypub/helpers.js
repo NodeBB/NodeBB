@@ -13,6 +13,8 @@ const meta = require('../meta');
 const posts = require('../posts');
 const categories = require('../categories');
 const messaging = require('../messaging');
+const privileges = require('../privileges');
+const utils = require('../utils');
 const request = require('../request');
 const db = require('../database');
 const ttl = require('../cache/ttl');
@@ -490,7 +492,7 @@ Helpers.resolveActor = (type, id) => {
 	}
 };
 
-Helpers.resolveActivity = async (activity, data, id, resolved) => {
+Helpers.resolveActivity = async (activity, data, id, resolved, callerUid) => {
 	switch (activity.toLowerCase()) {
 		case 'follow': {
 			const actor = await Helpers.resolveActor(resolved.type, resolved.id);
@@ -505,7 +507,7 @@ Helpers.resolveActivity = async (activity, data, id, resolved) => {
 		}
 		case 'announce':
 		case 'create': {
-			const object = await Helpers.resolveObjects(resolved.id);
+			const object = await Helpers.resolveObjects(resolved.id, callerUid);
 			// local create activities are assumed to come from the user who created the underlying object
 			const actor = object.attributedTo || object.actor;
 			return {
@@ -522,16 +524,33 @@ Helpers.resolveActivity = async (activity, data, id, resolved) => {
 	}
 };
 
-Helpers.resolveObjects = async (ids) => {
+Helpers.resolveObjects = async (ids, caller) => {
 	if (!Array.isArray(ids)) {
 		ids = [ids];
 	}
+
+	// Caller identity used for visibility checks when expanding local references. A local user's
+	// actor URL maps to their uid; remote (or unknown) callers are treated as the fediverse
+	// pseudo-user, matching the identity the public ActivityPub endpoints use for remote actors.
+	let callerUid = activitypub._constants.uid;
+	if (utils.isNumber(caller)) {
+		callerUid = parseInt(caller, 10);
+	} else if (typeof caller === 'string' && Helpers.isUri(caller)) {
+		const { host, pathname } = new URL(caller);
+		if (host === nconf.get('url_parsed').host) {
+			const match = /^\/uid\/(\d+)$/.exec(pathname.replace(nconf.get('relative_path') || '', ''));
+			if (match) {
+				callerUid = parseInt(match[1], 10);
+			}
+		}
+	}
+
 	const objects = await Promise.all(ids.map(async (id) => {
 		// try to get a local ID first
 		const { type, id: resolvedId, activity, data: activityData } = await Helpers.resolveLocalId(id);
 		// activity data is only resolved for local IDs - so this will be false for remote posts
 		if (activity) {
-			return Helpers.resolveActivity(activity, activityData, id, { type, id: resolvedId });
+			return Helpers.resolveActivity(activity, activityData, id, { type, id: resolvedId }, callerUid);
 		}
 		switch (type) {
 			case 'user': {
@@ -542,6 +561,9 @@ Helpers.resolveObjects = async (ids) => {
 			}
 
 			case 'post': {
+				if (!await privileges.posts.canRead(resolvedId, callerUid)) {
+					throw new Error('[[error:activitypub.invalid-id]]');
+				}
 				const post = (await posts.getPostSummaryByPids(
 					[resolvedId],
 					activitypub._constants.uid,
@@ -551,6 +573,10 @@ Helpers.resolveObjects = async (ids) => {
 					}
 				)).pop();
 				if (!post) {
+					throw new Error('[[error:activitypub.invalid-id]]');
+				}
+				const topic = post.topic || {};
+				if (post.deleted || topic.deleted || (topic.scheduled && topic.scheduled > Date.now())) {
 					throw new Error('[[error:activitypub.invalid-id]]');
 				}
 				return activitypub.mocks.notes.public(post);
@@ -568,6 +594,9 @@ Helpers.resolveObjects = async (ids) => {
 					throw new Error('[[error:activitypub.invalid-id]]');
 				}
 				const messageObj = await messaging.getMessageFields(resolvedId, []);
+				if (!messageObj || !await messaging.canViewMessage(resolvedId, messageObj.roomId, callerUid)) {
+					throw new Error('[[error:activitypub.invalid-id]]');
+				}
 				messageObj.content = await messaging.parse(messageObj.content, messageObj.fromuid, 0, messageObj.roomId, false);
 				return activitypub.mocks.notes.private({ messageObj });
 			}

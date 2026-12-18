@@ -13,6 +13,15 @@ utils.tokens = {};
 
 utils.tokens.fingerprint = token => crypto.createHash('sha256').update(token).digest('hex');
 
+utils.tokens.parseUid = (uid) => {
+	const raw = String(uid ?? '').trim();
+	const parsed = Number(raw);
+	if (!/^\d+$/.test(raw) || !Number.isSafeInteger(parsed) || String(parsed) !== raw) {
+		throw new Error('[[error:invalid-uid]]');
+	}
+	return parsed;
+};
+
 utils.tokens.resolveIdentifier = async (identifier) => {
 	identifier = String(identifier || '').trim();
 	if (!identifier) {
@@ -81,11 +90,9 @@ utils.tokens.get = async (tokens) => {
 };
 
 utils.tokens.generate = async ({ uid, description }) => {
-	if (!srcUtils.isNumber(uid)) {
-		throw new Error('[[error:invalid-uid]]');
-	}
-	if (parseInt(uid, 10) !== 0) {
-		const uidExists = await user.exists(uid);
+	const parsedUid = utils.tokens.parseUid(uid);
+	if (parsedUid !== 0) {
+		const uidExists = await user.exists(parsedUid);
 		if (!uidExists) {
 			throw new Error('[[error:no-user]]');
 		}
@@ -94,7 +101,7 @@ utils.tokens.generate = async ({ uid, description }) => {
 	const token = srcUtils.generateUUID();
 	const timestamp = Date.now();
 
-	return utils.tokens.add({ token, uid, description, timestamp });
+	return utils.tokens.add({ token, uid: parsedUid, description, timestamp });
 };
 
 utils.tokens.add = async ({ token, uid, description = '', timestamp = Date.now() }) => {
@@ -112,18 +119,16 @@ utils.tokens.add = async ({ token, uid, description = '', timestamp = Date.now()
 };
 
 utils.tokens.update = async (token, { uid, description }) => {
-	if (!srcUtils.isNumber(uid)) {
-		throw new Error('[[error:invalid-uid]]');
-	}
-	if (parseInt(uid, 10) !== 0) {
-		const uidExists = await user.exists(uid);
+	const parsedUid = utils.tokens.parseUid(uid);
+	if (parsedUid !== 0) {
+		const uidExists = await user.exists(parsedUid);
 		if (!uidExists) {
 			throw new Error('[[error:no-user]]');
 		}
 	}
 	await Promise.all([
-		db.setObject(`token:${token}`, { uid, description }),
-		db.sortedSetAdd(`tokens:uid`, uid, token),
+		db.setObject(`token:${token}`, { uid: parsedUid, description }),
+		db.sortedSetAdd(`tokens:uid`, parsedUid, token),
 	]);
 
 	return await utils.tokens.get(token);

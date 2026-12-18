@@ -545,6 +545,30 @@ describe('authentication', () => {
 			assert(Object.keys(sessions).length > 0);
 		});
 
+		it('should stamp a revocation time when all sessions are revoked', async () => {
+			await user.auth.revokeAllSessions(uid);
+			const revokedAt = parseInt(await db.get(`uid:${uid}:sessions:revokedAt`), 10);
+			assert(revokedAt > 0);
+		});
+
+		it('should allow login when the session revocation predates the login', async () => {
+			await db.set(`uid:${uid}:sessions:revokedAt`, Date.now() - 60000);
+			const { jar } = await helpers.loginUser(username, password);
+			assert((await db.sortedSetCard(`uid:${uid}:sessions`)) > 0);
+			const { response } = await request.get(`${nconf.get('url')}/api/self`, { jar });
+			assert.strictEqual(response.statusCode, 200);
+		});
+
+		it('should invalidate a login that races with a session revocation', async () => {
+			// Simulates an email change/password reset confirmed while this login is in flight:
+			// the revocation stamp lands after the login started, so the new session is invalidated.
+			await db.set(`uid:${uid}:sessions:revokedAt`, Date.now() + 60000);
+			const { jar } = await helpers.loginUser(username, password);
+			assert.strictEqual(await db.sortedSetCard(`uid:${uid}:sessions`), 0);
+			const { response } = await request.get(`${nconf.get('url')}/api/self`, { jar });
+			assert.strictEqual(response.statusCode, 401);
+		});
+
 		it('should track the new session when a logged-in user signs in as another user', async () => {
 			const firstUsername = utils.generateUUID().slice(0, 10);
 			const firstPassword = utils.generateUUID();
@@ -1125,6 +1149,44 @@ describe('authentication', () => {
 			assert.strictEqual(response.statusCode, 403);
 			assert.strictEqual(body.error, '[[error:user-banned]]');
 			await user.bans.unban(newUid);
+		});
+
+		it('should not exempt a bearer token of another user from API reauth on a cookie-authenticated request', async () => {
+			const { jar: sessionJar } = await helpers.loginUser('regular', 'regularpwd');
+			const { response } = await helpers.request('post', '/api/v3/users/reauth/verify', {
+				jar: sessionJar,
+				body: {},
+				headers: {
+					Authorization: `Bearer ${userToken}`,
+				},
+			});
+			assert.strictEqual(response.statusCode, 401);
+		});
+
+		it('should exempt a bearer token of the session user from API reauth', async () => {
+			const { jar: sessionJar } = await helpers.loginUser('regular', 'regularpwd');
+			const ownToken = await api.utils.tokens.generate({ uid: regularUid, description: 'own token' });
+			const { response, body } = await helpers.request('post', '/api/v3/users/reauth/verify', {
+				jar: sessionJar,
+				body: {},
+				headers: {
+					Authorization: `Bearer ${ownToken}`,
+				},
+			});
+			assert.strictEqual(response.statusCode, 200);
+			assert.strictEqual(body.verified, true);
+		});
+
+		it('should exempt a master token from API reauth on a cookie-authenticated request', async () => {
+			const { jar: sessionJar } = await helpers.loginUser('regular', 'regularpwd');
+			const { response } = await helpers.request('post', '/api/v3/users/reauth/verify', {
+				jar: sessionJar,
+				body: {},
+				headers: {
+					Authorization: `Bearer ${masterToken}`,
+				},
+			});
+			assert.strictEqual(response.statusCode, 200);
 		});
 	});
 });
