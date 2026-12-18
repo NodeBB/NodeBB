@@ -1150,5 +1150,43 @@ describe('authentication', () => {
 			assert.strictEqual(body.error, '[[error:user-banned]]');
 			await user.bans.unban(newUid);
 		});
+
+		it('should not exempt a bearer token of another user from API reauth on a cookie-authenticated request', async () => {
+			const { jar: sessionJar } = await helpers.loginUser('regular', 'regularpwd');
+			const { response } = await helpers.request('post', '/api/v3/users/reauth/verify', {
+				jar: sessionJar,
+				body: {},
+				headers: {
+					Authorization: `Bearer ${userToken}`,
+				},
+			});
+			assert.strictEqual(response.statusCode, 401);
+		});
+
+		it('should exempt a bearer token of the session user from API reauth', async () => {
+			const { jar: sessionJar } = await helpers.loginUser('regular', 'regularpwd');
+			const ownToken = await api.utils.tokens.generate({ uid: regularUid, description: 'own token' });
+			const { response, body } = await helpers.request('post', '/api/v3/users/reauth/verify', {
+				jar: sessionJar,
+				body: {},
+				headers: {
+					Authorization: `Bearer ${ownToken}`,
+				},
+			});
+			assert.strictEqual(response.statusCode, 200);
+			assert.strictEqual(body.verified, true);
+		});
+
+		it('should exempt a master token from API reauth on a cookie-authenticated request', async () => {
+			const { jar: sessionJar } = await helpers.loginUser('regular', 'regularpwd');
+			const { response } = await helpers.request('post', '/api/v3/users/reauth/verify', {
+				jar: sessionJar,
+				body: {},
+				headers: {
+					Authorization: `Bearer ${masterToken}`,
+				},
+			});
+			assert.strictEqual(response.statusCode, 200);
+		});
 	});
 });

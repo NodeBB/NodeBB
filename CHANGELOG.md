@@ -1,3 +1,60 @@
+#### v4.17.1 (2026-12-18)
+
+##### Chores
+
+*  incrementing version number - v4.17.1 (70fd981a)
+*  up android pack (57220d8f)
+*  up android pack (13b16d97)
+*  up deps (b6fa5b0b)
+*  up harmony, spam-be-gone (d6090a1f)
+*  update changelog for v4.17.0 (f0cc15a7)
+
+##### Bug Fixes
+
+*  check if token belongs to user in verifyBearerToken (5f678407)
+*  dont allow gmods to get raw chat messages from other rooms (8ef16509)
+*  revoke inflight login if sessions are revoked (#15254) (e22c3931)
+*  validate uid when managing API tokens (acf02ecc)
+*  disconnect user sockets on delete account (9906428e)
+*  enforce socket access controls (55642a47)
+*  add derived fields into privateFields so they are only returned for self and privileged users (e21c7c75)
+*  check if type is valid in export function (17cb6a40)
+*  only return flagObj if req.uid can view it (0c063b1c)
+*  dont allow banned users to make api requests (9fa7eef9)
+*  dont allow renaming system groups (a4c5a887)
+*  dont allow inviting users to public chat rooms if target uid is not in allowed groups (44e65720)
+*  closes #15244, add a small delay in restart (06140025)
+*  prevent delegated admins from exporting super admin data (1347996d)
+*  dont allow users with admin:users to change admin emails (90b5ec40)
+*  disable diff api routes if post history is disabled (146b744b)
+*  hide some fields from unprivileged users (6b5c6558)
+*  closes #15241, remove invalid attrs from sitemap (5f335ae6)
+*  outgoing page with long urls breaking layout on mobile (002748b7)
+* **activitypub:**
+  *  bind announce-wrapped Update refetch to requested URI origin (5c644fa1)
+  *  strip smuggled _canonicalHandle from remote actor docs (04c75204)
+  *  bound context collection pagination walk (0516edfa)
+  *  gate inbox object resolution by caller visibility (f449100f)
+* **user:**  bind link verification to value and clear stale flags on change (abf43eef)
+* **topics:**  require destination read privilege for crossposts (cbdb559c)
+* **posts:**  validate cid edits on queued topics (c08f02c9)
+* **routes:**  apply plugin hooks to legacy api routes (9d2b4fc4)
+* **deps:**
+  *  bump 2factor (0b6b21b6)
+  *  bump 2factor (9881443a)
+* **middleware:**  gate bearer trust on verified tokens (9b32c92c)
+
+##### Refactors
+
+*  if user doesnt have edit permission dont return edit duration expired errors (71e89c47)
+*  rate limit guest calls to admin. emits (f9f47fdf)
+*  ignore sitemap.tpl in lint-tpl (20ad81a0)
+
+##### Tests
+
+* **posts:**  adapt queue cid edits to validated cid values (19eacc82)
+* **controllers:**  restore router.page hooks after error suite (6ce333db)
+
 #### v4.17.0 (2026-12-10)
 
 ##### Chores
