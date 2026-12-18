@@ -81,7 +81,7 @@
         "express-useragent": "2.4.0",
         "fetch-cookie": "3.2.0",
         "file-loader": "6.2.0",
-        "file-type": "22.3.0",
+        "file-type": "22.4.0",
         "fs-extra": "11.4.1",
         "graceful-fs": "4.2.12",
         "helmet": "8.3.1",
