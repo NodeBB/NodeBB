@@ -175,9 +175,10 @@ Thumbs.filterThumbs = function (thumbs) {
 		if (thumb.startsWith('http')) {
 			return true;
 		}
-		// ensure it is in upload path
+		// only user uploads in /files are valid local thumbs (not /system, /profile, /category, etc.)
+		const filesPath = path.join(upload_path, 'files');
 		const fullPath = path.join(upload_path, thumb);
-		return file.isPathInside(upload_path, fullPath);
+		return fullPath !== filesPath && file.isPathInside(filesPath, fullPath);
 	});
 	return thumbs;
 };

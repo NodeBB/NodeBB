@@ -993,5 +993,73 @@ describe('Upload Controllers', () => {
 			const pids = await db.getSortedSetRange(`upload:${md5(ownRelPath)}:pids`, 0, -1);
 			assert.deepStrictEqual(pids, []);
 		});
+
+		it('should reject thumbs outside of /files (system, profile, traversal)', () => {
+			const filtered = topics.thumbs.filterThumbs([
+				'/system/favicon.ico',
+				'/profile/uid-3/3-profileavatar-1.png',
+				'/category/category-1.png',
+				'/files/../system/favicon.ico',
+				'/files/../../config.json',
+				'/files',
+				'/files/ok.png',
+				'https://example.org/img.png',
+			]);
+			assert.deepStrictEqual(filtered, ['/files/ok.png', 'https://example.org/img.png']);
+		});
+
+		describe('files without an owner record', () => {
+			const targets = [
+				{ rel: '/system/thumb-regression-favicon.ico', dir: 'system' },
+				{ rel: '/profile/uid-999999/999999-profileavatar-1.png', dir: 'profile/uid-999999' },
+				{ rel: '/files/groupCover-thumb-regression.png', dir: 'files' },
+			];
+
+			before(async () => {
+				await Promise.all(targets.map(async ({ rel, dir }) => {
+					await fs.mkdir(path.join(nconf.get('upload_path'), dir), { recursive: true });
+					await fs.writeFile(path.join(nconf.get('upload_path'), rel), 'x');
+				}));
+			});
+
+			after(async () => {
+				await Promise.all(targets.map(({ rel }) => file.delete(path.join(nconf.get('upload_path'), rel))));
+				await fs.rm(path.join(nconf.get('upload_path'), 'profile/uid-999999'), { recursive: true, force: true });
+			});
+
+			it('should not be stored as thumbs outside of /files when creating a topic', async () => {
+				const result = await topics.post({
+					uid: maliciousUid,
+					title: 'attacker topic with system thumbs',
+					content: 'attacker content',
+					cid,
+					thumbs: targets.map(t => t.rel),
+				});
+				const thumbs = await topics.getTopicField(result.topicData.tid, 'thumbs');
+				assert.deepStrictEqual(thumbs, ['/files/groupCover-thumb-regression.png']);
+			});
+
+			it('should not be deleted from disk when a thumb pointing at them is deleted', async () => {
+				const result = await topics.post({
+					uid: maliciousUid,
+					title: 'attacker topic with legacy thumbs',
+					content: 'attacker content',
+					cid,
+				});
+				const { tid } = result.topicData;
+				// simulate thumbs stored before filtering was tightened
+				await topics.setTopicFields(tid, {
+					thumbs: JSON.stringify(targets.map(t => t.rel)),
+					numThumbs: targets.length,
+				});
+
+				await topics.thumbs.delete(tid, targets.map(t => t.rel));
+
+				for (const { rel } of targets) {
+					// eslint-disable-next-line no-await-in-loop
+					assert.strictEqual(await file.exists(path.join(nconf.get('upload_path'), rel)), true, `${rel} was deleted`);
+				}
+			});
+		});
 	});
 });

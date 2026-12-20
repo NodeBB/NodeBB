@@ -226,10 +226,11 @@ module.exports = function (Posts) {
 				filePaths.map(async filePath => (await Posts.uploads.isOrphan(filePath) ? filePath : false))
 			)).filter(Boolean);
 
-			// Only delete paths that are owned by the post's uid
+			// Only delete paths that are explicitly owned by the post's uid.
+			// Files without an owner record (avatars, covers, branding) are never deleted here
 			const deletePaths = (await Promise.all(orphanPaths.map(async (filePath) => {
 				const uid = await db.getObjectField(`upload:${md5(filePath)}`, 'uid');
-				return !uid || parseInt(uid, 10) === parseInt(postUid, 10) ? filePath : false;
+				return uid && parseInt(uid, 10) === parseInt(postUid, 10) ? filePath : false;
 			}))).filter(Boolean);
 
 			const uploaderUids = (await db.getObjectsFields(
