@@ -28,16 +28,32 @@ inbox.helpers = {
 		return activitypub._constants.acceptablePublicAddresses.some(address => recipients.includes(address));
 	},
 	assertSameOrigin: (actor, target) => {
-		// Asserts that an actor is same-origin with a target URL (a category for
-		// Lock/Unlock, the object itself for Delete). Throws on mismatch.
-		// Future work (FEP 1b12): once categories expose a moderators collection
-		// (Group `attributedTo`), remote moderators of local categories should be
-		// able to moderate topics within them, validated against that collection.
+		// Same-origin alone is only an authentication signal: signature
+		// verification binds the signer to the claimed actor, but any signed
+		// account on the origin can sign, so it does not authorize moderation
+		// or authorship (FEP-fe34 assumes the origin server validates before
+		// publishing; a direct inbox POST bypasses that server-side check).
 		const actorHostname = new URL(actor).hostname;
 		const targetHostname = new URL(target).hostname;
 		if (actorHostname !== targetHostname) {
 			throw new Error('[[error:activitypub.origin-mismatch]]');
 		}
+	},
+	assertCategoryActor: (actor, cid) => {
+		if (actor !== cid) {
+			throw new Error('[[error:no-privileges]]');
+		}
+	},
+	attributedToMatchesActor: (actor, attributedTo) => {
+		let actorId = Array.isArray(actor) ? actor[0] : actor;
+		if (actorId && typeof actorId === 'object' && actorId.id) {
+			actorId = actorId.id;
+		}
+		let attributed = attributedTo;
+		if (attributed && typeof attributed === 'object' && !Array.isArray(attributed) && attributed.id) {
+			attributed = attributed.id;
+		}
+		return typeof actorId === 'string' && typeof attributed === 'string' && actorId === attributed;
 	},
 	validateTopicModeration: async (req, action, objectOverride) => {
 		// Validates a remote moderation activity (Lock, Undo, Delete).
@@ -80,9 +96,7 @@ inbox.helpers = {
 			return;
 		}
 
-		// Check same-origin: actor must be from the same host as the topic's category
-		inbox.helpers.assertSameOrigin(actor, cid);
-
+		inbox.helpers.assertCategoryActor(actor, cid);
 		return { actor, id: object, tid, cid };
 	},
 };
@@ -101,6 +115,12 @@ inbox._reject = function (type, object, target, senderType = 'uid', id = 0) {
 
 inbox.create = async (req) => {
 	const { object, actor } = req.body;
+
+	const isPublic = inbox.helpers.publiclyAddressed([...(object.to || []), ...(object.cc || [])]);
+	if (!isPublic && !inbox.helpers.attributedToMatchesActor(actor, object.attributedTo)) {
+		activitypub.helpers.log(`[activitypub/inbox.create] attributedTo does not match actor for non-public object, rejecting.`);
+		return null;
+	}
 
 	// attributedTo must be same-origin
 	if (actor && object.attributedTo) {
@@ -129,7 +149,6 @@ inbox.create = async (req) => {
 	}
 
 	// Alternative logic for non-public objects
-	const isPublic = inbox.helpers.publiclyAddressed([...(object.to || []), ...(object.cc || [])]);
 	if (!isPublic) {
 		return await activitypub.notes.assertPrivate(object);
 	}
@@ -182,18 +201,13 @@ inbox.remove = async (req) => {
 		return; // post not cached; do nothing.
 	}
 
-	// Ensure that cid is same-origin as the actor
 	const tid = await posts.getPostField(mainPid, 'tid');
 	const cid = await topics.getTopicField(tid, 'cid');
 	if (utils.isNumber(cid) || cid !== fromCid) {
 		// remote removal of topic in local cid, or resolved cid does not match
 		return;
 	}
-	const actorHostname = new URL(actor).hostname;
-	const cidHostname = new URL(cid).hostname;
-	if (actorHostname !== cidHostname) {
-		throw new Error('[[error:activitypub.origin-mismatch]]');
-	}
+	inbox.helpers.assertCategoryActor(actor, cid);
 
 	activitypub.helpers.log(`[activitypub/inbox/remove] Removing topic ${tid} from ${cid}`);
 	await topics.tools.move(tid, {
@@ -218,19 +232,14 @@ inbox.move = async (req) => {
 		return; // post not cached; do nothing.
 	}
 
-	// Ensure that cid is same-origin as the actor
 	const tid = await posts.getPostField(mainPid, 'tid');
 	const cid = await topics.getTopicField(tid, 'cid');
 	if (utils.isNumber(cid) || cid !== fromCid) {
 		// remote removal of topic in local cid, or resolved cid does not match
 		return;
 	}
-	const actorHostname = new URL(actor).hostname;
-	const toCidHostname = new URL(toCid).hostname;
-	const fromCidHostname = new URL(fromCid).hostname;
-	if (actorHostname !== toCidHostname || actorHostname !== fromCidHostname) {
-		throw new Error('[[error:activitypub.origin-mismatch]]');
-	}
+	inbox.helpers.assertCategoryActor(actor, fromCid);
+	inbox.helpers.assertSameOrigin(actor, toCid);
 
 	activitypub.helpers.log(`[activitypub/inbox/remove] Moving topic ${tid} from ${fromCid} to ${toCid}`);
 	await topics.tools.move(tid, {
@@ -285,6 +294,11 @@ inbox.update = async (req) => {
 	const objectHostname = new URL(object.id).hostname;
 	if (actorHostname !== objectHostname) {
 		throw new Error('[[error:activitypub.origin-mismatch]]');
+	}
+
+	if (!isPublic && !inbox.helpers.attributedToMatchesActor(actor, object.attributedTo)) {
+		activitypub.helpers.log(`[activitypub/inbox.update] attributedTo does not match actor for non-public object, rejecting.`);
+		return null;
 	}
 
 	// attributedTo must be same-origin
