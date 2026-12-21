@@ -10,6 +10,7 @@ const categories = require('../src/categories');
 const user = require('../src/user');
 const meta = require('../src/meta');
 const privileges = require('../src/privileges');
+const utils = require('../src/utils');
 const helpers = require('./helpers');
 
 describe('feeds', () => {
@@ -84,6 +85,30 @@ describe('feeds', () => {
 		const { response } = await request.get(`${nconf.get('url')}/category/${cid}.rss`);
 		assert.equal(response.statusCode, 404);
 		await privileges.categories.give(['groups:read'], cid, 'guests');
+	});
+
+	describe('category feed with crossposted restricted topic', () => {
+		it('should not expose a crossposted restricted topic to guests', async () => {
+			meta.config['feeds:disableRSS'] = 0;
+			const { cid: sourceCid } = await categories.create({ name: utils.generateUUID().slice(0, 8) });
+			const { cid: destCid } = await categories.create({ name: utils.generateUUID().slice(0, 8) });
+			for (const group of ['guests', 'spiders', 'fediverse']) {
+				// eslint-disable-next-line no-await-in-loop
+				await privileges.categories.rescind(['groups:topics:read'], sourceCid, group);
+			}
+			const authorUid = await user.create({ username: utils.generateUUID().slice(0, 8) });
+			const marker = 'PRIVATE-FEED-' + utils.generateUUID();
+			const { topicData } = await topics.post({
+				uid: authorUid,
+				cid: sourceCid,
+				title: marker,
+				content: marker,
+			});
+			await topics.crossposts.add(topicData.tid, destCid, authorUid);
+			const { response, body } = await request.get(`${nconf.get('url')}/category/${destCid}.rss`);
+			assert.equal(response.statusCode, 200);
+			assert(!body.includes(marker), 'Guest category feed must not contain restricted crossposted topic');
+		});
 	});
 
 	describe('private feeds and tokens', () => {

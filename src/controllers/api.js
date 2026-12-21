@@ -7,6 +7,7 @@ const user = require('../user');
 const categories = require('../categories');
 const plugins = require('../plugins');
 const languages = require('../languages');
+const privileges = require('../privileges');
 const { generateToken } = require('../middleware/csrf');
 const utils = require('../utils');
 
@@ -155,9 +156,13 @@ apiController.getConfig = async function (req, res) {
 	res.json(config);
 };
 
-apiController.getModerators = async function (req, res) {
+apiController.getModerators = async function (req, res, next) {
+	const canRead = await privileges.categories.can('read', req.params.cid, req.uid);
+	if (!canRead) {
+		return next();
+	}
 	const moderators = await categories.getModerators(req.params.cid);
-	res.json({ moderators: moderators });
+	res.json({ moderators });
 };
 
 require('../promisify')(apiController, ['getConfig', 'getObject', 'getModerators']);

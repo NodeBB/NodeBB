@@ -71,6 +71,58 @@ describe('uploads.js', () => {
 		});
 	});
 
+	describe('.deleteAllUploads()', () => {
+		let uid;
+		let relativePath;
+
+		beforeEach(async () => {
+			uid = await user.create({
+				username: utils.generateUUID(),
+				password: utils.generateUUID(),
+				gdpr_consent: 1,
+			});
+			relativePath = `/files/${utils.generateUUID()}`;
+
+			fs.closeSync(fs.openSync(path.join(nconf.get('upload_path'), relativePath), 'w'));
+			await user.associateUpload(uid, relativePath);
+		});
+
+		it('should delete the file and its index entries', async () => {
+			await user.deleteAllUploads(uid);
+
+			assert.strictEqual(await file.exists(path.join(nconf.get('upload_path'), relativePath)), false);
+			assert.deepStrictEqual(await db.getSortedSetMembers(`uid:${uid}:uploads`), []);
+			assert.strictEqual(await db.exists(`upload:${md5(relativePath)}`), false);
+		});
+
+		it('should not throw when the file is already gone', async () => {
+			await file.delete(path.join(nconf.get('upload_path'), relativePath));
+
+			await user.deleteAllUploads(uid);
+
+			assert.deepStrictEqual(await db.getSortedSetMembers(`uid:${uid}:uploads`), []);
+		});
+
+		it('should not follow paths outside the upload root', async () => {
+			await db.sortedSetAdd(`uid:${uid}:uploads`, Date.now(), '../../config.json');
+
+			await user.deleteAllUploads(uid);
+
+			assert.strictEqual(await file.exists(path.resolve(nconf.get('upload_path'), '../../config.json')), true);
+			assert.deepStrictEqual(await db.getSortedSetMembers(`uid:${uid}:uploads`), []);
+		});
+
+		it('should be a no-op for a user with no uploads', async () => {
+			const otherUid = await user.create({
+				username: utils.generateUUID(),
+				password: utils.generateUUID(),
+				gdpr_consent: 1,
+			});
+
+			await user.deleteAllUploads(otherUid);
+		});
+	});
+
 	describe('.deleteUpload', () => {
 		let uid;
 		let relativePath;

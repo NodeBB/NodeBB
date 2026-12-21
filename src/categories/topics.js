@@ -12,7 +12,15 @@ module.exports = function (Categories) {
 	Categories.getCategoryTopics = async function (data) {
 		let results = await plugins.hooks.fire('filter:category.topics.prepare', data);
 		const tids = await Categories.getTopicIds(results);
-		let topicsData = await topics.getTopicsByTids(tids, data.uid);
+		let filteredTids = tids;
+		if (tids.length) {
+			const topicCids = await topics.getTopicsFields(tids, ['tid', 'cid']);
+			const allowedCids = new Set((await privileges.categories.filterCids(
+				'topics:read', [...new Set(topicCids.map(t => t && t.cid).filter(Boolean))], data.uid
+			)).map(String));
+			filteredTids = topicCids.filter(t => t && allowedCids.has(String(t.cid))).map(t => t.tid);
+		}
+		let topicsData = await topics.getTopicsByTids(filteredTids, data.uid);
 		topicsData = await user.blocks.filter(data.uid, topicsData);
 
 		if (!topicsData.length) {

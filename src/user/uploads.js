@@ -76,6 +76,27 @@ module.exports = function (User) {
 		}, { batch: 50 });
 	};
 
+	User.deleteAllUploads = async function (uid) {
+		const uploadNames = await db.getSortedSetRange(`uid:${uid}:uploads`, 0, -1);
+		if (!uploadNames.length) {
+			return;
+		}
+		await batch.processArray(uploadNames, async (batchUploads) => {
+			const validUploads = batchUploads.filter(uploadName =>
+				typeof uploadName === 'string' && file.isPathInside(upload_path, _getFullPath(uploadName)));
+			await Promise.all(validUploads.map(async (uploadName) => {
+				const fullPath = _getFullPath(uploadName);
+				await Promise.all([
+					file.delete(fullPath),
+					file.delete(file.appendToFileName(fullPath, '-resized')),
+					db.delete(`upload:${md5(uploadName)}`),
+					db.delete(`upload:${md5(uploadName)}:pids`),
+				]);
+			}));
+			await db.sortedSetRemove(`uid:${uid}:uploads`, batchUploads);
+		}, { batch: 50 });
+	};
+
 	User.collateUploads = async function (uid, archive) {
 		await batch.processSortedSet(`uid:${uid}:uploads`, (files, next) => {
 			files.forEach((file) => {

@@ -137,7 +137,8 @@ async function generateForCategory(req, res, next) {
 		return next();
 	}
 
-	let topicsData = await topics.getTopicsByTids(tids, uid);
+	const filteredTids = await privileges.topics.filterTids('topics:read', tids, uid);
+	let topicsData = await topics.getTopicsByTids(filteredTids, uid);
 	topicsData = await user.blocks.filter(uid, topicsData);
 	const feed = await generateTopicsFeed({
 		uid: uid,
