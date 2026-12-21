@@ -123,7 +123,7 @@ categoriesAPI.getTopics = async (caller, data) => {
 		user.getUidByUserslug(data.query.author),
 	]);
 
-	if (!userPrivileges.read) {
+	if (!userPrivileges.read || userPrivileges.disabled) {
 		throw new Error('[[error:no-privileges]]');
 	}
 
