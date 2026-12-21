@@ -9,6 +9,7 @@ const winston = require('winston');
 const db = require('../database');
 const validator = require('validator');
 const request = require('../request');
+const utils = require('../utils');
 
 const emojiLookupKey = 'emoji:ap:lookup';
 
@@ -236,13 +237,13 @@ async function processEmojiTag(emojiTag) {
 
 	const hostname = extractHostname(icon);
 	if (!hostname) {
-		return icon.url; // fallback to remote
+		return utils.escapeHTML(icon.url); // fallback to remote
 	}
 
 	const declaredType = normalizeMediaType(icon.mediaType);
 	const isImage = !declaredType || declaredType.startsWith('image/');
 	if (!isImage) {
-		return icon.url; // not an image emoji
+		return utils.escapeHTML(icon.url); // not an image emoji
 	}
 
 	if (!validator.isURL(icon.url, { require_protocol: true, require_host: true })) {
@@ -260,11 +261,19 @@ async function processEmojiTag(emojiTag) {
 	if (metadata) {
 		const shortcode = normalizeShortcode(name);
 		const proxyUrl = getProxyUrl(shortcode, hostname);
-		return `<img class="not-responsive emoji" src="${proxyUrl}" title="${shortcode}" />`;
+		return `<img class="not-responsive emoji" src="${utils.escapeHTML(proxyUrl)}" title="${utils.escapeHTML(shortcode)}" />`;
 	}
 
 	// Fallback: use remote URL directly if caching failed
-	return `<img class="not-responsive emoji" src="${icon.url}" title="${normalizeShortcode(name)}" />`;
+	try {
+		const { protocol } = new URL(icon.url);
+		if (protocol !== 'http:' && protocol !== 'https:') {
+			return null;
+		}
+	} catch {
+		return null;
+	}
+	return `<img class="not-responsive emoji" src="${utils.escapeHTML(icon.url)}" title="${utils.escapeHTML(normalizeShortcode(name))}" />`;
 }
 
 /**
