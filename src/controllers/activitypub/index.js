@@ -312,6 +312,14 @@ Controller.getCategoryOutbox = async (req, res) => {
 		url: `${nconf.get('url')}/category/${cid}/outbox`,
 	});
 	if (collection.orderedItems) {
+		const numericPids = collection.orderedItems.filter(pid => utils.isNumber(pid));
+		const visiblePids = numericPids.length ?
+			await privileges.posts.filter('topics:read', numericPids, req.uid || 0) : [];
+		const visiblePidSet = new Set((visiblePids || []).map(pid => String(pid)));
+		collection.orderedItems = collection.orderedItems.filter((pid) => {
+			return !utils.isNumber(pid) || visiblePidSet.has(String(pid));
+		});
+
 		collection.orderedItems = await Promise.all(collection.orderedItems.map(async (pid) => {
 			let object;
 			if (utils.isNumber(pid)) {
