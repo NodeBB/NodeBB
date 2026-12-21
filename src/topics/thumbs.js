@@ -5,6 +5,7 @@ const _ = require('lodash');
 const nconf = require('nconf');
 const path = require('path');
 const mime = require('mime').default;
+const validator = require('validator');
 const plugins = require('../plugins');
 const posts = require('../posts');
 const meta = require('../meta');
@@ -126,18 +127,49 @@ Thumbs.get = async function (tids, options) {
 };
 
 
+function canonicalizeLocalThumb(thumb) {
+	if (typeof thumb !== 'string') {
+		return thumb;
+	}
+	let normalized = path.posix.normalize(thumb.replace(/\\/g, '/'));
+	// Collapse duplicate leading slashes (posix.normalize preserves a leading '//')
+	normalized = '/' + normalized.replace(/^\/+/, '');
+	return normalized;
+}
+
+function isRemoteThumb(thumb) {
+	return typeof thumb === 'string' && validator.isURL(thumb, { require_protocol: true });
+}
+
+function looksLikeUrl(thumb) {
+	return typeof thumb === 'string' && (/^https?:/i.test(thumb) || thumb.includes('://'));
+}
+
+function stripUploadPrefixes(thumb) {
+	if (typeof thumb !== 'string') {
+		return thumb;
+	}
+	return thumb
+		.replace(nconf.get('relative_path'), '')
+		.replace(nconf.get('upload_url'), '');
+}
+
 Thumbs.associate = async function ({ id, path, score }) {
 	// Associates a newly uploaded file as a thumb to the passed-in topic
 	const topicData = await topics.getTopicData(id);
-	if (!topicData) {
+	if (!topicData || typeof path !== 'string') {
 		return;
 	}
-	const isLocal = !path.startsWith('http');
+	const isLocal = !isRemoteThumb(path);
 
 	// Normalize the path to allow for changes in upload_path (and so upload_url can be appended if needed)
 	if (isLocal) {
-		path = path.replace(nconf.get('relative_path'), '');
-		path = path.replace(nconf.get('upload_url'), '');
+		path = stripUploadPrefixes(path);
+		const filtered = Thumbs.filterThumbs([path]);
+		if (!filtered.length) {
+			return;
+		}
+		path = filtered[0];
 	}
 
 	if (Array.isArray(topicData.thumbs)) {
@@ -171,16 +203,26 @@ Thumbs.filterThumbs = function (thumbs) {
 	if (!Array.isArray(thumbs)) {
 		return [];
 	}
-	thumbs = thumbs.filter((thumb) => {
-		if (thumb.startsWith('http')) {
-			return true;
+	const filtered = [];
+	thumbs.forEach((thumb) => {
+		if (typeof thumb !== 'string' || !thumb) {
+			return;
+		}
+		if (looksLikeUrl(thumb)) {
+			if (isRemoteThumb(thumb)) {
+				filtered.push(thumb);
+			}
+			return;
 		}
 		// only user uploads in /files are valid local thumbs (not /system, /profile, /category, etc.)
+		const canonical = canonicalizeLocalThumb(thumb);
 		const filesPath = path.join(upload_path, 'files');
-		const fullPath = path.join(upload_path, thumb);
-		return fullPath !== filesPath && file.isPathInside(filesPath, fullPath);
+		const fullPath = path.join(upload_path, canonical);
+		if (fullPath !== filesPath && file.isPathInside(filesPath, fullPath)) {
+			filtered.push(canonical);
+		}
 	});
-	return thumbs;
+	return filtered;
 };
 
 Thumbs.delete = async function (tid, relativePaths) {
@@ -195,14 +237,21 @@ Thumbs.delete = async function (tid, relativePaths) {
 		throw new Error('[[error:invalid-data]]');
 	}
 
-	const toRemove = relativePaths.map(
-		relativePath => topicData.thumbs.includes(relativePath) ? relativePath : null
-	).filter(Boolean);
-
+	const requestedCanonical = new Set(relativePaths.map((relativePath) => {
+		if (typeof relativePath !== 'string' || looksLikeUrl(relativePath)) {
+			return isRemoteThumb(relativePath) ? relativePath : null;
+		}
+		return canonicalizeLocalThumb(stripUploadPrefixes(relativePath));
+	}).filter(Boolean));
+	const toRemove = [...new Set(topicData.thumbs
+		.filter(thumb => requestedCanonical.has(isRemoteThumb(thumb) ? thumb : canonicalizeLocalThumb(thumb))))]
+		.map(thumb => isRemoteThumb(thumb) ? thumb : canonicalizeLocalThumb(thumb));
 
 	if (toRemove.length) {
 		const { mainPid } = topicData;
-		topicData.thumbs = topicData.thumbs.filter(thumb => !toRemove.includes(thumb));
+		topicData.thumbs = topicData.thumbs.filter(thumb =>
+			!toRemove.includes(isRemoteThumb(thumb) ? thumb : canonicalizeLocalThumb(thumb)));
+
 		await Promise.all([
 			topics.setTopicFields(tid, {
 				thumbs: JSON.stringify(topicData.thumbs),

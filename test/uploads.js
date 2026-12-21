@@ -1061,5 +1061,95 @@ describe('Upload Controllers', () => {
 				}
 			});
 		});
+
+		describe('thumb entry points that bypass filterThumbs', () => {
+			it('should reject http-prefixed local paths and canonicalize /files variants', () => {
+				const filtered = topics.thumbs.filterThumbs([
+					'http:../../profile/uid-1/1-profileavatar-1.png',
+					'http://../profile/uid-1/1-profileavatar-1.png',
+					'httpx/../profile/uid-1/1-profileavatar-1.png',
+					'files/ok.png',
+					'//files/ok2.png',
+					'/files/./ok3.png',
+					'/files/../files/ok4.png',
+					42,
+					null,
+				]);
+				assert.deepStrictEqual(filtered, [
+					'/files/ok.png',
+					'/files/ok2.png',
+					'/files/ok3.png',
+					'/files/ok4.png',
+				]);
+			});
+
+			it('should not store or associate non-/files thumbs via Thumbs.associate', async () => {
+				const profileRel = `/profile/uid-${regularUid}/${regularUid}-profileavatar-associate-probe.png`;
+				await fs.mkdir(path.join(nconf.get('upload_path'), `profile/uid-${regularUid}`), { recursive: true });
+				await fs.writeFile(path.join(nconf.get('upload_path'), profileRel), 'x');
+				try {
+					const result = await topics.post({
+						uid: maliciousUid,
+						title: 'associate probe',
+						content: 'associate probe content',
+						cid,
+					});
+					await topics.thumbs.associate({ id: result.topicData.tid, path: profileRel });
+					const thumbs = await topics.getTopicField(result.topicData.tid, 'thumbs');
+					assert.deepStrictEqual(thumbs, []);
+					assert.deepStrictEqual(await posts.uploads.list(result.postData.pid), []);
+				} finally {
+					await file.delete(path.join(nconf.get('upload_path'), profileRel));
+				}
+			});
+
+			it('should not delete a victim upload removed via a variant thumb spelling', async () => {
+				const victimRel = '/files/1234567890123-variant-victim.png';
+				await fs.writeFile(path.join(nconf.get('upload_path'), victimRel), 'x');
+				await user.associateUpload(regularUid, victimRel);
+				try {
+					const result = await topics.post({
+						uid: maliciousUid,
+						title: 'variant victim thumb',
+						content: 'variant victim content',
+						cid,
+						thumbs: [`/files/./${path.basename(victimRel)}`],
+					});
+					// stored canonically, so deleting via a different variant still matches
+					assert.deepStrictEqual(await topics.getTopicField(result.topicData.tid, 'thumbs'), [victimRel]);
+					await topics.thumbs.delete(result.topicData.tid, `//files/${path.basename(victimRel)}`);
+					assert.strictEqual(await file.exists(path.join(nconf.get('upload_path'), victimRel)), true);
+				} finally {
+					await file.delete(path.join(nconf.get('upload_path'), victimRel));
+					await db.delete(`upload:${md5(victimRel)}`);
+					await db.sortedSetRemove(`uid:${regularUid}:uploads`, victimRel);
+				}
+			});
+
+			it('should not associate legacy non-/files thumbs as post uploads', async () => {
+				const profileRel = `/profile/uid-${regularUid}/${regularUid}-profileavatar-legacy-probe.png`;
+				await fs.mkdir(path.join(nconf.get('upload_path'), `profile/uid-${regularUid}`), { recursive: true });
+				await fs.writeFile(path.join(nconf.get('upload_path'), profileRel), 'x');
+				try {
+					const result = await topics.post({
+						uid: maliciousUid,
+						title: 'legacy thumb uploads probe',
+						content: 'legacy thumb uploads content',
+						cid,
+					});
+					await topics.setTopicFields(result.topicData.tid, {
+						thumbs: JSON.stringify([profileRel]),
+						numThumbs: 1,
+					});
+					const uploads = await posts.uploads.getUploadsForPost({
+						tid: result.topicData.tid,
+						content: '',
+					}, true);
+					assert.deepStrictEqual(uploads, []);
+				} finally {
+					await file.delete(path.join(nconf.get('upload_path'), profileRel));
+				}
+			});
+		});
 	});
 });

@@ -25,11 +25,29 @@ module.exports = function (Posts) {
 	const searchRegex = /\/assets\/uploads(\/files\/[^\s")@?]+\.?[\w]*)/g;
 
 	const _getFullPath = relativePath => path.join(upload_path, relativePath);
+	// normalizes path (e.g. `//files/x`, `/files/./x`, etc.)
+	const _canonicalizePath = function (filePath) {
+		if (typeof filePath !== 'string') {
+			return filePath;
+		}
+		let normalized = path.posix.normalize(filePath.replace(/\\/g, '/'));
+		normalized = '/' + normalized.replace(/^\/+/, '');
+		return normalized;
+	};
 	const _filterValidPaths = async function (filePaths) {
+		const filesPath = path.join(upload_path, 'files');
 		return (await Promise.all(filePaths.map(async (filePath) => {
-			const fullPath = _getFullPath(filePath);
-			const valid = file.isPathInside(upload_path, fullPath) && await file.exists(fullPath);
-			return valid ? filePath : false;
+			// reject paths explicitly outside of relative /files (as that's where post uploads live)
+			if (typeof filePath !== 'string' || filePath.includes('://')) {
+				return false;
+			}
+			const canonical = _canonicalizePath(filePath);
+			if (typeof canonical !== 'string' || !canonical.startsWith('/files/')) {
+				return false;
+			}
+			const fullPath = _getFullPath(canonical);
+			const valid = file.isPathInside(filesPath, fullPath) && await file.exists(fullPath);
+			return valid ? canonical : false;
 		}))).filter(Boolean);
 	};
 
@@ -60,7 +78,7 @@ module.exports = function (Posts) {
 			Posts.isMain(pid),
 		]);
 
-		const currentUploads = postData.uploads || [];
+		const currentUploads = (postData.uploads || []).map(_canonicalizePath);
 		const uploads = await Posts.uploads.getUploadsForPost(postData, isMainPost);
 
 		const add = uploads.filter(path => !currentUploads.includes(path));
@@ -71,7 +89,7 @@ module.exports = function (Posts) {
 
 	Posts.uploads.saveUploadsToPid = async function (uploads, pid) {
 		const now = Date.now();
-		await db.sortedSetAddBulk(uploads.map(path => [`upload:${md5(path)}:pids`, now, pid]));
+		await db.sortedSetAddBulk(uploads.map(path => [`upload:${md5(_canonicalizePath(path))}:pids`, now, pid]));
 	};
 
 	Posts.uploads.getUploadsForPost = async function ({ tid, content }, isMainPost) {
@@ -81,7 +99,12 @@ module.exports = function (Posts) {
 			thumbs = thumbs.map(thumb => thumb.path).filter(path => !validator.isURL(path, {
 				require_protocol: true,
 			}));
-			thumbs.forEach(t => uploadsSet.add(t));
+			thumbs.forEach((t) => {
+				const canonical = _canonicalizePath(t);
+				if (canonical.startsWith('/files/')) {
+					uploadsSet.add(canonical);
+				}
+			});
 		}
 		return await _filterValidPaths(Array.from(uploadsSet));
 	};
@@ -162,7 +185,7 @@ module.exports = function (Posts) {
 	};
 
 	Posts.uploads.isOrphan = async function (filePath) {
-		const length = await db.sortedSetCard(`upload:${md5(filePath)}:pids`);
+		const length = await db.sortedSetCard(`upload:${md5(_canonicalizePath(filePath))}:pids`);
 		return length === 0;
 	};
 
@@ -188,8 +211,8 @@ module.exports = function (Posts) {
 		if (!filePaths.length) {
 			return;
 		}
-		filePaths = await _filterValidPaths(filePaths); // Only process files that exist and are within uploads directory
-		const currentUploads = await Posts.uploads.list(pid);
+		filePaths = await _filterValidPaths(filePaths); // Only process existing /files uploads
+		const currentUploads = (await Posts.uploads.list(pid)).map(_canonicalizePath);
 		filePaths.forEach((path) => {
 			if (!currentUploads.includes(path)) {
 				currentUploads.push(path);
@@ -209,8 +232,11 @@ module.exports = function (Posts) {
 			return;
 		}
 		// Normalize so md5 keys and orphan checks use the canonical path
-		filePaths = filePaths.map(p => path.posix.normalize(p));
-		let currentUploads = (await Posts.uploads.list(pid)).map(p => path.posix.normalize(p));
+		filePaths = [...new Set(filePaths.filter(p => typeof p === 'string' && !p.includes('://')).map(_canonicalizePath))];
+		if (!filePaths.length) {
+			return;
+		}
+		let currentUploads = (await Posts.uploads.list(pid)).map(_canonicalizePath);
 		currentUploads = currentUploads.filter(upload => !filePaths.includes(upload));
 		const bulkRemove = filePaths.map(path => [`upload:${md5(path)}:pids`, pid]);
 		const promises = [
@@ -236,7 +262,7 @@ module.exports = function (Posts) {
 			const uploaderUids = [];
 			orphanPaths.forEach((filePath, idx) => {
 				const uid = ownerData[idx] && ownerData[idx].uid;
-				if (uid && parseInt(uid, 10) === parseInt(postUid, 10)) {
+				if (filePath.startsWith('/files/') && uid && parseInt(uid, 10) === parseInt(postUid, 10)) {
 					deletePaths.push(filePath);
 					uploaderUids.push(uid);
 				}
@@ -272,8 +298,8 @@ module.exports = function (Posts) {
 		});
 		await Promise.all(filePaths.map(async (fileName) => {
 			try {
-				const size = await image.size(_getFullPath(fileName));
-				await db.setObject(`upload:${md5(fileName)}`, {
+				const size = await image.size(_getFullPath(_canonicalizePath(fileName)));
+				await db.setObject(`upload:${md5(_canonicalizePath(fileName))}`, {
 					width: size.width,
 					height: size.height,
 				});
