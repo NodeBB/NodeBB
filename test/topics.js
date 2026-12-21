@@ -1687,6 +1687,35 @@ describe('Topic\'s', () => {
 		});
 
 
+		it('should remove a tag from tags:topic:count when its last topic is purged', async () => {
+			const { topicData } = await topics.post({
+				uid: adminUid,
+				tags: ['purgetag'],
+				title: 'topic with a soon-to-be-purged tag',
+				content: 'purge tag content',
+				cid: topic.categoryId,
+			});
+			assert.strictEqual(await db.sortedSetScore('tags:topic:count', 'purgetag'), 1);
+
+			await topics.purgePostsAndTopic(topicData.tid, adminUid);
+
+			assert.strictEqual(await db.sortedSetScore('tags:topic:count', 'purgetag'), null);
+			const matches = await topics.searchTags({ query: 'purgetag' });
+			assert.ok(!matches.some(tag => tag.value === 'purgetag'), 'purged tag must not be searchable');
+		});
+
+		it('should not surface zero-score tags in search', async () => {
+			// Simulate a stale zero-score member left by an older deletion path
+			await db.sortedSetAdd('tags:topic:count', 0, 'staletag');
+			require('../src/cache').del('tags:topic:count');
+			try {
+				const matches = await topics.searchTags({ query: 'staletag' });
+				assert.ok(!matches.some(tag => tag.value === 'staletag'));
+			} finally {
+				await db.sortedSetRemove('tags:topic:count', 'staletag');
+			}
+		});
+
 		it('should rename tags', async () => {
 			const result1 = await topics.post({ uid: adminUid, tags: ['plugins'], title: 'topic tagged with plugins', content: 'topic 1 content', cid: topic.categoryId });
 			const result2 = await topics.post({ uid: adminUid, tags: ['plugin'], title: 'topic tagged with plugin', content: 'topic 2 content', cid: topic.categoryId });

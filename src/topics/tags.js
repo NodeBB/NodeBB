@@ -188,11 +188,19 @@ module.exports = function (Topics) {
 		if (!tags.length) return;
 
 		const counts = await Promise.all(tags.map(tag => Topics.getTagTopicCount(tag)));
-		await db.sortedSetAdd(
-			'tags:topic:count',
-			tags.map((tag, index) => counts[index] || 0),
-			tags
-		);
+		const bulkAdd = [];
+		const bulkRemove = [];
+		tags.forEach((tag, index) => {
+			if ((counts[index] || 0) > 0) {
+				bulkAdd.push(['tags:topic:count', counts[index], tag]);
+			} else {
+				bulkRemove.push(tag);
+			}
+		});
+		await Promise.all([
+			db.sortedSetAddBulk(bulkAdd),
+			db.sortedSetRemove('tags:topic:count', bulkRemove),
+		]);
 		cache.del('tags:topic:count');
 	}
 	Topics.updateTagCount = updateTagCount;
@@ -505,6 +513,12 @@ module.exports = function (Topics) {
 
 		const matches = [];
 		for (let i = 0; i < tags.length; i += 1) {
+			// Zero-score (or missing) entries are stale leftovers, e.g. from
+			// topics that were deleted before zero scores were pruned; never
+			// surface them in search/autocomplete.
+			if (!tags[i].score || tags[i].score <= 0) {
+				continue;
+			}
 			if (tags[i].value && (meta.config.caseSensitiveTags ?
 				tags[i].value :
 				tags[i].value.toLowerCase()).startsWith(lowerQuery)
