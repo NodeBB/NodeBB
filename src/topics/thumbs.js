@@ -19,7 +19,17 @@ const upload_path = nconf.get('upload_path');
 
 Thumbs.exists = async function (tid, path) {
 	const thumbs = await topics.getTopicField(tid, 'thumbs');
-	return thumbs.includes(path);
+	if (!Array.isArray(thumbs) || typeof path !== 'string' || !path) {
+		return false;
+	}
+	if (isRemoteThumb(path)) {
+		return thumbs.includes(path);
+	}
+	if (looksLikeUrl(path)) {
+		return false;
+	}
+	const requested = canonicalizeLocalThumb(stripUploadPrefixes(path));
+	return thumbs.some(thumb => !isRemoteThumb(thumb) && canonicalizeLocalThumb(thumb) === requested);
 };
 
 Thumbs.load = async function (topicData, options = {}) {
