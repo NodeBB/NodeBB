@@ -55,7 +55,7 @@ Loader.displayStartupMessages = function () {
 Loader.addWorkerEvents = function (worker) {
 	worker.on('exit', (code, signal) => {
 		console.log(`[cluster] Child Process (${worker.pid}) has exited (code: ${code}, signal: ${signal})`);
-		if (!worker.suicide && code === 0) {
+		if (!worker.suicide && code !== 0) {
 			setTimeout(() => {
 				if (!worker.suicide) {
 					console.log('[cluster] Spinning up another process...');
