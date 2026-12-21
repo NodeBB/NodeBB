@@ -170,6 +170,7 @@ function deserializePayload(payload) {
 
 async function onMessage(socket, payload) {
 	const { event, params, callback } = payload;
+	let revokedSession = false;
 	try {
 		if (!event) {
 			return winston.warn('[socket.io] Empty method name');
@@ -208,7 +209,14 @@ async function onMessage(socket, payload) {
 
 		await blacklist.test(socket.ip);
 		await checkMaintenance(socket);
-		await validateSession(socket, '[[error:revalidate-failure]]');
+		try {
+			await validateSession(socket, '[[error:revalidate-failure]]');
+		} catch (err) {
+			if (err.message === '[[error:revalidate-failure]]') {
+				revokedSession = true;
+			}
+			throw err;
+		}
 
 		if (Namespaces[namespace].before) {
 			await Namespaces[namespace].before(socket, event, params);
@@ -225,6 +233,10 @@ async function onMessage(socket, payload) {
 	} catch (err) {
 		winston.debug(`${event}\n${err.stack ? err.stack : err.message}`);
 		callback({ message: err.message });
+		if (revokedSession) {
+			// Packet-based disconnect (not close) so the ack above is delivered first.
+			socket.disconnect();
+		}
 	}
 }
 
@@ -310,13 +322,26 @@ Sockets.disconnectSessions = async function (uid, sessionIds) {
 		return;
 	}
 	try {
-		const revoked = new Set(sessionIds.map(String));
-		const sockets = await Sockets.server.in(`uid_${uid}`).fetchSockets();
-		for (const s of sockets) {
-			if (!s.data.sessionId || revoked.has(String(s.data.sessionId))) {
+		const revoked = new Set((Array.isArray(sessionIds) ? sessionIds : [sessionIds]).map(String));
+		const rooms = [`uid_${uid}`, ...[...revoked].map(sid => `sess_${sid}`)];
+		const byId = new Map();
+		await Promise.all(rooms.map(async (room) => {
+			const sockets = await Sockets.server.in(room).fetchSockets();
+			sockets.forEach(s => byId.set(s.id, s));
+		}));
+		const recordedSessionIds = [...byId.values()].map(s =>
+			(s.data && s.data.sessionId ? String(s.data.sessionId) : null));
+		const sessionIdsToCheck = [...new Set(recordedSessionIds.filter(sid => sid && !revoked.has(sid)))];
+		const liveSessions = new Map();
+		await Promise.all(sessionIdsToCheck.map(async (sid) => {
+			liveSessions.set(sid, !!(await db.sessionStoreGet(sid)));
+		}));
+		byId.forEach((s) => {
+			const sid = s.data && s.data.sessionId ? String(s.data.sessionId) : null;
+			if (!sid || revoked.has(sid) || liveSessions.get(sid) === false) {
 				s.disconnect(true);
 			}
-		}
+		});
 	} catch (err) {
 		winston.error(err);
 	}
