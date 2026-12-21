@@ -1188,5 +1188,43 @@ describe('authentication', () => {
 			});
 			assert.strictEqual(response.statusCode, 200);
 		});
+
+		it('should remove tokens and reject them after the owner is deleted', async () => {
+			const uid = await user.create({ username: 'tokenOwnerToDelete' });
+			const token = await api.utils.tokens.generate({ uid, description: 'to be orphaned' });
+			const headers = { Authorization: `Bearer ${token}` };
+
+			let res = await helpers.request('get', '/api/self', { headers });
+			assert.strictEqual(res.response.statusCode, 200);
+
+			await user.deleteAccount(uid);
+			assert.strictEqual(await db.exists(`token:${token}`), false);
+			assert.strictEqual(await db.sortedSetScore('tokens:uid', token), null);
+			assert.strictEqual(await db.sortedSetScore('tokens:createtime', token), null);
+
+			res = await helpers.request('get', '/api/self', { headers });
+			assert.strictEqual(res.response.statusCode, 401);
+			assert.strictEqual(await db.exists(`uid:${uid}:ip`), false);
+		});
+
+		it('should reject a token whose owner no longer exists even if the token record remains', async () => {
+			const uid = await user.create({ username: 'tokenOwnerOrphan' });
+			const token = await api.utils.tokens.generate({ uid, description: 'orphan' });
+			await db.sortedSetRemove('users:joindate', uid);
+
+			const { response } = await helpers.request('get', '/api/self', {
+				headers: { Authorization: `Bearer ${token}` },
+			});
+			assert.strictEqual(response.statusCode, 401);
+			assert.strictEqual(await db.exists(`uid:${uid}:ip`), false);
+		});
+
+		it('should return an error if master api token _uid points to a nonexistent user', async () => {
+			const { response, body } = await helpers.request('get', '/api/self?_uid=987654', {
+				headers: { Authorization: `Bearer ${masterToken}` },
+			});
+			assert.strictEqual(response.statusCode, 404);
+			assert.notStrictEqual(body.username, 'apiUserTarget');
+		});
 	});
 });

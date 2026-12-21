@@ -114,6 +114,7 @@ module.exports = function (User) {
 			deleteVotes(uid),
 			deleteChats(uid),
 			User.auth.revokeAllSessions(uid),
+			isLocal ? require('../api/utils').tokens.deleteByUid(uid) : null,
 		]);
 		await require('../socket.io').disconnectUser(uid);
 
