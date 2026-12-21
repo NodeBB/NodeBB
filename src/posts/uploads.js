@@ -228,16 +228,22 @@ module.exports = function (Posts) {
 
 			// Only delete paths that are explicitly owned by the post's uid.
 			// Files without an owner record (avatars, covers, branding) are never deleted here
-			const deletePaths = (await Promise.all(orphanPaths.map(async (filePath) => {
-				const uid = await db.getObjectField(`upload:${md5(filePath)}`, 'uid');
-				return uid && parseInt(uid, 10) === parseInt(postUid, 10) ? filePath : false;
-			}))).filter(Boolean);
+			const ownerData = await db.getObjectsFields(
+				orphanPaths.map(filePath => `upload:${md5(filePath)}`),
+				['uid']
+			);
+			const deletePaths = [];
+			const uploaderUids = [];
+			orphanPaths.forEach((filePath, idx) => {
+				const uid = ownerData[idx] && ownerData[idx].uid;
+				if (uid && parseInt(uid, 10) === parseInt(postUid, 10)) {
+					deletePaths.push(filePath);
+					uploaderUids.push(uid);
+				}
+			});
 
-			const uploaderUids = (await db.getObjectsFields(
-				deletePaths.map(path => `upload:${md5(path)}`, ['uid'])
-			)).map(o => (o ? o.uid || null : null));
 			await Promise.all(uploaderUids.map((uid, idx) => (
-				uid && isFinite(uid) ? user.deleteUpload(uid, uid, deletePaths[idx]) : null
+				isFinite(uid) ? user.deleteUpload(uid, uid, deletePaths[idx]) : null
 			)).filter(Boolean));
 			await Posts.uploads.deleteFromDisk(deletePaths);
 		}
