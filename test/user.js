@@ -517,6 +517,21 @@ describe('User', () => {
 			assert.strictEqual(exists, false);
 		});
 
+		it('should preserve user uploads when only the account is deleted', async () => {
+			// Uploads belong to the user's content, not the account: posts
+			// survive deleteAccount, so their uploads must survive too.
+			// Only deleteContent (which purges the posts) removes them.
+			const uid = await User.create({ username: 'uploaddeleteaccount', password: '123456' });
+			const relativePath = `/files/${utils.generateUUID()}`;
+			fs.closeSync(fs.openSync(path.join(nconf.get('upload_path'), relativePath), 'w'));
+			await User.associateUpload(uid, relativePath);
+
+			await User.deleteAccount(uid);
+
+			assert.strictEqual(await file.exists(path.join(nconf.get('upload_path'), relativePath)), true);
+			assert.deepStrictEqual(await db.getSortedSetMembers(`uid:${uid}:uploads`), [relativePath]);
+		});
+
 		it('should not re-add user to users:postcount if post is purged after user account deletion', async () => {
 			const uid = await User.create({ username: 'olduserwithposts' });
 			assert(await db.isSortedSetMember('users:postcount', uid));
