@@ -202,7 +202,7 @@ searchApi.roomMessages = async (caller, { query, roomId, uid }) => {
 			}
 			return msg;
 		})
-		.filter(msg => msg && !msg.deleted && msg.timestamp > userjoinTimestamp);
+		.filter(msg => msg && !msg.deleted && (msg.timestamp > userjoinTimestamp || parseInt(msg.pinned, 10) === 1));
 
 	return { messages: messageData };
 };

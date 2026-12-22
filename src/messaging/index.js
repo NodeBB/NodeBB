@@ -73,9 +73,36 @@ async function getMessageIds(roomId, uid, start, stop) {
 		);
 	}
 	const userjoinTimestamp = await db.sortedSetScore(`chat:room:${roomId}:uids`, uid);
-	return await db.getSortedSetRevRangeByScore(
+	const mids = await db.getSortedSetRevRangeByScore(
 		`chat:room:${roomId}:mids`, start, stop - start + 1, '+inf', userjoinTimestamp
 	);
+
+	// short circuit -- don't check pins (below) if all messages already retrieved
+	if (!userjoinTimestamp || mids.length >= stop - start + 1) {
+		return mids;
+	}
+
+	// Pinned messages are the exception to the join-timestamp boundary
+	const pinnedMids = await db.getSortedSetRevRange(`chat:room:${roomId}:mids:pinned`, 0, -1);
+	if (!pinnedMids.length) {
+		return mids;
+	}
+	const pinnedScores = await db.sortedSetScores(`chat:room:${roomId}:mids`, pinnedMids);
+	const preJoinPinned = pinnedMids
+		.map((mid, idx) => ({ mid, score: pinnedScores[idx] }))
+		.filter(({ score }) => score !== null && score !== undefined && score < userjoinTimestamp)
+		.sort((a, b) => b.score - a.score)
+		.map(({ mid }) => mid);
+	if (!preJoinPinned.length) {
+		return mids;
+	}
+	const visibleCount = await db.sortedSetCount(`chat:room:${roomId}:mids`, userjoinTimestamp, '+inf');
+	const pinnedStart = Math.max(0, start - visibleCount);
+	const pinnedEnd = stop - visibleCount;
+	if (pinnedEnd < 0) {
+		return mids;
+	}
+	return mids.concat(preJoinPinned.slice(pinnedStart, pinnedEnd + 1));
 }
 
 async function canGet(hook, callerUid, uid) {
@@ -565,6 +592,24 @@ Messaging.canViewMessage = async (mids, roomId, uid) => {
 	const canView = midTimestamps.map(
 		midTimestamp => !!(midTimestamp && userTimestamp && (isPublic || userTimestamp <= midTimestamp))
 	);
+
+	// pinned messages are always allowed
+	if (!isPublic && userTimestamp && canView.some(allowed => !allowed)) {
+		const deniedIndices = canView
+			.map((allowed, idx) => (allowed ? -1 : idx))
+			.filter(idx => idx !== -1 && midTimestamps[idx]);
+		if (deniedIndices.length) {
+			const isPinned = await db.isSortedSetMembers(
+				`chat:room:${roomId}:mids:pinned`,
+				deniedIndices.map(idx => mids[idx])
+			);
+			deniedIndices.forEach((idx, i) => {
+				if (isPinned[i]) {
+					canView[idx] = true;
+				}
+			});
+		}
+	}
 
 	return single ? canView.pop() : canView;
 };
