@@ -60,6 +60,10 @@ function neutralizeLocalSrc(name, attribs) {
 }
 
 module.exports = function (Posts) {
+	function sanitizeForType(content, type) {
+		return type === 'plaintext' ? Posts.sanitizePlaintext(content) : Posts.sanitize(content);
+	}
+
 	Posts.urlRegex = /href="([^"]+)"/g;
 	Posts.imgRegex = /src="([^"]+)"/g;
 	Posts.mdImageUrlRegex = /\[.+?\]\(([^\\)]+)\)/g;
@@ -86,6 +90,14 @@ module.exports = function (Posts) {
 			postData.content = postData.content.replace(meta.config.activitypubBreakString, '');
 		}
 		({ postData } = await plugins.hooks.fire('filter:parse.post', { postData, type }));
+		if (!postData) {
+			return postData;
+		}
+
+		// re-sanitize after the hook chain
+		if (typeof postData.content === 'string') {
+			postData.content = sanitizeForType(postData.content, type);
+		}
 		if (postData.pid) {
 			cache.set(cacheKey, postData.content);
 		}
