@@ -15,6 +15,15 @@ const upload_path = nconf.get('upload_path');
 
 const _getFullPath = relativePath => path.join(upload_path, relativePath);
 
+// user uploads-specific canonicalization
+const _canonicalizeFilesPath = function (filePath) {
+	if (typeof filePath !== 'string' || filePath.includes('://')) {
+		return null;
+	}
+	const canonical = file.canonicalizePath(filePath);
+	return canonical.startsWith('/files/') ? canonical : null;
+};
+
 const _validatePath = async (relativePaths) => {
 	if (typeof relativePaths === 'string') {
 		relativePaths = [relativePaths];
@@ -22,20 +31,28 @@ const _validatePath = async (relativePaths) => {
 		throw new Error(`[[error:wrong-parameter-type, relativePaths, ${typeof relativePaths}, array]]`);
 	}
 
-	const fullPaths = relativePaths.map(_getFullPath);
-	const exists = await Promise.all(fullPaths.map(file.exists));
-
-	if (!fullPaths.every(fullPath => file.isPathInside(upload_path, fullPath)) || !exists.every(Boolean)) {
+	const canonicalPaths = relativePaths.map(_canonicalizeFilesPath);
+	if (canonicalPaths.some(p => !p)) {
 		throw new Error('[[error:invalid-path]]');
 	}
+	const filesPath = path.join(upload_path, 'files');
+	const fullPaths = canonicalPaths.map(_getFullPath);
+	const exists = await Promise.all(fullPaths.map(file.exists));
+
+	const insideFiles = fullPaths.every(fullPath =>
+		fullPath !== filesPath && file.isPathInside(filesPath, fullPath));
+	if (!insideFiles || !exists.every(Boolean)) {
+		throw new Error('[[error:invalid-path]]');
+	}
+	return canonicalPaths;
 };
 
 module.exports = function (User) {
 	User.associateUpload = async (uid, relativePath) => {
-		await _validatePath(relativePath);
+		const [canonicalPath] = await _validatePath(relativePath);
 		await Promise.all([
-			db.sortedSetAdd(`uid:${uid}:uploads`, Date.now(), relativePath),
-			db.setObjectField(`upload:${md5(relativePath)}`, 'uid', uid),
+			db.sortedSetAdd(`uid:${uid}:uploads`, Date.now(), canonicalPath),
+			db.setObjectField(`upload:${md5(canonicalPath)}`, 'uid', uid),
 		]);
 	};
 
@@ -46,7 +63,7 @@ module.exports = function (User) {
 			throw new Error(`[[error:wrong-parameter-type, uploadNames, ${typeof uploadNames}, array]]`);
 		}
 
-		await _validatePath(uploadNames);
+		uploadNames = await _validatePath(uploadNames);
 
 		const [isUsersUpload, isAdminOrGlobalMod] = await Promise.all([
 			db.isSortedSetMembers(`uid:${callerUid}:uploads`, uploadNames),
@@ -82,8 +99,9 @@ module.exports = function (User) {
 			return;
 		}
 		await batch.processArray(uploadNames, async (batchUploads) => {
-			const validUploads = batchUploads.filter(uploadName =>
-				typeof uploadName === 'string' && file.isPathInside(upload_path, _getFullPath(uploadName)));
+			const filesPath = path.join(upload_path, 'files');
+			const validUploads = batchUploads.map(_canonicalizeFilesPath).filter(uploadName =>
+				uploadName && file.isPathInside(filesPath, _getFullPath(uploadName)));
 			await Promise.all(validUploads.map(async (uploadName) => {
 				const fullPath = _getFullPath(uploadName);
 				await Promise.all([

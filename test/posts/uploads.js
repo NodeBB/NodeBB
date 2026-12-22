@@ -263,6 +263,18 @@ describe('upload methods', () => {
 			assert.strictEqual(await file.exists(path.resolve(nconf.get('upload_path'), 'files', 'test.bmp')), true);
 		});
 
+		it('should not delete files whose owner record is not a strict integer uid', async () => {
+			// A loose parseInt() match would treat "<uid>abc" as the
+			// post author and delete the file via deleteFromDisk even
+			// though user.deleteUpload() ownership validation would fail.
+			await db.setObjectField(`upload:${md5('/files/abracadabra.png')}`, 'uid', `${uid}abc`);
+			await db.setObjectField(`upload:${md5('/files/test.bmp')}`, 'uid', `${uid}.5`);
+
+			await posts.purge(postData.pid, uid);
+			assert.strictEqual(await file.exists(path.resolve(nconf.get('upload_path'), 'files', 'abracadabra.png')), true);
+			assert.strictEqual(await file.exists(path.resolve(nconf.get('upload_path'), 'files', 'test.bmp')), true);
+		});
+
 		it('should fail to delete from sibling uploads folder', async () => {
 			const siblingFolderPath = path.resolve(nconf.get('upload_path'), '../uploads-sibling');
 			const siblingFilePath = path.join(siblingFolderPath, 'dummy.txt');

@@ -210,6 +210,29 @@ describe('file', () => {
 		done();
 	});
 
+	describe('file.canonicalizePath', () => {
+		it('should normalize variant spellings to a single leading-slash form', () => {
+			const cases = {
+				'/files/test.png': '/files/test.png',
+				'files/test.png': '/files/test.png',
+				'//files/test.png': '/files/test.png',
+				'/files/./test.png': '/files/test.png',
+				'/files/../files/test.png': '/files/test.png',
+				'files\\test.png': '/files/test.png',
+				'/files/../system/favicon.ico': '/system/favicon.ico',
+			};
+			for (const [input, expected] of Object.entries(cases)) {
+				assert.strictEqual(file.canonicalizePath(input), expected, input);
+			}
+		});
+
+		it('should return non-string inputs unchanged', () => {
+			assert.strictEqual(file.canonicalizePath(42), 42);
+			assert.strictEqual(file.canonicalizePath(null), null);
+			assert.strictEqual(file.canonicalizePath(undefined), undefined);
+		});
+	});
+
 	describe('file.isPathInside', () => {
 		const uploadPath = nconf.get('upload_path');
 
