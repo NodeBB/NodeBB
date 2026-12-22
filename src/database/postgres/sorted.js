@@ -721,12 +721,13 @@ SELECT z."value",
 	};
 
 	module.processSortedSet = async function (setKey, process, options) {
-		const client = await module.pool.connect();
 		const batchSize = (options || {}).batch || 100;
 		const sort = options.reverse ? 'DESC' : 'ASC';
 		const min = options.min && options.min !== '-inf' ? options.min : null;
 		const max = options.max && options.max !== '+inf' ? options.max : null;
-		const cursor = client.query(new Cursor(`
+		const client = await module.pool.connect();
+		try {
+			const cursor = client.query(new Cursor(`
 SELECT z."value", z."score"
   FROM "legacy_object_live" o
  INNER JOIN "legacy_zset" z
@@ -737,33 +738,31 @@ SELECT z."value", z."score"
    AND (z."score" <= $3::NUMERIC OR $3::NUMERIC IS NULL)
  ORDER BY z."score" ${sort}, z."value" ${sort}`, [setKey, min, max]));
 
-		if (process && process.constructor && process.constructor.name !== 'AsyncFunction') {
-			process = util.promisify(process);
-		}
-		let iteration = 1;
-		while (true) {
-			/* eslint-disable no-await-in-loop */
-			let rows = await cursor.readAsync(batchSize);
-			if (!rows.length) {
-				client.release();
-				return;
+			if (process && process.constructor && process.constructor.name !== 'AsyncFunction') {
+				process = util.promisify(process);
 			}
+			let iteration = 1;
+			while (true) {
+				/* eslint-disable no-await-in-loop */
+				let rows = await cursor.readAsync(batchSize);
+				if (!rows.length) {
+					return;
+				}
 
-			if (options.withScores) {
-				rows = rows.map(r => ({ value: r.value, score: parseFloat(r.score) }));
-			} else {
-				rows = rows.map(r => r.value);
-			}
-			try {
+				if (options.withScores) {
+					rows = rows.map(r => ({ value: r.value, score: parseFloat(r.score) }));
+				} else {
+					rows = rows.map(r => r.value);
+				}
 				if (iteration > 1 && options.interval) {
 					await sleep(options.interval);
 				}
 				await process(rows);
 				iteration += 1;
-			} catch (err) {
-				await client.release();
-				throw err;
 			}
+		} finally {
+			// also reached when the cursor read fails, which used to leak the pooled client
+			client.release();
 		}
 	};
 };
