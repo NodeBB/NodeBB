@@ -386,6 +386,28 @@ describe('authentication', () => {
 		assert.strictEqual(body.status.code, 'not-authorised');
 	});
 
+	it('should invalidate a captured session cookie after logout', async () => {
+		// Regression: a previously captured express.sid must not authenticate
+		// once the user has logged out (the jar-based check above cannot catch
+		// this, since the jar drops the cleared cookie).
+		const { jar: replayJar } = await helpers.loginUser('regular', 'regularpwd');
+		const captured = await replayJar.getCookieString(nconf.get('url'));
+		const sid = captured.match(/express\.sid=s%3A([^.]+)\./)[1];
+
+		let { response } = await request.get(`${nconf.get('url')}/api/me`, {
+			headers: { cookie: captured },
+		});
+		assert.strictEqual(response.statusCode, 200);
+
+		await helpers.logoutUser(replayJar);
+
+		assert.strictEqual(await db.sessionStoreGet(sid), null);
+		({ response } = await request.get(`${nconf.get('url')}/api/me`, {
+			headers: { cookie: captured },
+		}));
+		assert.strictEqual(response.statusCode, 401);
+	});
+
 	it('should regenerate the session identifier on successful login', async () => {
 		const matchRegexp = /express\.sid=s%3A(.+?);/;
 		const { hostname, pathname } = new URL(nconf.get('url'));
