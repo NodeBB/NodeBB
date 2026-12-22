@@ -461,7 +461,9 @@ const utils = {
 	},
 
 	isSafeHref: function (href) {
-		const normalizedHref = String(href).trim().toLowerCase();
+		// browsers drop tabs/newlines anywhere in a url, ignore leading control chars and treat "\" as "/"
+		// eslint-disable-next-line no-control-regex
+		const normalizedHref = String(href).replace(/[\u0000-\u0020]/g, '').replace(/\\/g, '/').toLowerCase();
 		const isHttpUrl = normalizedHref.startsWith('https://') || normalizedHref.startsWith('http://');
 		const isRelativeUrl = normalizedHref.startsWith('/') && !normalizedHref.startsWith('//');
 		return isHttpUrl || isRelativeUrl;

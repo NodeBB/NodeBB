@@ -573,6 +573,14 @@ describe('Utility Methods', () => {
 			assert(!utils.isSafeHref('  data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg=='));
 			done();
 		});
+
+		it('should return false for urls that browsers normalize to //foo or javascript:', () => {
+			assert(!utils.isSafeHref('/\t/foo'));
+			assert(!utils.isSafeHref('/\n/foo'));
+			assert(!utils.isSafeHref('/\\foo'));
+			assert(!utils.isSafeHref('java\nscript:alert(1)'));
+			assert(!utils.isSafeHref('\u0001javascript:alert(1)'));
+		});
 	});
 
 	it('escape html', (done) => {
