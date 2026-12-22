@@ -48,11 +48,20 @@ connection.getConnectionOptions = function (postgres) {
 	return _.merge(connOptions, postgres.options || {});
 };
 
-connection.connect = async function (options) {
+connection.createPool = function (options) {
 	const { Pool } = require('pg');
-	const connOptions = connection.getConnectionOptions(options);
-	const db = new Pool(connOptions);
-	await db.connect();
+	const pool = new Pool(connection.getConnectionOptions(options));
+	// Without a listener, losing an idle connection would crash the process.
+	pool.on('error', (err) => {
+		winston.error(`[database/postgres] Idle client error: ${err.message}`);
+	});
+	return pool;
+};
+
+connection.connect = async function (options) {
+	const db = connection.createPool(options);
+	const client = await db.connect();
+	client.release();
 	return db;
 };
 
