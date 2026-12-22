@@ -226,4 +226,71 @@ describe('Outbox', () => {
 			}
 		});
 	});
+
+	describe('getCategoryOutbox', () => {
+		const publicMarker = 'PUBLIC-MARKER-';
+
+		async function createScheduledTopicWithReply() {
+			// Allow the author to schedule topics and reply to scheduled ones
+			await privileges.categories.give(['topics:schedule'], cid, uid);
+			const titleMarker = 'SECRET-TITLE-MARKER-123';
+			const replyMarker = 'SECRET-REPLY-MARKER-123';
+			const { postData } = await topics.post({
+				uid,
+				cid,
+				title: titleMarker,
+				content: 'SECRET-MAIN-MARKER-123',
+				timestamp: Date.now() + 86400000,
+			});
+			const reply = await topics.reply({
+				uid,
+				tid: postData.tid,
+				content: replyMarker,
+			});
+			return { mainPid: postData.pid, replyPid: reply.pid, titleMarker, replyMarker };
+		}
+
+		async function fetchCategoryOutbox(callerUid) {
+			resBody = null;
+			await controllers.activitypub.getCategoryOutbox(
+				{ params: { cid }, query: {}, uid: callerUid }, collectResponse());
+			assert(resBody);
+			return JSON.stringify(resBody);
+		}
+
+		function assertNoScheduledLeak(responseStr, { mainPid, replyPid, titleMarker, replyMarker }) {
+			assert(!responseStr.includes(titleMarker), 'Category outbox must not contain scheduled topic title');
+			assert(!responseStr.includes(replyMarker), 'Category outbox must not contain reply to scheduled topic');
+			assert(!responseStr.includes('SECRET-MAIN-MARKER-123'), 'Category outbox must not contain scheduled main post');
+			assert(!responseStr.includes(`/post/${mainPid}`), 'Category outbox must not reference scheduled main post');
+			assert(!responseStr.includes(`/post/${replyPid}`), 'Category outbox must not reference reply to scheduled topic');
+		}
+
+		it('should not expose replies to scheduled topics to guests', async () => {
+			// A published post in the same category must still be exposed
+			await topics.post({
+				uid, cid, title: utils.generateUUID(), content: publicMarker + utils.generateUUID(),
+			});
+			const scheduled = await createScheduledTopicWithReply();
+
+			const responseStr = await fetchCategoryOutbox(0);
+			assertNoScheduledLeak(responseStr, scheduled);
+			assert(responseStr.includes(publicMarker), 'Guest category outbox should still include public posts');
+		});
+
+		it('should not expose replies to scheduled topics to remote ActivityPub actors', async () => {
+			const scheduled = await createScheduledTopicWithReply();
+			const responseStr = await fetchCategoryOutbox('https://example.org/user/remote');
+			assertNoScheduledLeak(responseStr, scheduled);
+		});
+
+		it('should not expose replies to scheduled topics even to users with topics:schedule', async () => {
+			// The category outbox is a public, federated document, so
+			// unpublished content is withheld unconditionally, matching
+			// getOutbox / Actors.topic / Actors.note.
+			const scheduled = await createScheduledTopicWithReply();
+			const responseStr = await fetchCategoryOutbox(uid);
+			assertNoScheduledLeak(responseStr, scheduled);
+		});
+	});
 });
