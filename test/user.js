@@ -2183,22 +2183,19 @@ describe('User', () => {
 
 	describe('custom profile fields', () => {
 		let fieldUid;
-		const keys = ['favnumber', 'favcolour', 'langs'];
 
 		before(async () => {
 			fieldUid = await User.create({ username: 'customfielduser' });
-			await db.sortedSetAdd('user-custom-fields', [0, 1, 2], keys);
-			await db.setObjectBulk([
-				['user-custom-field:favnumber', { key: 'favnumber', name: 'Favourite number', type: 'input-number' }],
-				['user-custom-field:favcolour', { key: 'favcolour', name: 'Favourite colour', type: 'select' }],
-				['user-custom-field:langs', { key: 'langs', name: 'Languages', type: 'select-multi' }],
+			await User.customFields.setFields([
+				{ key: 'favnumber', name: 'Favourite number', type: 'input-number' },
+				{ key: 'favcolour', name: 'Favourite colour', type: 'select' },
+				{ key: 'langs', name: 'Languages', type: 'select-multi' },
 			]);
 			await User.reloadCustomFieldWhitelist();
 		});
 
 		after(async () => {
-			await db.delete('user-custom-fields');
-			await db.deleteAll(keys.map(k => `user-custom-field:${k}`));
+			await User.customFields.setFields([]);
 			await User.reloadCustomFieldWhitelist();
 		});
 
@@ -2246,15 +2243,15 @@ describe('User', () => {
 
 		before(async () => {
 			fieldUid = await User.create({ username: 'xfnverifyuser' });
-			await db.sortedSetAdd('user-custom-fields', 0, 'mastodon');
-			await db.setObject('user-custom-field:mastodon', { key: 'mastodon', name: 'Mastodon', type: 'input-link' });
+			await User.customFields.setFields([
+				{ key: 'mastodon', name: 'Mastodon', type: 'input-link' },
+			]);
 			await User.reloadCustomFieldWhitelist();
 		});
 
 		after(async () => {
 			request.get = originalGet;
-			await db.delete('user-custom-fields');
-			await db.delete('user-custom-field:mastodon');
+			await User.customFields.setFields([]);
 			await db.delete(cooldownKey(fieldUid));
 			await User.reloadCustomFieldWhitelist();
 		});
@@ -3024,10 +3021,11 @@ describe('User', () => {
 			});
 
 			const { body: body1 } = await request.get(`${nconf.get('url')}/api/recent`);
-			assert(!body1.topics[0].user.hasOwnProperty('fullname'));
+			console.log(body1.topics[0].user);
+			assert.strictEqual(body1.topics[0].user.fullname, '');
 
 			const { body: body2 } = await request.get(`${nconf.get('url')}/api/topic/${body1.topics[0].slug}`);
-			assert(!body2.posts[0].user.hasOwnProperty('fullname'));
+			assert.strictEqual(body2.posts[0].user.fullname, '');
 		});
 	});
 

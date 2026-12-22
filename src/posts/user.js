@@ -14,20 +14,17 @@ const utils = require('../utils');
 
 module.exports = function (Posts) {
 	Posts.getUserInfoForPosts = async function (uids, uid) {
-		const [userData, userSettings, signatureUids] = await Promise.all([
+		const [userData, signatureUids] = await Promise.all([
 			getUserData(uids, uid),
-			user.getMultipleUserSettings(uids),
-			meta.config.disableSignatures ? [] : privileges.categories.filterUids('signature', 0, uids),
+			meta.config.disableSignatures ?
+				[] :
+				privileges.categories.filterUids('signature', 0, uids),
 		]);
 		const uidsSignatureSet = new Set(signatureUids.map(uid => parseInt(uid, 10)));
 		const groupsMap = await getGroupsMap(userData);
 
-		userData.forEach((userData, index) => {
-			userData.fullname = userSettings[index].showfullname ? userData.fullname || '' : undefined;
-			userData.selectedGroups = [];
-		});
-
 		const result = await Promise.all(userData.map(async (userData) => {
+			userData.selectedGroups = [];
 			const [isMemberOfGroups, signature, customProfileInfo] = await Promise.all([
 				checkGroupMembership(userData.uid, userData.groupTitleArray),
 				parseSignature(userData, uid, uidsSignatureSet),
@@ -106,7 +103,8 @@ module.exports = function (Posts) {
 			uid: uid,
 			uids: uids,
 		});
-		return await user.getUsersFields(result.uids, _.uniq(result.fields));
+		const users = await user.getUsersFields(result.uids, _.uniq(result.fields));
+		return await user.hidePrivateData(users, uid);
 	}
 
 	Posts.isOwner = async function (pids, uid) {

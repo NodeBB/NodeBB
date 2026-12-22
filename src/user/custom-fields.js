@@ -6,11 +6,14 @@ const meta = require('../meta');
 const db = require('../database');
 const utils = require('../utils');
 const tx = require('../translator');
+const cache = require('../cache');
 
 const CustomFields = module.exports;
 
 CustomFields.getKeys = async function () {
-	return await db.getSortedSetRange('user-custom-fields', 0, -1);
+	return await cache.get('user-custom-fields', async () => {
+		return await db.getSortedSetRange('user-custom-fields', 0, -1);
+	});
 };
 
 CustomFields.getFields = async function () {
@@ -28,6 +31,7 @@ CustomFields.setFields = async function (fields) {
 		fields.map((f, i) => i),
 		fields.map(f => f.key)
 	);
+	cache.del('user-custom-fields');
 	await db.setObjectBulk(
 		fields.map(field => [`user-custom-field:${field.key}`, field])
 	);
