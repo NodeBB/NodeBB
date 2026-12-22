@@ -548,4 +548,154 @@ describe('Notifications', () => {
 			assert.strictEqual(merged[0].bodyShort, 'custom 2');
 		});
 	});
+
+	describe('the notifications page (only the shown page is built)', () => {
+		const request = require('../src/request');
+		let pageUid;
+		let jar;
+		let nids;
+		const PAGE = 20;
+
+		// what the page showed before: the whole list built and merged, then cut
+		async function wholeList(filter) {
+			const data = await user.notifications.getAllWithCounts(pageUid, filter);
+			const all = await user.notifications.getNotifications(data.nids, pageUid);
+			return { data, all };
+		}
+		const shape = list => list.map(n => ({
+			nid: n.nid,
+			bodyShort: n.bodyShort,
+			bodyLong: n.bodyLong,
+			path: n.path,
+			read: n.read,
+			mergeCount: n.mergeCount,
+		}));
+
+		before(async () => {
+			pageUid = await user.create({ username: 'manynotifs', password: 'manynotifs1' });
+			const fromUids = [];
+			for (let i = 0; i < 5; i++) {
+				// eslint-disable-next-line no-await-in-loop
+				fromUids.push(await user.create({ username: `notifsender${i}` }));
+			}
+			// 95 notifications, newest first in the list; merge sets spread over several pages
+			const now = Date.now();
+			nids = [];
+			for (let i = 0; i < 95; i++) {
+				let mergeId;
+				let type = 'new-reply';
+				if (i % 7 === 0) {
+					mergeId = `notifications:user-posted-to|${i % 3}`; // three sets, each across all pages
+				} else if (i % 11 === 0) {
+					mergeId = 'new-register'; // undifferentiated
+					type = 'new-register';
+				} else if (i % 13 === 0) {
+					mergeId = 'new-chat|'; // empty differentiator: merge() leaves these alone
+					type = 'new-chat';
+				} else if (i % 17 === 0) {
+					mergeId = 'not-a-merge-id|1';
+				}
+				const nid = `pagetest:${i}`;
+				// eslint-disable-next-line no-await-in-loop
+				await notifications.create({
+					nid,
+					type,
+					mergeId,
+					from: fromUids[i % 5],
+					bodyShort: `[[notifications:user-posted-to, sender${i}, topic ${i % 3}]]`,
+					bodyLong: `<p>body ${i}</p><script>alert(1)</script>`,
+					path: `/notif/${i}`,
+					datetime: now - (i * 1000),
+				});
+				const set = i % 4 === 0 ? 'read' : 'unread';
+				// eslint-disable-next-line no-await-in-loop
+				await db.sortedSetAdd(`uid:${pageUid}:notifications:${set}`, now - (i * 1000), nid);
+				nids.push(nid);
+			}
+			({ jar } = await helpers.loginUser('manynotifs', 'manynotifs1'));
+		});
+
+		it('should give every page exactly what building the whole list gave', async () => {
+			const { data, all } = await wholeList('');
+			assert(all.length < 95, 'some notifications were merged');
+			assert(all.some(n => n.mergeCount > 1));
+			const pages = Math.ceil(all.length / PAGE);
+			assert(pages >= 3);
+			for (let page = 0; page < pages; page++) {
+				const start = page * PAGE;
+				// eslint-disable-next-line no-await-in-loop
+				const got = await user.notifications.getPage(data.nids, pageUid, start, start + PAGE - 1);
+				const expected = shape(all.slice(start, start + PAGE));
+				assert.deepStrictEqual(shape(got.notifications), expected, `page ${page + 1}`);
+				assert.strictEqual(got.count, all.length);
+				assert.deepStrictEqual(got.unreadNids, all.filter(n => !n.read).map(n => n.nid));
+			}
+		});
+
+		it('should keep a merged notification whole when its set spans pages', async () => {
+			const { data, all } = await wholeList('');
+			const merged = all.find(n => n.mergeCount > 1);
+			const index = all.indexOf(merged);
+			const start = Math.floor(index / PAGE) * PAGE;
+			const got = await user.notifications.getPage(data.nids, pageUid, start, start + PAGE - 1);
+			const same = got.notifications.find(n => n.nid === merged.nid);
+			assert.strictEqual(same.mergeCount, merged.mergeCount);
+			assert.strictEqual(same.bodyShort, merged.bodyShort);
+			assert.strictEqual(same.path, merged.path);
+		});
+
+		it('should give the same page with a type filter', async () => {
+			const { data, all } = await wholeList('new-register');
+			const got = await user.notifications.getPage(data.nids, pageUid, 0, PAGE - 1);
+			assert.deepStrictEqual(shape(got.notifications), shape(all.slice(0, PAGE)));
+			assert.strictEqual(got.count, all.length);
+		});
+
+		it('should drop a notification whose object is gone, as before', async () => {
+			await db.delete('notifications:pagetest:1');
+			const { data, all } = await wholeList('');
+			const got = await user.notifications.getPage(data.nids, pageUid, 0, PAGE - 1);
+			assert.deepStrictEqual(shape(got.notifications), shape(all.slice(0, PAGE)));
+			assert(!got.notifications.some(n => n.nid === 'pagetest:1'));
+		});
+
+		it('should only build the page and the sets merged into it', async () => {
+			const { data } = await wholeList('');
+			const sanitized = [];
+			const posts = require('../src/posts');
+			const orig = posts.sanitize;
+			posts.sanitize = (content) => { sanitized.push(content); return orig(content); };
+			try {
+				await user.notifications.getPage(data.nids, pageUid, PAGE, (2 * PAGE) - 1);
+			} finally {
+				posts.sanitize = orig;
+			}
+			// bodyShort + bodyLong of at most the page plus its merged sets, far fewer than the whole list
+			assert(sanitized.length > 0);
+			assert(sanitized.length < data.nids.length, `${sanitized.length} sanitized for ${data.nids.length}`);
+		});
+
+		it('should return an empty page for an empty list', async () => {
+			const got = await user.notifications.getPage([], pageUid, 0, 19);
+			assert.deepStrictEqual(got, { notifications: [], count: 0, unreadNids: [] });
+		});
+
+		it('should answer each page of the route with its page count and unread nids as before', async () => {
+			const { all } = await wholeList('');
+			const pages = Math.ceil(all.length / PAGE);
+			for (let page = 1; page <= pages; page++) {
+				const url = `${nconf.get('url')}/api/notifications?page=${page}`;
+				// eslint-disable-next-line no-await-in-loop
+				const { response, body } = await request.get(url, { jar });
+				assert.strictEqual(response.statusCode, 200);
+				const expected = all.slice((page - 1) * PAGE, page * PAGE).map(n => n.nid);
+				assert.deepStrictEqual(body.notifications.map(n => n.nid), expected);
+				assert.strictEqual(body.pagination.pageCount, pages);
+				assert.deepStrictEqual(body.unreadNids, all.filter(n => !n.read).map(n => n.nid));
+			}
+			const { body } = await request.get(`${nconf.get('url')}/api/notifications?filter=new-reply`, { jar });
+			assert(body.notifications.length > 0);
+			assert(body.notifications.every(n => n.type === 'new-reply'));
+		});
+	});
 });
