@@ -105,10 +105,10 @@ Mocks._normalize = async (object) => {
 			attributedTo = attributedTo.reduce((valid, cur) => {
 				if (typeof cur === 'string') {
 					valid.push(cur);
-				} else if (typeof cur === 'object') {
-					if (cur.type === 'Person' && cur.id) {
+				} else if (cur && typeof cur === 'object') {
+					if (cur.type === 'Person' && typeof cur.id === 'string') {
 						valid.push(cur.id);
-					} else if (cur.type === 'Group' && cur.id) {
+					} else if (cur.type === 'Group' && typeof cur.id === 'string') {
 						// Add any groups found to cc where it is expected
 						cc = Array.isArray(cc) ? cc : [cc];
 						cc.push(cur.id);
@@ -126,7 +126,7 @@ Mocks._normalize = async (object) => {
 		}
 	}
 
-	if (!activitypub.helpers.isUri(attributedTo)) {
+	if (typeof attributedTo !== 'string' || !activitypub.helpers.isUri(attributedTo)) {
 		throw new Error('[[error:activitypub.invalid-id]]');
 	}
 

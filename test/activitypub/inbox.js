@@ -306,6 +306,26 @@ describe('Inbox', () => {
 					assert.strictEqual(await messaging.messageExists(note.id), false);
 				});
 
+				it('should not create a message when attributedTo is an object-wrapped array naming another origin', async function () {
+					const { id: victim } = helpers.mocks.person({ id: `https://victim.example/user/${utils.generateUUID()}` });
+					const { id: attacker } = helpers.mocks.person({ id: `https://attacker.example/user/${utils.generateUUID()}` });
+					const { note } = helpers.mocks.note({
+						attributedTo: { id: [victim] },
+						to: [`${nconf.get('url')}/uid/${this.uid}`],
+						cc: [],
+					});
+					const { activity } = helpers.mocks.create({
+						actor: attacker,
+						object: note,
+						to: [`${nconf.get('url')}/uid/${this.uid}`],
+						cc: [],
+					});
+
+					const result = await activitypub.inbox.create({ body: activity });
+					assert.strictEqual(result, null);
+					assert.strictEqual(await messaging.messageExists(note.id), false);
+				});
+
 				it('should accept a Create(Note) with valid URI attributedTo', async function () {
 					const { id: actor } = helpers.mocks.person();
 					const { note } = helpers.mocks.note({
@@ -457,6 +477,38 @@ describe('Inbox', () => {
 
 					const result = await activitypub.notes.assert(0, note, { skipChecks: true });
 					assert.notStrictEqual(result, null);
+				});
+
+				it('should not create a post via inbox.create when attributedTo is an object-wrapped array naming another origin', async () => {
+					const { id: victim } = helpers.mocks.person({ id: `https://victim.example/user/${utils.generateUUID()}` });
+					const { id: attacker } = helpers.mocks.person({ id: `https://attacker.example/user/${utils.generateUUID()}` });
+					const { id, note } = helpers.mocks.note({
+						id: `https://victim.example/object/${utils.generateUUID()}`,
+						attributedTo: { id: [victim] },
+						to: ['https://www.w3.org/ns/activitystreams#Public'],
+						cc: [],
+					});
+					const { activity } = helpers.mocks.create({
+						actor: attacker,
+						object: note,
+						to: ['https://www.w3.org/ns/activitystreams#Public'],
+						cc: [],
+					});
+
+					const result = await activitypub.inbox.create({ body: activity });
+					assert.strictEqual(result, null);
+					assert.strictEqual(await posts.exists(id), false);
+				});
+
+				it('should reject a note whose attributedTo is an object-wrapped array in Mocks._normalize', async () => {
+					const { id: victim } = helpers.mocks.person();
+					const { note } = helpers.mocks.note({
+						attributedTo: { id: [victim] },
+						to: ['https://www.w3.org/ns/activitystreams#Public'],
+						cc: [],
+					});
+
+					await assert.rejects(activitypub.mocks.post(note), /activitypub\.invalid-id/);
 				});
 			});
 		});
