@@ -68,11 +68,29 @@ define('forum/account/blocks', [
 	};
 
 	async function performBlock(uid, action) {
-		return socket.emit('user.toggleBlock', {
-			blockeeUid: uid,
-			blockerUid: ajaxify.data.uid,
-			action: action,
-		}).catch(alerts.error);
+		try {
+			await socket.emit('user.toggleBlock', {
+				blockeeUid: uid,
+				blockerUid: ajaxify.data.uid,
+				action: action,
+			});
+		} catch (err) {
+			alerts.error(err);
+			return;
+		}
+
+		// synchronize app.user.blocks
+		if (parseInt(ajaxify.data.uid, 10) === parseInt(app.user.uid, 10)) {
+			if (!Array.isArray(app.user.blocks)) {
+				app.user.blocks = [];
+			}
+			const blockeeUid = String(uid);
+			if (action === 'block' && !app.user.blocks.includes(blockeeUid)) {
+				app.user.blocks.push(blockeeUid);
+			} else if (action === 'unblock') {
+				app.user.blocks = app.user.blocks.filter(id => id !== blockeeUid);
+			}
+		}
 	}
 
 	Blocks.refreshList = function () {

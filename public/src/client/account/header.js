@@ -152,6 +152,18 @@ define('forum/account/header', [
 			if (err) {
 				return alerts.error(err);
 			}
+
+			// synchronize app.user.blocks
+			if (!Array.isArray(app.user.blocks)) {
+				app.user.blocks = [];
+			}
+			const blockeeUid = String(ajaxify.data.uid);
+			if (blocked && !app.user.blocks.includes(blockeeUid)) {
+				app.user.blocks.push(blockeeUid);
+			} else if (!blocked) {
+				app.user.blocks = app.user.blocks.filter(uid => uid !== blockeeUid);
+			}
+
 			components.get('account/block').toggleClass('hidden', blocked);
 			components.get('account/unblock').toggleClass('hidden', !blocked);
 		});
