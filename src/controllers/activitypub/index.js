@@ -320,6 +320,24 @@ Controller.getCategoryOutbox = async (req, res) => {
 			return !utils.isNumber(pid) || visiblePidSet.has(String(pid));
 		});
 
+		// hide pids (even reply pids) belonging to hidden/scheduled topics
+		const numericVisiblePids = collection.orderedItems.filter(pid => utils.isNumber(pid));
+		if (numericVisiblePids.length) {
+			const postData = await posts.getPostsFields(numericVisiblePids, ['tid', 'deleted']);
+			const tids = [...new Set(postData.filter(Boolean).map(post => post.tid).filter(Boolean))];
+			const topicData = tids.length ?
+				await topics.getTopicsFields(tids, ['tid', 'deleted', 'scheduled']) : [];
+			const hiddenTids = new Set(topicData.filter(topic =>
+				topic && (topic.deleted || topic.scheduled)).map(topic => topic.tid));
+			const hiddenPids = new Set(postData.map((post, index) =>
+				(post && (post.deleted || hiddenTids.has(post.tid))) ? String(numericVisiblePids[index]) : null)
+				.filter(Boolean));
+			if (hiddenPids.size) {
+				collection.orderedItems = collection.orderedItems.filter(pid =>
+					!utils.isNumber(pid) || !hiddenPids.has(String(pid)));
+			}
+		}
+
 		collection.orderedItems = await Promise.all(collection.orderedItems.map(async (pid) => {
 			let object;
 			if (utils.isNumber(pid)) {

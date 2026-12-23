@@ -44,16 +44,35 @@ inbox.helpers = {
 			throw new Error('[[error:no-privileges]]');
 		}
 	},
-	attributedToMatchesActor: (actor, attributedTo) => {
+	normalizeActorId: (actor) => {
 		let actorId = Array.isArray(actor) ? actor[0] : actor;
-		if (actorId && typeof actorId === 'object' && actorId.id) {
+		if (actorId && typeof actorId === 'object' && !Array.isArray(actorId) && actorId.id) {
 			actorId = actorId.id;
 		}
-		let attributed = attributedTo;
-		if (attributed && typeof attributed === 'object' && !Array.isArray(attributed) && attributed.id) {
-			attributed = attributed.id;
+		return actorId;
+	},
+	normalizeAttributedTo: (attributedTo) => {
+		if (attributedTo && typeof attributedTo === 'object' && !Array.isArray(attributedTo) && attributedTo.id) {
+			return attributedTo.id;
 		}
+		return attributedTo;
+	},
+	attributedToMatchesActor: (actor, attributedTo) => {
+		const actorId = inbox.helpers.normalizeActorId(actor);
+		const attributed = inbox.helpers.normalizeAttributedTo(attributedTo);
 		return typeof actorId === 'string' && typeof attributed === 'string' && actorId === attributed;
+	},
+	attributedToIsSameOrigin: (actor, attributedTo) => {
+		const actorId = inbox.helpers.normalizeActorId(actor);
+		const attributed = inbox.helpers.normalizeAttributedTo(attributedTo);
+		if (typeof actorId !== 'string' || typeof attributed !== 'string') {
+			return false;
+		}
+		try {
+			return new URL(actorId).hostname === new URL(attributed).hostname;
+		} catch (e) {
+			return false;
+		}
 	},
 	validateTopicModeration: async (req, action, objectOverride) => {
 		// Validates a remote moderation activity (Lock, Undo, Delete).
@@ -122,30 +141,9 @@ inbox.create = async (req) => {
 		return null;
 	}
 
-	// attributedTo must be same-origin
-	if (actor && object.attributedTo) {
-		// Normalize `attributedTo` — only handle single values (string or object with id)
-		let { attributedTo } = object;
-		if (Array.isArray(attributedTo)) {
-			activitypub.helpers.log('[activitypub/inbox.create] attributedTo is an array, rejecting.');
-			return null;
-		}
-		if (typeof attributedTo === 'object' && attributedTo.id) {
-			attributedTo = attributedTo.id;
-		}
-
-		if (typeof attributedTo === 'string') {
-			try {
-				const actorHostname = typeof actor === 'string' ? new URL(actor).hostname : new URL(actor[0]).hostname;
-				const attributedToHostname = new URL(attributedTo).hostname;
-				if (actorHostname !== attributedToHostname) {
-					activitypub.helpers.log(`[activitypub/inbox.create] attributedTo origin mismatch (${attributedToHostname} !== ${actorHostname}).`);
-					return null;
-				}
-			} catch (e) {
-				return null;
-			}
-		}
+	if (!inbox.helpers.attributedToIsSameOrigin(actor, object.attributedTo)) {
+		activitypub.helpers.log('[activitypub/inbox.create] attributedTo is missing, non-string, or on a different origin than the actor, rejecting.');
+		return null;
 	}
 
 	// Alternative logic for non-public objects
@@ -301,30 +299,9 @@ inbox.update = async (req) => {
 		return null;
 	}
 
-	// attributedTo must be same-origin
-	if (actor && object.attributedTo) {
-		// Normalize `attributedTo` — only handle single values (string or object with id)
-		let { attributedTo } = object;
-		if (Array.isArray(attributedTo)) {
-			activitypub.helpers.log('[activitypub/inbox.update] attributedTo is an array, rejecting.');
-			return null;
-		}
-		if (typeof attributedTo === 'object' && attributedTo.id) {
-			attributedTo = attributedTo.id;
-		}
-
-		if (typeof attributedTo === 'string') {
-			try {
-				const actorHostname = typeof actor === 'string' ? new URL(actor).hostname : new URL(actor[0]).hostname;
-				const attributedToHostname = new URL(attributedTo).hostname;
-				if (actorHostname !== attributedToHostname) {
-					activitypub.helpers.log(`[activitypub/inbox.update] attributedTo origin mismatch (${attributedToHostname} !== ${actorHostname}).`);
-					return null;
-				}
-			} catch (e) {
-				return null;
-			}
-		}
+	if (!inbox.helpers.attributedToIsSameOrigin(actor, object.attributedTo)) {
+		activitypub.helpers.log('[activitypub/inbox.update] attributedTo is missing, non-string, or on a different origin than the actor, rejecting.');
+		return null;
 	}
 
 	switch (true) {

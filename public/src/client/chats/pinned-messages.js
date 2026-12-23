@@ -67,6 +67,9 @@ define('forum/chats/pinned-messages', ['api', 'alerts'], function (api, alerts) 
 		api.put(`/chats/${roomId}/messages/${mid}/pin`, {}).then(() => {
 			$(`[component="chat/message"][data-mid="${mid}"]`).toggleClass('pinned', true);
 			pinnedMessages.refreshList();
+			if (!ajaxify.data.public) {
+				alerts.info('[[modules:chat.pin-message-warning]]');
+			}
 		}).catch(alerts.error);
 	};
 

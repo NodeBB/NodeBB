@@ -159,6 +159,15 @@ utils.tokens.roll = async (token) => {
 };
 
 utils.tokens.delete = async (token) => {
+	if (Array.isArray(token)) {
+		await Promise.all([
+			db.deleteAll(token.map(t => `token:${t}`)),
+			db.sortedSetRemove('tokens:createtime', token),
+			db.sortedSetRemove('tokens:uid', token),
+			db.sortedSetRemove('tokens:lastSeen', token),
+		]);
+		return;
+	}
 	await Promise.all([
 		db.delete(`token:${token}`),
 		db.sortedSetsRemove([
@@ -167,6 +176,11 @@ utils.tokens.delete = async (token) => {
 			`tokens:lastSeen`,
 		], token),
 	]);
+};
+
+utils.tokens.deleteByUid = async (uid) => {
+	const tokens = await db.getSortedSetRangeByScore('tokens:uid', 0, -1, uid, uid);
+	await utils.tokens.delete(tokens);
 };
 
 utils.tokens.log = async (token) => {

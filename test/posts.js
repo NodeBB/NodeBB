@@ -867,6 +867,26 @@ describe('Post\'s', () => {
 			});
 		});
 
+		it('should sanitize content injected by a parse.post hook running after core', async () => {
+			const method = async (data) => {
+				data.postData.content += ' <img src="https://example.com/x" onerror="alert(1)"><script>alert(2)</script>';
+				return data;
+			};
+			plugins.hooks.register('test-late-sanitize', {
+				hook: 'filter:parse.post',
+				priority: 99,
+				method,
+			});
+			try {
+				const parsed = await posts.parsePost({ pid: 987654, content: 'hello' });
+				assert.ok(!parsed.content.includes('onerror'), `unsanitized handler survived: ${parsed.content}`);
+				assert.ok(!parsed.content.includes('<script>'), `script survived: ${parsed.content}`);
+			} finally {
+				plugins.hooks.unregister('test-late-sanitize', 'filter:parse.post', method);
+				posts.clearCachedPost(987654);
+			}
+		});
+
 		it('should parse signature and remove links and images', (done) => {
 			meta.config['signatures:disableLinks'] = 1;
 			meta.config['signatures:disableImages'] = 1;

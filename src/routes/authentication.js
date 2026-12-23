@@ -9,6 +9,7 @@ const winston = require('winston');
 const controllers = require('../controllers');
 const helpers = require('../controllers/helpers');
 const plugins = require('../plugins');
+const user = require('../user');
 const api = require('../api');
 const { generateToken } = require('../middleware/csrf');
 
@@ -50,6 +51,9 @@ Auth.verifyToken = async function (token, done) {
 
 	if (uid !== undefined) {
 		if (parseInt(uid, 10) > 0) {
+			if (!await user.exists(uid)) {
+				return done(false);
+			}
 			done(null, {
 				uid: uid,
 			});

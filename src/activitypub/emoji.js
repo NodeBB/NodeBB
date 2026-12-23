@@ -127,13 +127,18 @@ async function getEmoji(shortcode, hostname) {
 	}
 }
 
+const UNSAFE_URL_CHARS = /[\s"'<>`\\]/;
+function isSafeEmojiUrl(url) {
+	return typeof url === 'string' && !UNSAFE_URL_CHARS.test(url);
+}
+
 /**
  * Download a remote emoji image and persist metadata in Redis.
  * Returns { name, remoteUrl, localPath, mediaType } on success, or null on failure.
  */
 async function cacheEmoji(emojiTag) {
 	const { name, icon } = emojiTag;
-	if (!icon || !icon.url) {
+	if (!icon || !icon.url || !isSafeEmojiUrl(icon.url)) {
 		return null;
 	}
 
@@ -246,7 +251,7 @@ async function processEmojiTag(emojiTag) {
 		return utils.escapeHTML(icon.url); // not an image emoji
 	}
 
-	if (!validator.isURL(icon.url, { require_protocol: true, require_host: true })) {
+	if (!validator.isURL(icon.url, { require_protocol: true, require_host: true }) || !isSafeEmojiUrl(icon.url)) {
 		return null;
 	}
 

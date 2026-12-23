@@ -88,8 +88,9 @@ Helpers._hasValidSelfLink = (actorId, actor) => {
 };
 
 Helpers.isUri = (value) => {
+	// strictly never coerce to string
 	if (typeof value !== 'string') {
-		value = String(value);
+		return false;
 	}
 
 	return validator.isURL(value, {

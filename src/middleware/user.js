@@ -83,22 +83,25 @@ module.exports = function (middleware) {
 
 			return true;
 		} else if (req.headers.hasOwnProperty('authorization')) {
-			const user = await passportAuthenticateAsync(req, res);
-			if (!user) { return true; }
+			const tokenUser = await passportAuthenticateAsync(req, res);
+			if (!tokenUser) { return true; }
 
 			// passport auth verifies token as valid
 			req.bearerTokenVerified = true;
 
-			if (user.hasOwnProperty('uid')) {
-				return await finishLogin(req, user);
-			} else if (user.hasOwnProperty('master') && user.master === true) {
+			if (tokenUser.hasOwnProperty('uid')) {
+				return await finishLogin(req, tokenUser);
+			} else if (tokenUser.hasOwnProperty('master') && tokenUser.master === true) {
 				// If the token received was a master token, a _uid must also be present for all calls
 				const body = req.body || {};
 				const query = req.query || {};
 				if (body.hasOwnProperty('_uid') || query.hasOwnProperty('_uid')) {
-					user.uid = body._uid || query._uid;
-					delete user.master;
-					return await finishLogin(req, user);
+					tokenUser.uid = body._uid || query._uid;
+					if (!await user.exists(tokenUser.uid)) {
+						throw new Error('[[error:no-user]]');
+					}
+					delete tokenUser.master;
+					return await finishLogin(req, tokenUser);
 				}
 
 				throw new Error('[[error:api.master-token-no-uid]]');

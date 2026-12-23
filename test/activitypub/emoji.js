@@ -391,6 +391,15 @@ describe('Emoji', () => {
 			assert.ok(!result.includes('<script>'), `unescaped URL: ${result}`);
 		});
 
+		it('should not render an emoji img from a URL containing a double quote', async () => {
+			const result = await emojiModule.processEmojiTag({
+				type: 'Emoji',
+				name: ':evil:',
+				icon: { url: 'https://example.com/x"/onerror="alert(1)', mediaType: 'image/png' },
+			});
+			assert.strictEqual(result, null);
+		});
+
 		it('should not treat a comma-separated list as a non-image', async () => {
 			// "image/png, text/html" used to pass the image check and be cached
 			// with the raw list as the stored media type

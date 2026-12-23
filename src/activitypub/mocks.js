@@ -27,7 +27,7 @@ const accountHelpers = require('../controllers/accounts/helpers');
 const activitypub = module.parent.exports;
 const Mocks = module.exports;
 
-function isSafeActorUrl(url) {
+function isSafeUrl(url) {
 	// eslint-disable-next-line no-control-regex -- control characters are never legitimate in a url
 	return typeof url === 'string' && !/[\s'"<>`\\\u0000-\u001F\u007F]/.test(url) && activitypub.helpers.isUri(url);
 }
@@ -110,10 +110,10 @@ Mocks._normalize = async (object) => {
 			attributedTo = attributedTo.reduce((valid, cur) => {
 				if (typeof cur === 'string') {
 					valid.push(cur);
-				} else if (typeof cur === 'object') {
-					if (cur.type === 'Person' && cur.id) {
+				} else if (cur && typeof cur === 'object') {
+					if (cur.type === 'Person' && typeof cur.id === 'string') {
 						valid.push(cur.id);
-					} else if (cur.type === 'Group' && cur.id) {
+					} else if (cur.type === 'Group' && typeof cur.id === 'string') {
 						// Add any groups found to cc where it is expected
 						cc = Array.isArray(cc) ? cc : [cc];
 						cc.push(cur.id);
@@ -131,7 +131,7 @@ Mocks._normalize = async (object) => {
 		}
 	}
 
-	if (!activitypub.helpers.isUri(attributedTo)) {
+	if (typeof attributedTo !== 'string' || !activitypub.helpers.isUri(attributedTo)) {
 		throw new Error('[[error:activitypub.invalid-id]]');
 	}
 
@@ -192,10 +192,12 @@ Mocks._normalize = async (object) => {
 
 			url = url.reduce((valid, cur) => {
 				if (typeof cur === 'string') {
-					valid.push(cur);
-				} else if (typeof cur === 'object') {
+					if (isSafeUrl(cur)) {
+						valid.push(cur);
+					}
+				} else if (typeof cur === 'object' && cur) {
 					if (cur.type === 'Link' && cur.href) {
-						if (!cur.mediaType || (cur.mediaType && cur.mediaType === 'text/html')) {
+						if ((!cur.mediaType || cur.mediaType === 'text/html') && isSafeUrl(cur.href)) {
 							valid.push(cur.href);
 						}
 					}
@@ -204,6 +206,12 @@ Mocks._normalize = async (object) => {
 				return valid;
 			}, []);
 			url = url.shift(); // take first valid url
+		} else if (typeof url === 'string') {
+			if (!isSafeUrl(url)) {
+				url = undefined;
+			}
+		} else {
+			url = undefined; // unsupported shape (e.g. a bare Link object)
 		}
 	}
 
@@ -330,7 +338,7 @@ Mocks.profile = async (actors) => {
 			followingCount,
 
 			apType: Array.isArray(actor.type) ? actor.type.join(',') : actor.type,
-			...(isSafeActorUrl(url) ? { url } : {}),
+			...(isSafeUrl(url) ? { url } : {}),
 			inbox,
 			sharedInbox: endpoints ? endpoints.sharedInbox : null,
 			followersUrl: followers,
@@ -407,7 +415,7 @@ Mocks.category = async (actors) => {
 			// followerCount,
 			// followingCount,
 
-			...(isSafeActorUrl(url) ? { url } : {}),
+			...(isSafeUrl(url) ? { url } : {}),
 			inbox,
 			sharedInbox: endpoints ? endpoints.sharedInbox : null,
 			followersUrl: followers,

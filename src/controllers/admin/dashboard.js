@@ -370,7 +370,7 @@ dashboardController.getTopics = async (req, res) => {
 	const end = parseInt(req.query.until, 10) || Date.now();
 	const start = end - (1000 * 60 * 60 * (req.query.units === 'days' ? 24 : 1) * (req.query.count || (req.query.units === 'days' ? 30 : 24)));
 	const tids = await db.getSortedSetRevRangeByScore('topics:tid', 0, 500, '+inf', start);
-	const topicData = await topics.getTopicsByTids(tids);
+	const topicData = await topics.getTopicsByTids(tids, { uid: req.uid });
 
 	res.render('admin/dashboard/topics', {
 		graphTitle: '[[admin/dashboard:topics]]',

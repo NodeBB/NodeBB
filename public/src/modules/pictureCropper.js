@@ -57,35 +57,6 @@ define('pictureCropper', ['alerts'], function (alerts) {
 				cropperSelection.aspectRatio = data.aspectRatio;
 			}
 
-			// restrict the selection size to data.imageDimension (cropmove in 1.x)
-			let clamping = false;
-			cropperSelection.addEventListener('change', function (changeEvent) {
-				if (clamping || !data.restrictImageDimension) {
-					return;
-				}
-
-				const maxDimension = data.imageDimension;
-				const { x, y, width, height } = changeEvent.detail;
-				if (width <= maxDimension && height <= maxDimension) {
-					return;
-				}
-
-				const scale = Math.min(maxDimension / width, maxDimension / height);
-				const newWidth = Math.round(width * scale);
-				const newHeight = Math.round(height * scale);
-
-				clamping = true;
-				cropperSelection.$change(
-					Math.round(x + ((width - newWidth) / 2)),
-					Math.round(y + ((height - newHeight) / 2)),
-					newWidth,
-					newHeight,
-				);
-				clamping = false;
-
-				changeEvent.preventDefault();
-			});
-
 			cropperImage.$ready().then(async () => {
 				if (!await checkCORS(cropperSelection, data)) {
 					return cropperModal.modal('hide');

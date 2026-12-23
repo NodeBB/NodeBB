@@ -28,8 +28,8 @@ Thumbs.exists = async function (tid, path) {
 	if (looksLikeUrl(path)) {
 		return false;
 	}
-	const requested = canonicalizeLocalThumb(stripUploadPrefixes(path));
-	return thumbs.some(thumb => !isRemoteThumb(thumb) && canonicalizeLocalThumb(thumb) === requested);
+	const requested = file.canonicalizePath(stripUploadPrefixes(path));
+	return thumbs.some(thumb => !isRemoteThumb(thumb) && file.canonicalizePath(thumb) === requested);
 };
 
 Thumbs.load = async function (topicData, options = {}) {
@@ -137,16 +137,6 @@ Thumbs.get = async function (tids, options) {
 };
 
 
-function canonicalizeLocalThumb(thumb) {
-	if (typeof thumb !== 'string') {
-		return thumb;
-	}
-	let normalized = path.posix.normalize(thumb.replace(/\\/g, '/'));
-	// Collapse duplicate leading slashes (posix.normalize preserves a leading '//')
-	normalized = '/' + normalized.replace(/^\/+/, '');
-	return normalized;
-}
-
 function isRemoteThumb(thumb) {
 	return typeof thumb === 'string' && validator.isURL(thumb, { require_protocol: true });
 }
@@ -225,7 +215,7 @@ Thumbs.filterThumbs = function (thumbs) {
 			return;
 		}
 		// only user uploads in /files are valid local thumbs (not /system, /profile, /category, etc.)
-		const canonical = canonicalizeLocalThumb(thumb);
+		const canonical = file.canonicalizePath(thumb);
 		const filesPath = path.join(upload_path, 'files');
 		const fullPath = path.join(upload_path, canonical);
 		if (fullPath !== filesPath && file.isPathInside(filesPath, fullPath)) {
@@ -251,16 +241,16 @@ Thumbs.delete = async function (tid, relativePaths) {
 		if (typeof relativePath !== 'string' || looksLikeUrl(relativePath)) {
 			return isRemoteThumb(relativePath) ? relativePath : null;
 		}
-		return canonicalizeLocalThumb(stripUploadPrefixes(relativePath));
+		return file.canonicalizePath(stripUploadPrefixes(relativePath));
 	}).filter(Boolean));
 	const toRemove = [...new Set(topicData.thumbs
-		.filter(thumb => requestedCanonical.has(isRemoteThumb(thumb) ? thumb : canonicalizeLocalThumb(thumb))))]
-		.map(thumb => isRemoteThumb(thumb) ? thumb : canonicalizeLocalThumb(thumb));
+		.filter(thumb => requestedCanonical.has(isRemoteThumb(thumb) ? thumb : file.canonicalizePath(thumb))))]
+		.map(thumb => isRemoteThumb(thumb) ? thumb : file.canonicalizePath(thumb));
 
 	if (toRemove.length) {
 		const { mainPid } = topicData;
 		topicData.thumbs = topicData.thumbs.filter(thumb =>
-			!toRemove.includes(isRemoteThumb(thumb) ? thumb : canonicalizeLocalThumb(thumb)));
+			!toRemove.includes(isRemoteThumb(thumb) ? thumb : file.canonicalizePath(thumb)));
 
 		await Promise.all([
 			topics.setTopicFields(tid, {

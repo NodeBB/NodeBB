@@ -84,6 +84,19 @@ file.isPathInside = function (base, targetPath) {
 	return resolvedTarget === resolvedBase || resolvedTarget.startsWith(resolvedBase + path.sep);
 };
 
+// Normalizes a relative upload path to its canonical form (e.g.
+// `//files/x`, `/files/./x`, `files\\x` all become `/files/x`).
+// Non-string inputs are returned unchanged.
+file.canonicalizePath = function (filePath) {
+	if (typeof filePath !== 'string') {
+		return filePath;
+	}
+	let normalized = path.posix.normalize(filePath.replace(/\\/g, '/'));
+	// Collapse duplicate leading slashes (posix.normalize preserves a leading '//')
+	normalized = '/' + normalized.replace(/^\/+/, '');
+	return normalized;
+};
+
 file.base64ToLocal = async function (imageData, uploadPath) {
 	const buffer = Buffer.from(imageData.slice(imageData.indexOf('base64') + 7), 'base64');
 	uploadPath = path.join(nconf.get('upload_path'), uploadPath);

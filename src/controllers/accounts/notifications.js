@@ -59,17 +59,16 @@ notificationsController.get = async function (req, res, next) {
 	}
 
 	const data = await user.notifications.getAllWithCounts(req.uid, selectedFilter.filter);
-	let notifications = await user.notifications.getNotifications(data.nids, req.uid);
+	// only this page is built (merged as the whole list would be)
+	const { notifications, count, unreadNids } = await user.notifications.getPage(data.nids, req.uid, start, stop);
 
-	const unreadNids = notifications.filter(n => n && n.nid && !n.read).map(n => n.nid);
 	allFilters.forEach((filterData) => {
 		if (filterData && filterData.filter) {
 			filterData.count = data.counts[filterData.filter] || 0;
 		}
 	});
 
-	const pageCount = Math.max(1, Math.ceil(notifications.length / itemsPerPage));
-	notifications = notifications.slice(start, stop + 1);
+	const pageCount = Math.max(1, Math.ceil(count / itemsPerPage));
 
 	res.render('notifications', {
 		notifications: notifications,

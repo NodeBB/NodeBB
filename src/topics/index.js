@@ -7,7 +7,6 @@ const db = require('../database');
 const posts = require('../posts');
 const utils = require('../utils');
 const plugins = require('../plugins');
-const meta = require('../meta');
 const user = require('../user');
 const categories = require('../categories');
 const activitypub = require('../activitypub');
@@ -88,32 +87,24 @@ Topics.getTopicsByTids = async function (tids, options) {
 			return postData.map(p => p.handle);
 		}
 
-		async function loadShowfullnameSettings() {
-			if (meta.config.hideFullname) {
-				return uids.map(() => ({ showfullname: false }));
-			}
-			const data = await db.getObjectsFields(uids.map(uid => `user:${uid}:settings`), ['showfullname']);
-			data.forEach((settings) => {
-				settings.showfullname = parseInt(settings.showfullname, 10) === 1;
-			});
-			return data;
+		async function loadUserData() {
+			const userData = await user.getUsersFields(uids, [
+				'uid', 'username', 'fullname', 'fullnameEmoji', 'userslug',
+				'reputation', 'postcount', 'picture', 'banned', 'status',
+			]);
+			return await user.hidePrivateData(userData, uid);
 		}
 
-		const [teasers, users, userSettings, categoriesData, guestHandles, thumbs] = await Promise.all([
+		const [teasers, users, categoriesData, guestHandles, thumbs] = await Promise.all([
 			Topics.getTeasers(topics, options),
-			user.getUsersFields(uids, ['uid', 'username', 'fullname', 'fullnameEmoji', 'userslug', 'reputation', 'postcount', 'picture', 'banned', 'status']),
-			loadShowfullnameSettings(),
-			categories.getCategoriesFields(cids, ['cid', 'name', 'slug', 'icon', 'backgroundImage', 'imageClass', 'bgColor', 'color', 'disabled']),
+			loadUserData(),
+			categories.getCategoriesFields(cids, [
+				'cid', 'name', 'slug', 'icon', 'backgroundImage',
+				'imageClass', 'bgColor', 'color', 'disabled',
+			]),
 			loadGuestHandles(),
 			Topics.thumbs.load(topics, options),
 		]);
-
-		users.forEach((userObj, idx) => {
-			// Hide fullname if needed
-			if (!userSettings[idx].showfullname) {
-				userObj.fullname = undefined;
-			}
-		});
 
 		return {
 			topics,
