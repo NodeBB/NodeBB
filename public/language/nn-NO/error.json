@@ -267,8 +267,8 @@
 	"no-session-found": "Ingen innloggingssesjon funne!",
 	"not-in-room": "Brukar ikkje i rommet",
 	"cant-kick-self": "Du kan ikkje sparke deg sjølv ut av gruppa",
-	"no-users-selected": "Ingen brukarar valde",
-	"no-groups-selected": "Ingen grupper valde",
+	"no-users-selected": "Ingen brukarar valt",
+	"no-groups-selected": "Ingen grupper valt",
 	"invalid-home-page-route": "Ugyldig heimesiderute",
 
 	"invalid-session": "Ugyldig sesjon",
