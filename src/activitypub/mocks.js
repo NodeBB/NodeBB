@@ -27,6 +27,11 @@ const accountHelpers = require('../controllers/accounts/helpers');
 const activitypub = module.parent.exports;
 const Mocks = module.exports;
 
+function isSafeUrl(url) {
+	// eslint-disable-next-line no-control-regex -- control characters are never legitimate in a url
+	return typeof url === 'string' && !/[\s'"<>`\\\u0000-\u001F\u007F]/.test(url) && activitypub.helpers.isUri(url);
+}
+
 /**
  * A more restrictive html sanitization run on top of standard sanitization from core.
  * Done so the output HTML is stripped of all non-essential items; mainly classes from plugins..
@@ -187,10 +192,12 @@ Mocks._normalize = async (object) => {
 
 			url = url.reduce((valid, cur) => {
 				if (typeof cur === 'string') {
-					valid.push(cur);
-				} else if (typeof cur === 'object') {
+					if (isSafeUrl(cur)) {
+						valid.push(cur);
+					}
+				} else if (typeof cur === 'object' && cur) {
 					if (cur.type === 'Link' && cur.href) {
-						if (!cur.mediaType || (cur.mediaType && cur.mediaType === 'text/html')) {
+						if ((!cur.mediaType || cur.mediaType === 'text/html') && isSafeUrl(cur.href)) {
 							valid.push(cur.href);
 						}
 					}
@@ -199,6 +206,12 @@ Mocks._normalize = async (object) => {
 				return valid;
 			}, []);
 			url = url.shift(); // take first valid url
+		} else if (typeof url === 'string') {
+			if (!isSafeUrl(url)) {
+				url = undefined;
+			}
+		} else {
+			url = undefined; // unsupported shape (e.g. a bare Link object)
 		}
 	}
 
@@ -325,7 +338,7 @@ Mocks.profile = async (actors) => {
 			followingCount,
 
 			apType: Array.isArray(actor.type) ? actor.type.join(',') : actor.type,
-			url: activitypub.helpers.isUri(url) ? url : null,
+			url: isSafeUrl(url) ? url : null,
 			inbox,
 			sharedInbox: endpoints ? endpoints.sharedInbox : null,
 			followersUrl: followers,
@@ -402,7 +415,7 @@ Mocks.category = async (actors) => {
 			// followerCount,
 			// followingCount,
 
-			url: activitypub.helpers.isUri(url) ? url : null,
+			url: isSafeUrl(url) ? url : null,
 			inbox,
 			sharedInbox: endpoints ? endpoints.sharedInbox : null,
 			followersUrl: followers,
