@@ -66,7 +66,8 @@ module.exports = function (Messaging) {
 
 			// push unread count only for private rooms
 			if (!isPublic) {
-				const uids = await Messaging.getAllUidsInRoomFromSet(`chat:room:${roomId}:uids:online`);
+				let uids = await Messaging.getAllUidsInRoomFromSet(`chat:room:${roomId}:uids:online`);
+				uids = await user.blocks.filterUids(fromUid, uids);
 				unreadData.teaser = {
 					content: utils.stripHTMLTags(utils.decodeHTMLEntities(messageObj.content)),
 					user: messageObj.fromUser,
