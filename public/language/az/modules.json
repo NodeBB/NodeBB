@@ -41,6 +41,7 @@
     "chat.no-pinned-messages": "Sabitlənmiş mesajlar yoxdur",
     "chat.pin-message": "Mesajı sabitlə",
     "chat.unpin-message": "Mesajı sabitdən çıxart",
+    "chat.pin-message-warning": "Pinned messages are visible to members who join this room after the message was pinned.",
     "chat.public-rooms": "İctimai otaqlar (%1)",
     "chat.private-rooms": "Şəxsi otaqlar (%1)",
     "chat.create-room": "Söhbət otağı yarat",

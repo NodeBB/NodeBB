@@ -41,6 +41,7 @@
     "chat.no-pinned-messages": "Փակցված նամակներ չկան",
     "chat.pin-message": "Փակցնել նամակը",
     "chat.unpin-message": "Հանել նամակը",
+    "chat.pin-message-warning": "Pinned messages are visible to members who join this room after the message was pinned.",
     "chat.public-rooms": "Հանրային սենյակներ (%1)",
     "chat.private-rooms": "Անձնական սենյակներ (%1)",
     "chat.create-room": "Ստեղծել հաղորդակցման սենյակ",

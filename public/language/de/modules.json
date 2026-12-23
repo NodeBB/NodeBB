@@ -41,6 +41,7 @@
     "chat.no-pinned-messages": "Es gibt keine angehefteten Nachrichten",
     "chat.pin-message": "Nachricht anheften",
     "chat.unpin-message": "Nachricht nicht mehr anheften",
+    "chat.pin-message-warning": "Pinned messages are visible to members who join this room after the message was pinned.",
     "chat.public-rooms": "Öffentliche Räume (%1)",
     "chat.private-rooms": "Private Räume (%1)",
     "chat.create-room": "Chat-Raum erstellen",

@@ -41,6 +41,7 @@
     "chat.no-pinned-messages": "There are no pinned messages",
     "chat.pin-message": "Pin Message",
     "chat.unpin-message": "Unpin Message",
+    "chat.pin-message-warning": "Pinned messages are visible to members who join this room after the message was pinned.",
     "chat.public-rooms": "Public Rooms (%1)",
     "chat.private-rooms": "Private Rooms (%1)",
     "chat.create-room": "Create Chat Room",

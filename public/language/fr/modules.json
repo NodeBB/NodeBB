@@ -41,6 +41,7 @@
     "chat.no-pinned-messages": "Il n'y a aucun message épinglé",
     "chat.pin-message": "Épingler le message",
     "chat.unpin-message": "Désépingler le message",
+    "chat.pin-message-warning": "Pinned messages are visible to members who join this room after the message was pinned.",
     "chat.public-rooms": "Salons publics (%1)",
     "chat.private-rooms": "Salons privés (%1)",
     "chat.create-room": "Créer un salon de discussion",

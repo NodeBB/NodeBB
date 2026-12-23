@@ -41,6 +41,7 @@
     "chat.no-pinned-messages": "Kiinnitettyjä viestejä ei ole",
     "chat.pin-message": "Kiinnitä viesti",
     "chat.unpin-message": "Poista kiinnitys viestistä",
+    "chat.pin-message-warning": "Pinned messages are visible to members who join this room after the message was pinned.",
     "chat.public-rooms": "Avoimet Huoneet (%1)",
     "chat.private-rooms": "Yksityiset Huoneet (%1)",
     "chat.create-room": "Luo keskusteluhuone",

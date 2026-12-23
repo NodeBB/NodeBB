@@ -41,6 +41,7 @@
     "chat.no-pinned-messages": "ไม่มีข้อความที่ปักหมุด",
     "chat.pin-message": "ปักหมุดข้อความ",
     "chat.unpin-message": "ยกเลิกการปักหมุดข้อความ",
+    "chat.pin-message-warning": "Pinned messages are visible to members who join this room after the message was pinned.",
     "chat.public-rooms": "ห้องสาธารณะ (%1)",
     "chat.private-rooms": "ห้องส่วนตัว (%1)",
     "chat.create-room": "สร้างห้องแชท",

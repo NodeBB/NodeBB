@@ -41,6 +41,7 @@
     "chat.no-pinned-messages": "Non ci sono messaggi fissati",
     "chat.pin-message": "Fissa Messaggio",
     "chat.unpin-message": "Libera Messaggio",
+    "chat.pin-message-warning": "Pinned messages are visible to members who join this room after the message was pinned.",
     "chat.public-rooms": "Stanze pubbliche (%1)",
     "chat.private-rooms": "Stanze private (%1)",
     "chat.create-room": "Crea stanza chat",

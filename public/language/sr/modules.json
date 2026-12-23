@@ -41,6 +41,7 @@
     "chat.no-pinned-messages": "Нема закачених порука",
     "chat.pin-message": "Закачи поруку",
     "chat.unpin-message": "Откачи поруку",
+    "chat.pin-message-warning": "Pinned messages are visible to members who join this room after the message was pinned.",
     "chat.public-rooms": "Јавне собе (%1)",
     "chat.private-rooms": "Приватне собе (%1)",
     "chat.create-room": "Креирај собу за ћаскање",

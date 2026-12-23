@@ -41,6 +41,7 @@
     "chat.no-pinned-messages": "Sabitlenmiş mesaj bulunmamaktadır",
     "chat.pin-message": "Mesaji Sabitle",
     "chat.unpin-message": "Mesaj Sabitlemesini Kaldır",
+    "chat.pin-message-warning": "Pinned messages are visible to members who join this room after the message was pinned.",
     "chat.public-rooms": "Genel Odalar (%1)",
     "chat.private-rooms": "Özel Odalar (%1)",
     "chat.create-room": "Sohbet Odası Oluştur",

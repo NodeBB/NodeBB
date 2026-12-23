@@ -41,6 +41,7 @@
     "chat.no-pinned-messages": "ピン留めメッセージはありません",
     "chat.pin-message": "メッセージをピン留め",
     "chat.unpin-message": "ピン留めを解除",
+    "chat.pin-message-warning": "Pinned messages are visible to members who join this room after the message was pinned.",
     "chat.public-rooms": "公開ルーム（%1）",
     "chat.private-rooms": "非公開ルーム（%1）",
     "chat.create-room": "チャットルームを作成",

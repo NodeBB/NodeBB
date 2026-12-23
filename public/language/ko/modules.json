@@ -41,6 +41,7 @@
     "chat.no-pinned-messages": "고정된 메시지가 없습니다.",
     "chat.pin-message": "메시지 고정",
     "chat.unpin-message": "메시지 고정 해제",
+    "chat.pin-message-warning": "Pinned messages are visible to members who join this room after the message was pinned.",
     "chat.public-rooms": "공개 대화방 (%1)",
     "chat.private-rooms": "비공개 대화방 (%1)",
     "chat.create-room": "채팅방 만들기",

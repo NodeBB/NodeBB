@@ -41,6 +41,7 @@
     "chat.no-pinned-messages": "Không có tin nhắn nào được ghim",
     "chat.pin-message": "Ghim Tin Nhắn",
     "chat.unpin-message": "Bỏ Ghim Tin Nhắn",
+    "chat.pin-message-warning": "Pinned messages are visible to members who join this room after the message was pinned.",
     "chat.public-rooms": "Phòng Công Cộng (%1)",
     "chat.private-rooms": "Phòng Riêng (%1)",
     "chat.create-room": "Tạo Phòng Trò Chuyện",

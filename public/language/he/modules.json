@@ -41,6 +41,7 @@
     "chat.no-pinned-messages": "אין הודעות מוצמדות",
     "chat.pin-message": "הצמדת הודעה",
     "chat.unpin-message": "ביטול הצמדת הודעה",
+    "chat.pin-message-warning": "Pinned messages are visible to members who join this room after the message was pinned.",
     "chat.public-rooms": "חדרים ציבוריים (%1)",
     "chat.private-rooms": "חדרים פרטיים (%1)",
     "chat.create-room": "יצירת חדר צ'אט",

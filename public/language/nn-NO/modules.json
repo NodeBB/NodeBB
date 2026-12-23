@@ -41,6 +41,7 @@
     "chat.no-pinned-messages": "Ingen festa meldingar",
     "chat.pin-message": "Fest melding",
     "chat.unpin-message": "Fjern festing av melding",
+    "chat.pin-message-warning": "Pinned messages are visible to members who join this room after the message was pinned.",
     "chat.public-rooms": "Offentlege rom (%1)",
     "chat.private-rooms": "Private rom (%1)",
     "chat.create-room": "Opprett melding",

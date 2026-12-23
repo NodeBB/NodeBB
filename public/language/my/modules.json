@@ -41,6 +41,7 @@
     "chat.no-pinned-messages": "တွဲချိတ်ထားသည့် မက်ဆေ့ချ်များမရှိပါ",
     "chat.pin-message": "မက်ဆေ့ချ်တွဲရန်",
     "chat.unpin-message": "တွဲထားမှုဖြုတ်ရန်",
+    "chat.pin-message-warning": "Pinned messages are visible to members who join this room after the message was pinned.",
     "chat.public-rooms": "အများသုံးအခန်းများ (%1)",
     "chat.private-rooms": "သီးသန့်အခန်းများ (%1)",
     "chat.create-room": "စကားပြောအခန်းဖန်တီးရန်",

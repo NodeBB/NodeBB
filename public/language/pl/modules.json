@@ -41,6 +41,7 @@
     "chat.no-pinned-messages": "Nie ma przypiętych wiadomości",
     "chat.pin-message": "Przypnij wiadomość",
     "chat.unpin-message": "Odepnij wiadomość",
+    "chat.pin-message-warning": "Pinned messages are visible to members who join this room after the message was pinned.",
     "chat.public-rooms": "Pokoje publiczne (%1)",
     "chat.private-rooms": "Prywatne pokoje (%1)",
     "chat.create-room": "Nowy pokój",

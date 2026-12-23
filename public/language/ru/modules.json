@@ -41,6 +41,7 @@
     "chat.no-pinned-messages": "Закрепленных сообщений нет",
     "chat.pin-message": "Закрепить сообщение",
     "chat.unpin-message": "Открепить сообщение",
+    "chat.pin-message-warning": "Pinned messages are visible to members who join this room after the message was pinned.",
     "chat.public-rooms": "Открытые комнаты (%1)",
     "chat.private-rooms": "Приватные комнаты (%1)",
     "chat.create-room": "Создать чат комнату",

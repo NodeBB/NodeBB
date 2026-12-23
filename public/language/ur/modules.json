@@ -41,6 +41,7 @@
     "chat.no-pinned-messages": "کوئی پن کیے گئے پیغامات نہیں",
     "chat.pin-message": "پیغام پن کریں",
     "chat.unpin-message": "پیغام ان پن کریں",
+    "chat.pin-message-warning": "Pinned messages are visible to members who join this room after the message was pinned.",
     "chat.public-rooms": "عوامی کمرے (%1)",
     "chat.private-rooms": "نجی کمرے (%1)",
     "chat.create-room": "گفتگو کا کمرہ بنائیں",
