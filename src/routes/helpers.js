@@ -21,8 +21,8 @@ helpers.setupPageRoute = function (...args) {
 		middleware.authenticateRequest,
 		middleware.redirectToHomeIfBanned,
 		middleware.maintenanceMode,
-		middleware.registrationComplete,
 		middleware.pluginHooks,
+		middleware.registrationComplete,
 		...middlewares,
 		middleware.pageView,
 	];
@@ -60,14 +60,17 @@ helpers.setupApiRoute = function (...args) {
 	const controller = args[args.length - 1];
 	const upload = require('../middleware/multer');
 	const uploadVerbs = new Set(['post', 'put', 'patch']);
+	// pluginHooks must run before registrationComplete: gating plugins
+	// (e.g. two-factor enforcement) have to challenge a password-only
+	// session before core funnels it into the registration interstitial.
 	middlewares = [
 		middleware.autoLocale,
 		middleware.applyBlacklist,
 		middleware.authenticateRequest,
 		middleware.redirectToHomeIfBanned,
 		middleware.maintenanceMode,
-		middleware.registrationComplete,
 		middleware.pluginHooks,
+		middleware.registrationComplete,
 		middleware.logApiUsage,
 		...(uploadVerbs.has(verb) ? [upload.any()] : []),
 		...middlewares,

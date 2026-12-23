@@ -171,6 +171,7 @@ Auth.reloadRoutes = async function (params) {
 		upload.any(),
 		Auth.middleware.applyCSRF,
 		Auth.middleware.applyBlacklist,
+		Auth.middleware.pluginHooks,
 	];
 
 	router.post('/register', middlewares, controllers.authentication.register);

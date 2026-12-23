@@ -912,6 +912,102 @@ describe('authentication', () => {
 
 			meta.config.requireEmailAddress = 1;
 		});
+
+		it('should not let a logged-in session use /register to change its email via the interstitial', async () => {
+			const previousSendValidationEmail = meta.config.sendValidationEmail;
+			meta.config.sendValidationEmail = 1;
+			try {
+				const suffix = utils.generateUUID().slice(0, 8);
+				const victimPassword = 'victim-password-123';
+				const victimUid = await user.create({
+					username: `v2fa${suffix}`,
+					password: victimPassword,
+					email: `v2fa${suffix}@example.org`,
+				}, { emailVerification: 'verify' });
+				const { jar: victimJar } = await helpers.loginUser(`v2fa${suffix}`, victimPassword);
+
+				// Password-only session (as after a first-factor login, before any
+				// second-factor plugin gate): POST /register with no email used to
+				// defer into the email interstitial bound to the victim's uid.
+				const { response } = await helpers.request('post', '/register', {
+					jar: victimJar,
+					body: {
+						username: `v2fa${suffix}`,
+						password: victimPassword,
+						'password-confirm': victimPassword,
+					},
+				});
+				assert.strictEqual(response.status, 403);
+
+				const attackerEmail = `attacker${suffix}@example.org`;
+				const formData = new FormData();
+				formData.append('email', attackerEmail);
+				formData.append('password', victimPassword);
+				const { response: res2 } = await helpers.request('post', '/register/complete', {
+					jar: victimJar,
+					body: formData,
+					redirect: 'manual',
+				});
+				assert.notStrictEqual(res2.status, 200);
+				assert.strictEqual(await user.email.isValidationPending(victimUid, attackerEmail), false);
+				assert.strictEqual(await db.get(`confirm:byUid:${victimUid}`), null);
+			} finally {
+				meta.config.sendValidationEmail = previousSendValidationEmail;
+			}
+		});
+
+		it('should fire response:router.page for POST /register and POST /register/complete', async () => {
+			// Simulate a session-gating plugin (e.g. two-factor enforcement)
+			// that blocks these POSTs by sending a response from the hook.
+			const gate = async ({ req, res }) => {
+				if (req.path === '/register' || req.path === '/register/complete') {
+					res.sendStatus(403);
+				}
+			};
+			plugins.hooks.register('router-page-gate-test', {
+				hook: 'response:router.page',
+				method: gate,
+			});
+			try {
+				const blockedUsername = `gated${utils.generateUUID().slice(0, 8)}`;
+				const { response } = await helpers.request('post', '/register', {
+					jar: request.jar(),
+					body: {
+						username: blockedUsername,
+						email: `${blockedUsername}@example.org`,
+						password: 'pending-registration-password',
+						'password-confirm': 'pending-registration-password',
+						gdpr_consent: 1,
+					},
+				});
+				assert.strictEqual(response.status, 403);
+				assert.strictEqual(await user.getUidByUsername(blockedUsername), null);
+			} finally {
+				plugins.hooks.unregister('router-page-gate-test', 'response:router.page', gate);
+			}
+
+			// Park a registration, then gate only the completion POST.
+			const pendingUsername = `gated${utils.generateUUID().slice(0, 8)}`;
+			const jar = await parkRegistration(pendingUsername);
+			plugins.hooks.register('router-page-gate-test', {
+				hook: 'response:router.page',
+				method: gate,
+			});
+			try {
+				const formData = new FormData();
+				formData.append('gdpr_agree_data', 'on');
+				formData.append('gdpr_agree_email', 'on');
+				const { response } = await helpers.request('post', '/register/complete', {
+					jar,
+					body: formData,
+					redirect: 'manual',
+				});
+				assert.strictEqual(response.status, 403);
+				assert.strictEqual(await user.getUidByUsername(pendingUsername), null);
+			} finally {
+				plugins.hooks.unregister('router-page-gate-test', 'response:router.page', gate);
+			}
+		});
 	});
 
 	it('should fail to register if username is falsy or too short', async () => {

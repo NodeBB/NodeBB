@@ -94,6 +94,10 @@ async function validateRegistrationPolicy(userData) {
 authenticationController.register = async function (req, res) {
 	const userData = req.body;
 	try {
+		if (req.loggedIn || parseInt(req.uid, 10) > 0) {
+			return res.sendStatus(403);
+		}
+
 		if (!await validateRegistrationPolicy(userData)) {
 			return res.sendStatus(403);
 		}
@@ -126,6 +130,15 @@ authenticationController.register = async function (req, res) {
 // POST /register/complete
 authenticationController.registerComplete = async function (req, res) {
 	try {
+		// restrict deferred registrations to the expected uid
+		if (req.session.registration?.uid) {
+			const registrationUid = parseInt(req.session.registration.uid, 10);
+			if (req.session.registration.register === true || registrationUid !== parseInt(req.uid, 10)) {
+				delete req.session.registration;
+				return res.sendStatus(403);
+			}
+		}
+
 		if (
 			req.session.registration?.register === true &&
 			!await validateRegistrationPolicy(req.session.registration)
