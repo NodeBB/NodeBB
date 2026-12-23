@@ -67,8 +67,8 @@ _mounts.post = (app, name, middleware, controllers) => {
 	const middlewares = [
 		middleware.maintenanceMode,
 		middleware.authenticateRequest,
-		middleware.registrationComplete,
 		middleware.pluginHooks,
+		middleware.registrationComplete,
 	];
 	app.get(`/${name}/:pid`, middleware.busyCheck, middlewares, helpers.tryRoute(controllers.posts.redirectToPost));
 	app.get(`/api/${name}/:pid`, middlewares, helpers.tryRoute(controllers.posts.redirectToPost));
