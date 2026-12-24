@@ -9,6 +9,9 @@ define('forum/topic/votes', [
 
 	Votes.addVoteHandler = function () {
 		_showTooltip = {};
+		if (window.matchMedia && window.matchMedia('(hover: none)').matches) {
+			return;
+		}
 		if (canSeeUpVotes()) {
 			components.get('topic').on('mouseenter', '[data-pid] [component="post/vote-count"]', loadDataAndCreateTooltip);
 			components.get('topic').on('mouseleave', '[data-pid] [component="post/vote-count"]', destroyTooltip);
@@ -43,6 +46,18 @@ define('forum/topic/votes', [
 		_showTooltip[pid] = false;
 	}
 
+	function destroyTooltipForPid(pid, component) {
+		_showTooltip[pid] = false;
+		const el = components.get('topic').find(`[data-pid="${pid}"] [component="${component}"]`);
+		if (el.length) {
+			const tooltip = bootstrap.Tooltip.getInstance(el[0]);
+			if (tooltip) {
+				tooltip.dispose();
+				el.attr('title', '');
+			}
+		}
+	}
+
 	function loadDataAndCreateTooltip() {
 		const $this = $(this);
 		const el = $this.parent();
@@ -62,13 +77,16 @@ define('forum/topic/votes', [
 				return alerts.error(err);
 			}
 			if (_showTooltip[pid] && data) {
-				createTooltip($this, data);
+				createTooltip($this, data, pid);
 			}
 		});
 	}
 
-	async function createTooltip(el, data) {
+	async function createTooltip(el, data, pid) {
 		function doCreateTooltip(title) {
+			if (!_showTooltip[pid]) {
+				return;
+			}
 			el.attr('title', title);
 			(new bootstrap.Tooltip(el, {
 				container: '#content',
@@ -170,6 +188,7 @@ define('forum/topic/votes', [
 	};
 
 	Votes.showVotes = async function (pid) {
+		destroyTooltipForPid(pid, 'post/vote-count');
 		if (!canSeeVotes()) {
 			return;
 		}
@@ -190,6 +209,7 @@ define('forum/topic/votes', [
 	};
 
 	Votes.showAnnouncers = async function (pid) {
+		destroyTooltipForPid(pid, 'post/announce-count');
 		const data = await api.get(`/posts/${encodeURIComponent(pid)}/announcers`, {})
 			.catch(err => alerts.error(err));
 
