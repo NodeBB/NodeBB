@@ -120,7 +120,7 @@ middleware.assertPayload = helpers.try(async function (req, res, next) {
 	// Domain check
 	const { hostname } = new URL(actor);
 	const result = await activitypub.instances.isAllowed(hostname);
-	activitypub.instances.log(hostname);
+	await activitypub.instances.log(hostname);
 
 	if (!result.allowed) {
 		activitypub.helpers.log(`[middleware/activitypub] Blocked incoming activity from ${hostname}.`);
