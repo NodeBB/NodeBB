@@ -58,7 +58,7 @@ exports.handleErrors = async function handleErrors(err, req, res, next) { // esl
 	const notBuiltHandler = async () => {
 		let file = await fs.promises.readFile(path.join(__dirname, '../../public/500.html'), { encoding: 'utf-8' });
 		file = file.replace('{message}', 'Failed to lookup view! Did you run `./nodebb build`?');
-		return res.type('text/html').send(file);
+		return res.status(500).type('text/html').send(file);
 	};
 
 	const defaultHandler = async function () {
@@ -107,7 +107,7 @@ exports.handleErrors = async function handleErrors(err, req, res, next) { // esl
 		} else if (err.message === '[[error:no-privileges]]') {
 			await helpers.notAllowed(req, res, err.message);
 		} else if (err.message && err.message.startsWith('Failed to lookup view')) {
-			notBuiltHandler();
+			await notBuiltHandler();
 		} else {
 			await defaultHandler();
 		}
