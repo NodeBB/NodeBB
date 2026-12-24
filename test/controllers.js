@@ -636,6 +636,26 @@ describe('Controllers', () => {
 					assert.strictEqual(pending, true);
 				});
 
+				it('should still allow an unconfirmed user to resend validation for their existing email', async () => {
+					const username = utils.generateUUID().slice(0, 10);
+					const email = `${username}@nodebb.org`;
+					const uid = await user.create({ username });
+					await user.setUserField(uid, 'email', email);
+					meta.config['email:disableEdit'] = 1;
+
+					const result = await user.interstitials.email({
+						userData: { uid: uid, updateEmail: true },
+						req: { uid: uid, session: { id: 0 } },
+						interstitials: [],
+					});
+					assert.strictEqual(result.interstitials[0].data.emailDisableEdit, true);
+
+					await result.interstitials[0].callback({ uid }, { email });
+
+					const pending = await user.email.isValidationPending(uid, email);
+					assert.strictEqual(pending, true);
+				});
+
 				it('should still allow an admin to change a user\'s email', async () => {
 					const username = utils.generateUUID().slice(0, 10);
 					const uid = await user.create({ username, email: `${username}@nodebb.org` }, {
@@ -1590,6 +1610,56 @@ describe('Controllers', () => {
 			assert.strictEqual(req.session.registration, undefined);
 
 			meta.config['email:disableEdit'] = 0;
+		});
+
+		it('should still allow an unconfirmed user to reach edit/email when email:disableEdit is enabled', async () => {
+			const editController = require('../src/controllers/accounts/edit');
+			const username = utils.generateUUID().slice(0, 10);
+			const unconfirmedUid = await user.create({ username });
+			await user.setUserField(unconfirmedUid, 'email', `${username}@nodebb.org`);
+			const userslug = await user.getUserField(unconfirmedUid, 'userslug');
+			meta.config['email:disableEdit'] = 1;
+
+			let redirectHeader;
+			let statusCode;
+			const req = {
+				uid: unconfirmedUid,
+				loggedIn: true,
+				path: `/user/${userslug}/edit/email`,
+				originalUrl: `/api/user/${userslug}/edit/email`,
+				params: { userslug },
+				session: {
+					save: cb => cb(),
+				},
+			};
+			const res = {
+				locals: { isAPI: true },
+				status: function (code) {
+					statusCode = code;
+					return this;
+				},
+				set: function (name, value) {
+					if (name === 'X-Redirect') {
+						redirectHeader = value;
+					}
+					return this;
+				},
+				json: function () {
+					return this;
+				},
+			};
+			try {
+				await editController.email(req, res, () => {
+					assert(false, 'next() should not have been called');
+				});
+
+				assert.strictEqual(statusCode, 200);
+				assert.strictEqual(redirectHeader, encodeURIComponent('/register/complete'));
+				assert.strictEqual(req.session.registration.updateEmail, true);
+				assert.strictEqual(req.session.registration.uid, unconfirmedUid);
+			} finally {
+				meta.config['email:disableEdit'] = 0;
+			}
 		});
 	});
 
