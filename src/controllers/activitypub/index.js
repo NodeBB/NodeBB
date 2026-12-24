@@ -462,7 +462,7 @@ Controller.postInbox = async (req, res) => {
 		const safeBody = originalBody && typeof originalBody === 'object' ?
 			{ ...originalBody, object: minimize(originalBody.object) } :
 			originalBody;
-		activitypub.analytics.receiptError(safeBody, e);
+		activitypub.analytics.receiptError(safeBody, e).catch(err => winston.error(err.stack));
 		if (safeBody?.type && safeBody?.object && safeBody?.actor) {
 			activitypub.inbox._reject(safeBody.type, safeBody.object, safeBody.actor);
 		} else {

@@ -2253,6 +2253,40 @@ describe('Inbox', () => {
 			});
 		});
 
+		describe('announcing an activity with invalid addressing', () => {
+			before(async function () {
+				this.uid = await user.create({ username: utils.generateUUID().slice(0, 10) });
+				const { cid } = await categories.create({ name: utils.generateUUID() });
+				const { postData } = await topics.post({
+					cid, uid: this.uid,
+					title: utils.generateUUID(),
+					content: utils.generateUUID(),
+				});
+				this.postUrl = `${nconf.get('url')}/post/${postData.pid}`;
+			});
+
+			after(() => {
+				activitypub._sent.clear();
+			});
+
+			it('should reject an Undo(Like) instead of leaving the error unhandled', async function () {
+				const { id: actor } = helpers.mocks.person();
+				const { activity: like } = helpers.mocks.like({ actor, object: this.postUrl });
+				const { activity } = helpers.mocks.undo({ actor, object: like });
+				activity.to = 5;
+
+				await assert.rejects(activitypub.inbox.undo({ body: activity }), TypeError);
+			});
+
+			it('should reject an Update of a new reply instead of leaving the error unhandled', async function () {
+				const { note } = helpers.mocks.note({ inReplyTo: this.postUrl });
+				const { activity } = helpers.mocks.update({ actor: note.attributedTo, object: note });
+				activity.to = 5;
+
+				await assert.rejects(activitypub.inbox.update({ body: activity }), TypeError);
+			});
+		});
+
 		describe('.undo', () => {
 			before(async function () {
 				this.uid = await user.create({ username: utils.generateUUID().slice(0, 10) });

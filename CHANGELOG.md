@@ -1,3 +1,61 @@
+#### v4.17.2 (2026-12-24)
+
+##### Chores
+
+*  incrementing version number - v4.17.2 (c0f391ff)
+*  up 2fa (daa50cc1)
+*  up harmony (15c611e4)
+*  update changelog for v4.17.1 (31b9f364)
+
+##### Bug Fixes
+
+* **request:**  enforce sizeLimit during streaming, not after buffering (#15296) (791d3671)
+*  handle invalid input and async errors (8bec7d99)
+*  allow unconfirmed users to resend verification when email:disableEdit is enabled (#15221) (9e3a1523)
+*  dont show teasers from blocked users (420c038d)
+*  restart after a crash and survive a PostgreSQL restart (#15278) (72283197)
+*  release pool client on fail (0e5b7fd6)
+*  validate normalized and unquoted hrefs (e5c12538)
+*  reject invalid language and namespace parameters in tx loadClient (4d6178e0)
+*  private fields leaking in topic list and posts (8ab899b5)
+*  delete users tokens on user delete (f6e09e0b)
+*  disabled categories shouldn't return privilege map (0cc129c1)
+*  if user cant read category, dont allow reading moderators (b52944a7)
+*  harden xml upload sanitization (49105563)
+*  file deletion under upload_path via topic thumbs (d42adb68)
+* **public:**
+  *  fix cropperjs 2.x RTL cropping, export resolution, and allowSkippingCrop (#15234) (a080f2cb)
+  *  don't limit the profile picture crop selection to profileImageDimension (#15255) (e2d65f99)
+* **messaging:**
+  *  filter blocked senders from live chat teaser pushes (b2d05cc9)
+  *  exempt pinned messages from join-timestamp boundary (#15284) (43c690c8)
+* **auth:**  gate registration POSTs against pre-second-factor sessions (46531594)
+* **activitypub:**
+  *  validate remote post url to block javascript: schemes (ab26a99d)
+  *  reject emoji URLs with attribute-breaking characters (e3bc4cef)
+  *  reject object-wrapped array attributedTo in inbox (e4ae0e75)
+  *  hide scheduled topic replies from category outbox (07a44efc)
+  *  require category actor for direct moderation and attributedTo match for private creates (f4a11b66)
+  *  escape emoji title and src attributes (f406ff17)
+* **posts:**  sanitize after the parse.post hook chain (82a5f84f)
+* **security:**  harden upload deletion ownership and share path canonicalization (e32ebdfc)
+* **deps:**  bump link-preview and 2factor (057de5d9)
+* **topics:**
+  *  remove zero-count tags from global tag index (ea792f34)
+  *  match thumbs by canonical form in exists (594005ca)
+  *  prevent cross-user file deletion via topic thumbs (ed464c53)
+* **user:**  sequence upload cleanup after post purge on content deletion (b6f31d3a)
+* **crossposts:**  filter crossposted content by source category (77941a87)
+* **socket.io:**  disconnect sockets with stale or revoked sessions (85e592e9)
+
+##### Performance Improvements
+
+*  only build the requested page of the notifications page (#15283) (f1d79d34)
+
+##### Refactors
+
+*  use a single db.getObjectsFields to load uids (f019c06a)
+
 #### v4.17.1 (2026-12-18)
 
 ##### Chores
