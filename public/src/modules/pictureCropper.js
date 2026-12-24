@@ -145,10 +145,9 @@ define('pictureCropper', ['alerts'], function (alerts) {
 					});
 				});
 
-				// uploading the picture without cropping it: reset to the full image bounds
+				// uploading the picture without cropping it: fit the image (preserving rotation/flip) and select its bounds
 				cropperModal.find('.upload-btn').on('click', function () {
 					$(this).addClass('disabled');
-					cropperImage.$resetTransform();
 					cropperImage.$center(cropperImage.initialFit);
 					const canvasRect = cropperCanvas.getBoundingClientRect();
 					const imgRect = cropperImage.getBoundingClientRect();
