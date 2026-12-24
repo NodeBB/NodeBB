@@ -377,7 +377,7 @@ inbox.update = async (req) => {
 
 					const asserted = await activitypub.notes.assert(0, object.id, { cid });
 					if (asserted) {
-						activitypub.feps.announce(object.id, req.body);
+						await activitypub.feps.announce(object.id, req.body);
 					}
 					break;
 				}
@@ -1197,7 +1197,7 @@ inbox.undo = async (req) => {
 			}
 
 			await posts.unvote(id, actor);
-			activitypub.feps.announce(subjectId, req.body);
+			await activitypub.feps.announce(subjectId, req.body);
 			notifications.rescind(`upvote:post:${id}:uid:${actor}`);
 			break;
 		}

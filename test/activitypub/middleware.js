@@ -382,4 +382,28 @@ describe('middleware.assertPayload', () => {
 		assert.strictEqual(nextCalled, true);
 		assert.strictEqual(response.statusCode, null);
 	});
+
+	it('should pass on an error from saving the instance that was seen', async () => {
+		const originalLog = activitypub.instances.log;
+		activitypub.instances.log = async () => {
+			throw new Error('saving the instance failed');
+		};
+		const req = buildReqWithSignature('POST', path, {});
+		req.apKeyId = `${nconf.get('url')}/uid/${uid}#key`;
+		req.body = {
+			id: `https://example.org/activity/${utils.generateUUID()}`,
+			type: 'Create',
+			actor: `${nconf.get('url')}/uid/${uid}`,
+			object: { type: 'Note', id: `${nconf.get('url')}/topic/1` },
+		};
+
+		let error;
+		try {
+			await middleware.assertPayload(req, buildRes(), (err) => { error = err; });
+		} finally {
+			activitypub.instances.log = originalLog;
+		}
+		assert(error);
+		assert.strictEqual(error.message, 'saving the instance failed');
+	});
 });

@@ -997,3 +997,83 @@ describe('Translator static methods', () => {
 		});
 	});
 });
+
+describe('translator loadClient', () => {
+	const invalidInputs = [
+		['en-GB', '../secret'],
+		['en-GB', 'admin/../secret'],
+		['en-GB', '..'],
+		['en-GB', '.'],
+		['en-GB', '/admin'],
+		['en-GB', 'admin/'],
+		['en-GB', 'admin//admin'],
+		['en-GB', 'admin\\admin'],
+		['en-GB', 'admin/admin?a=1'],
+		['en-GB', 'admin/admin#x'],
+		['en-GB', 'admin admin'],
+		['en-GB', '%2e%2e/secret'],
+		['en-GB', ''],
+		['en-GB', null],
+		['en-GB', undefined],
+		['en-GB', 123],
+		['en-GB', {}],
+		['en-GB', ['admin']],
+		['../language', 'global'],
+		['en GB', 'global'],
+	];
+
+	const validNamespaces = [
+		'global',
+		'admin/admin',
+		'admin/extend/plugins',
+		'themes/harmony',
+		'admin/admin/admin',
+	];
+
+	let loadClient;
+	let requestedUrls;
+
+	before(() => {
+		requestedUrls = [];
+		global.define = function (name, deps, factory) {
+			const translatorModule = factory({
+				getJSON(url) {
+					requestedUrls.push(url);
+					return { fail() { return this; } };
+				},
+			}, {});
+			loadClient = translatorModule.Translator.prototype.load;
+		};
+		global.config = {
+			asset_base_url: '/assets',
+			'cache-buster': 'cache-buster',
+		};
+		require('../public/src/modules/translator');
+		delete global.define;
+	});
+
+	after(() => {
+		delete global.config;
+	});
+
+	it('should reject invalid language and namespace parameters', async () => {
+		const results = await Promise.allSettled(
+			invalidInputs.map(([language, namespace]) => loadClient(language, namespace))
+		);
+		for (const result of results) {
+			assert.strictEqual(result.status, 'rejected');
+			assert.strictEqual(result.reason.message, '[[error:invalid-path]]');
+		}
+		assert.strictEqual(requestedUrls.length, 0);
+	});
+
+	it('should request valid nested namespaces', () => {
+		for (const namespace of validNamespaces) {
+			loadClient('en-GB', namespace).catch(() => {});
+		}
+		assert.deepStrictEqual(
+			requestedUrls,
+			validNamespaces.map(namespace => `/assets/language/en-GB/${namespace}.json?cache-buster`)
+		);
+	});
+});

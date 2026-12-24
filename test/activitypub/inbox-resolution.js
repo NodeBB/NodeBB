@@ -199,5 +199,40 @@ describe('ActivityPub inbox object resolution', () => {
 			assert(!json.includes(secret), 'resolved object content must not be echoed back to the sender');
 			assert.deepStrictEqual(sentPayload.object.object, { id: messageUrl(), type: 'Note' });
 		});
+
+		it('should not leave an error from saving the error receipt unhandled', async () => {
+			const originalUpdate = activitypub.inbox.update;
+			const originalSend = activitypub.send;
+			const originalReceiptError = activitypub.analytics.receiptError;
+			activitypub.inbox.update = async () => {
+				throw new Error('[[error:activitypub.origin-mismatch]]');
+			};
+			activitypub.send = async () => {};
+			activitypub.analytics.receiptError = async () => {
+				throw new Error('saving the receipt failed');
+			};
+			let unhandled = 0;
+			const count = () => { unhandled += 1; };
+			process.on('unhandledRejection', count);
+
+			try {
+				const body = {
+					id: 'https://example.org/activity/receipt',
+					type: 'Update',
+					actor: remoteActor,
+					object: { id: messageUrl(), type: 'Note' },
+				};
+				await activitypubControllers.postInbox({ body, uid: remoteActor }, { sendStatus: () => {} });
+				await new Promise((resolve) => {
+					setImmediate(resolve);
+				});
+			} finally {
+				process.off('unhandledRejection', count);
+				activitypub.inbox.update = originalUpdate;
+				activitypub.send = originalSend;
+				activitypub.analytics.receiptError = originalReceiptError;
+			}
+			assert.strictEqual(unhandled, 0);
+		});
 	});
 });

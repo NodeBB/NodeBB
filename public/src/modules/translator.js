@@ -5,7 +5,12 @@ const factory = require('./translator.common');
 define('translator', ['jquery', 'utils'], function (jQuery, utils) {
 	function loadClient(language, namespace) {
 		return new Promise(function (resolve, reject) {
-			if (!/^[\w-]+$/.test(language) || !/^[\w-]+$/.test(namespace)) {
+			if (
+				typeof language !== 'string' ||
+				typeof namespace !== 'string' ||
+				!/^[\w-]+$/.test(language) ||
+				!/^[\w-]+(\/[\w-]+)*$/.test(namespace)
+			) {
 				reject(new Error('[[error:invalid-path]]'));
 				return;
 			}
