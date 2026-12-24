@@ -193,7 +193,7 @@
         "smtp-server": "3.23.1"
     },
     "optionalDependencies": {
-        "sass-embedded": "1.109.0"
+        "sass-embedded": "2.3.0"
     },
     "resolutions": {
         "*/jquery": "3.8.0"
