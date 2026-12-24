@@ -112,7 +112,6 @@ async function call(url, method, {
 				...config.headers,
 			},
 			signal: timeout > 0 ? AbortSignal.timeout(timeout) : undefined,
-			size: sizeLimit,
 			dispatcher: rejectUnauthorized === false ? getInsecureDispatcher() : manualDispatcher,
 		};
 		if (body instanceof FormData) {
@@ -145,24 +144,47 @@ async function call(url, method, {
 			}
 		}
 
-		// Process final response
 		const { headers } = response;
 		const contentType = headers.get('content-type');
 		const isJSON = contentType && jsonTest.test(contentType);
 
-		let buffer;
-		try {
-			// eslint-disable-next-line no-await-in-loop
-			buffer = await response.arrayBuffer();
-		} catch (err) {
-			// undici throws TypeError when streaming size is exceeded; rethrow
-			if (err.name === 'TypeError' && String(err.message).includes('exceeded')) {
-				throw new Error(`Response size exceeded limit (${sizeLimit} bytes)`);
+		if (method !== 'HEAD') {
+			const declaredLength = Number(headers.get('content-length'));
+			if (Number.isFinite(declaredLength) && declaredLength > sizeLimit) {
+				if (response.body) {
+					// eslint-disable-next-line no-await-in-loop
+					await response.body.cancel().catch(() => {});
+				}
+				throw new Error(`Response size (${declaredLength} bytes) exceeds limit (${sizeLimit} bytes)`);
 			}
-			throw err;
 		}
-		if (buffer.byteLength > sizeLimit) {
-			throw new Error(`Response size (${buffer.byteLength} bytes) exceeds limit (${sizeLimit} bytes)`);
+
+		let buffer;
+		if (!response.body) {
+			buffer = Buffer.alloc(0);
+		} else {
+			const reader = response.body.getReader();
+			const chunks = [];
+			let received = 0;
+			try {
+				while (true) {
+					// eslint-disable-next-line no-await-in-loop
+					const { done, value } = await reader.read();
+					if (done) {
+						break;
+					}
+					received += value.byteLength;
+					if (received > sizeLimit) {
+						// eslint-disable-next-line no-await-in-loop
+						await reader.cancel().catch(() => {});
+						throw new Error(`Response size exceeded limit (${sizeLimit} bytes)`);
+					}
+					chunks.push(value);
+				}
+			} finally {
+				reader.releaseLock();
+			}
+			buffer = Buffer.concat(chunks, received);
 		}
 
 		if (binary) {
