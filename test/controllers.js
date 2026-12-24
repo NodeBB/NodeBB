@@ -1364,6 +1364,15 @@ describe('Controllers', () => {
 				assert.equal(response.statusCode, 200);
 				assert(body);
 			});
+
+			it('should error if the requested range is not in the file', async () => {
+				const { response, body } = await request.get(`${nconf.get('url')}/api/v3/users/${fooUid}/exports/profile`, {
+					jar: jar,
+					headers: { range: 'bytes=999999999-' },
+				});
+				assert.equal(response.statusCode, 500);
+				assert.equal(body.status.message, 'Range Not Satisfiable');
+			});
 		});
 
 		it('should load notifications page', async () => {
@@ -2105,6 +2114,18 @@ describe('Controllers', () => {
 				},
 			});
 			assert.equal(result.response.statusCode, 400);
+		});
+
+		it('should error if the server cannot read the body', async () => {
+			const { response } = await request.post(`${nconf.get('url')}/compose`, {
+				body: 'some text',
+				jar: jar,
+				headers: {
+					'content-type': 'text/plain',
+					'x-csrf-token': csrf_token,
+				},
+			});
+			assert.equal(response.statusCode, 400);
 		});
 
 		it('should create a new topic and reply by composer route', async () => {

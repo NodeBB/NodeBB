@@ -141,11 +141,13 @@ privsPosts.canRead = async function (pid, uid) {
 
 privsPosts.canEdit = async function (pid, uid) {
 	const isRemote = activitypub.helpers.isUri(pid);
+	// this can throw, so it has to be done before the calls below are running, otherwise nobody catches their errors
+	const editorsKey = `pid:${pid}:editors`;
 	const results = await utils.promiseParallel({
 		isAdmin: user.isAdministrator(uid),
 		isMod: posts.isModerator([pid], uid),
 		isOwner: posts.isOwner(pid, uid),
-		isEditor: db.isSetMember(`pid:${pid}:editors`, uid),
+		isEditor: db.isSetMember(editorsKey, uid),
 		isGroupEditor: isGroupEditor(pid, uid),
 		edit: privsPosts.can('posts:edit', pid, uid),
 		postData: posts.getPostFields(pid, ['tid', 'timestamp', 'deleted', 'deleterUid']),

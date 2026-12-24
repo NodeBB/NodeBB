@@ -217,6 +217,28 @@ describe('Search', () => {
 		await privileges.global.rescind(['groups:search:content'], 'guests');
 	});
 
+	it('should not leave an unhandled rejection if the search term cannot be saved', async () => {
+		const original = { setTimeout: global.setTimeout, sortedSetIncrBy: db.sortedSetIncrBy };
+		const unhandled = [];
+		const listener = err => unhandled.push(err.message);
+		process.on('unhandledRejection', listener);
+		// the terms are saved five seconds after the last search
+		global.setTimeout = (fn, ms, ...args) => original.setTimeout(fn, ms === 5000 ? 0 : ms, ...args);
+		db.sortedSetIncrBy = async () => { throw new Error('cannot be saved'); };
+		await privileges.global.give(['groups:search:content'], 'guests');
+		try {
+			const { response } = await request.get(`${nconf.get('url')}/api/search?term=cucumber&in=titlesposts`);
+			assert.strictEqual(response.statusCode, 200);
+			await new Promise((resolve) => { original.setTimeout(resolve, 50); });
+			assert.deepStrictEqual(unhandled, []);
+		} finally {
+			Object.assign(global, { setTimeout: original.setTimeout });
+			db.sortedSetIncrBy = original.sortedSetIncrBy;
+			process.off('unhandledRejection', listener);
+			await privileges.global.rescind(['groups:search:content'], 'guests');
+		}
+	});
+
 	it('should not crash without a search term', async () => {
 		const qs = '/api/search';
 		await privileges.global.give(['groups:search:content'], 'guests');

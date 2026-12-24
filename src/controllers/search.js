@@ -2,6 +2,7 @@
 'use strict';
 
 const _ = require('lodash');
+const winston = require('winston');
 
 const db = require('../database');
 const meta = require('../meta');
@@ -180,10 +181,14 @@ async function recordSearch(data) {
 				delete searches[data.uid];
 				const dayTimestamp = (new Date());
 				dayTimestamp.setHours(0, 0, 0, 0);
-				await Promise.all(_.uniq(filtered).map(async (query) => {
-					await db.sortedSetIncrBy('searches:all', 1, query);
-					await db.sortedSetIncrBy(`searches:${dayTimestamp.getTime()}`, 1, query);
-				}));
+				try {
+					await Promise.all(_.uniq(filtered).map(async (query) => {
+						await db.sortedSetIncrBy('searches:all', 1, query);
+						await db.sortedSetIncrBy(`searches:${dayTimestamp.getTime()}`, 1, query);
+					}));
+				} catch (err) {
+					winston.error(err.stack);
+				}
 			}
 		}, 5000);
 	}

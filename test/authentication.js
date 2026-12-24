@@ -2,6 +2,7 @@
 
 
 const assert = require('assert');
+const crypto = require('crypto');
 const url = require('url');
 const nconf = require('nconf');
 
@@ -339,6 +340,21 @@ describe('authentication', () => {
 		});
 		assert.equal(response.statusCode, 400);
 		assert.equal(body, '[[error:username-too-short]]');
+	});
+
+	it('should fail to register a user if the server cannot read the body', async () => {
+		const jar = request.jar();
+		const csrf_token = await helpers.getCsrfToken(jar);
+		const { response, body } = await request.post(`${nconf.get('url')}/register`, {
+			jar,
+			body: 'some text',
+			headers: {
+				'content-type': 'text/plain',
+				'x-csrf-token': csrf_token,
+			},
+		});
+		assert.strictEqual(response.statusCode, 400);
+		assert.strictEqual(body, '[[error:username-too-short]]');
 	});
 
 	it('should register and login a user', async () => {
@@ -701,6 +717,11 @@ describe('authentication', () => {
 		const { response, body } = await helpers.loginUser('', 'some password');
 		assert.equal(response.statusCode, 403);
 		assert.equal(body, '[[error:invalid-username-or-password]]');
+	});
+
+	it('should fail to login if username is an object', async () => {
+		const { response } = await helpers.loginUser({ toString: 1 }, 'some password');
+		assert.equal(response.statusCode, 403);
 	});
 
 	it('should fail to login if password is empty', async () => {
@@ -1199,6 +1220,37 @@ describe('authentication', () => {
 			});
 			assert.strictEqual(response.statusCode, 401);
 			assert.strictEqual(body, 'not-authorized');
+		});
+
+		it('should fail if the token in the request body is not a string', async () => {
+			for (const token of [{ toString: 1 }, [[]], ['a', 'b'], 1]) {
+				// eslint-disable-next-line no-await-in-loop
+				const { response, body } = await helpers.request('post', '/api/v3/users/reauth/verify', {
+					body: { access_token: token },
+					headers: {
+						Authorization: 'Token abc',
+					},
+				});
+				assert.strictEqual(response.statusCode, 401, JSON.stringify(token));
+				assert.strictEqual(body.status.code, 'not-authorised');
+			}
+		});
+
+		it('should only keep track of tokens that were accepted', async () => {
+			const invalidToken = crypto.randomBytes(4000).toString('base64');
+			await helpers.request('get', '/api/v3/ping', {
+				headers: {
+					Authorization: `Bearer ${invalidToken}`,
+				},
+			});
+			assert.strictEqual(await db.sortedSetScore('tokens:lastSeen', invalidToken), null);
+
+			await helpers.request('get', '/api/v3/ping', {
+				headers: {
+					Authorization: `Bearer ${userToken}`,
+				},
+			});
+			assert(await db.sortedSetScore('tokens:lastSeen', userToken));
 		});
 
 		it('should use a token tied to an uid', async () => {
