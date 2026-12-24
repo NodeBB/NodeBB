@@ -7,9 +7,9 @@
 	"capacity": "dung lượng",
 	"count": "số lượng",
 	"size": "kích cỡ",
-	"hits": "hits",
+	"hits": "trúng",
 	"misses": "bỏ lỡ",
-	"hit-ratio": "hit ratio",
-	"hits-sec": "hits/sec",
+	"hit-ratio": "tỷ lệ trúng",
+	"hits-sec": "trúng/giây",
 	"ttl": "ttl"
 }

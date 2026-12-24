@@ -41,7 +41,7 @@
     "chat.no-pinned-messages": "Няма закачени съобщения",
     "chat.pin-message": "Закачане на съобщението",
     "chat.unpin-message": "Откачане на съобщението",
-    "chat.pin-message-warning": "Pinned messages are visible to members who join this room after the message was pinned.",
+    "chat.pin-message-warning": "Закачените съобщения се виждат и от членовете, които се присъединят към тази стая след закачането им.",
     "chat.public-rooms": "Публични стаи (%1)",
     "chat.private-rooms": "Частни стаи (%1)",
     "chat.create-room": "Създаване на стая за разговор",
