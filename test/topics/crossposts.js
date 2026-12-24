@@ -14,6 +14,7 @@ const topics = require('../../src/topics');
 const posts = require('../../src/posts');
 const privileges = require('../../src/privileges');
 const activitypub = require('../../src/activitypub');
+const controllers = require('../../src/controllers');
 const helpers = require('../helpers');
 const utils = require('../../src/utils');
 
@@ -183,6 +184,92 @@ describe('Crossposting (& related logic)', () => {
 			} finally {
 				await privileges.categories.give(['groups:topics:read'], cid2, 'registered-users');
 			}
+		});
+	});
+
+	describe('crossposted topics from a restricted category', () => {
+		let sourceCid;
+		let destCid;
+		let uid;
+		let privateTid;
+		let privatePid;
+		let publicTid;
+		const privateMarker = 'PRIVATE-CROSSPOST-' + utils.generateUUID();
+		const publicMarker = 'PUBLIC-CROSSPOST-' + utils.generateUUID();
+		let resBody;
+
+		const collectResponse = (body) => {
+			resBody = body;
+			return {
+				status: (code) => ({ json: (b) => collectResponse(b) }),
+			};
+		};
+
+		before(async () => {
+			({ cid: sourceCid } = await categories.create({ name: utils.generateUUID().slice(0, 8) }));
+			({ cid: destCid } = await categories.create({ name: utils.generateUUID().slice(0, 8) }));
+			// Restricted to registered users: guests/fediverse cannot read the source
+			for (const group of ['guests', 'spiders', 'fediverse']) {
+				// eslint-disable-next-line no-await-in-loop
+				await privileges.categories.rescind(['groups:topics:read'], sourceCid, group);
+			}
+			uid = await user.create({ username: utils.generateUUID().slice(0, 8) });
+			const privatePost = await topics.post({
+				uid,
+				cid: sourceCid,
+				title: privateMarker,
+				content: privateMarker,
+			});
+			privateTid = privatePost.topicData.tid;
+			privatePid = privatePost.postData.pid;
+			const publicPost = await topics.post({
+				uid,
+				cid: destCid,
+				title: publicMarker,
+				content: publicMarker,
+			});
+			publicTid = publicPost.topicData.tid;
+			await topics.crossposts.add(privateTid, destCid, uid);
+		});
+
+		it('should not expose a crossposted restricted topic in destination category listings to guests', async () => {
+			const { topics: guestTopics } = await categories.getCategoryTopics({
+				cid: destCid,
+				start: 0,
+				stop: 10,
+				uid: 0,
+			});
+			const guestTids = guestTopics.map(t => parseInt(t.tid, 10));
+			assert(!guestTids.includes(privateTid), 'Guest category listing must not include restricted crossposted topic');
+			assert(guestTids.includes(publicTid), 'Guest category listing should still include public topics');
+		});
+
+		it('should expose a crossposted restricted topic to users who can read its source category', async () => {
+			const { topics: userTopics } = await categories.getCategoryTopics({
+				cid: destCid,
+				start: 0,
+				stop: 10,
+				uid,
+			});
+			assert(userTopics.map(t => parseInt(t.tid, 10)).includes(privateTid));
+		});
+
+		it('should not expose a crossposted restricted post in destination outbox to guests', async () => {
+			resBody = null;
+			const req = { params: { cid: destCid }, query: {}, uid: 0 };
+			await controllers.activitypub.getCategoryOutbox(req, collectResponse());
+			assert(resBody);
+			const responseStr = JSON.stringify(resBody);
+			assert(!responseStr.includes(privateMarker), 'Guest category outbox must not contain restricted post content');
+			assert(!responseStr.includes(`/post/${privatePid}`), 'Guest category outbox must not reference restricted post');
+			assert(responseStr.includes(publicMarker), 'Guest category outbox should still include public posts');
+		});
+
+		it('should expose a crossposted restricted post in the destination category outbox to users who can read its source', async () => {
+			resBody = null;
+			await controllers.activitypub.getCategoryOutbox({ params: { cid: destCid }, query: {}, uid }, collectResponse());
+			assert(resBody);
+			assert(JSON.stringify(resBody).includes(privateMarker));
 		});
 	});
 

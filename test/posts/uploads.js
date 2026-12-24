@@ -19,6 +19,7 @@ const file = require('../../src/file');
 const utils = require('../../src/utils');
 
 const _filenames = ['abracadabra.png', 'shazam.jpg', 'whoa.gif', 'amazeballs.jpg', 'wut.txt', 'test.bmp'];
+const md5 = filename => crypto.createHash('md5').update(filename).digest('hex');
 const _recreateFiles = () => {
 	// Create stub files for testing
 	_filenames.forEach(filename => fs.closeSync(fs.openSync(path.join(nconf.get('upload_path'), 'files', filename), 'w')));
@@ -133,7 +134,6 @@ describe('upload methods', () => {
 		});
 
 		it('should save a reverse association of md5sum to pid', async () => {
-			const md5 = filename => crypto.createHash('md5').update(filename).digest('hex');
 			await posts.uploads.associate(pid, ['/files/test.bmp']);
 			const pids = await db.getSortedSetRange(`upload:${md5('/files/test.bmp')}:pids`, 0, -1);
 			assert.strictEqual(true, Array.isArray(pids));
@@ -206,6 +206,9 @@ describe('upload methods', () => {
 
 		beforeEach(async () => {
 			_recreateFiles();
+			// files are only deleted from disk if they are owned by the post's author
+			await user.associateUpload(uid, '/files/abracadabra.png');
+			await user.associateUpload(uid, '/files/test.bmp');
 
 			({ postData } = await topics.post({
 				uid,
@@ -249,6 +252,27 @@ describe('upload methods', () => {
 
 			await posts.purge(secondPost.pid, uid);
 			assert.strictEqual(await file.exists(path.resolve(nconf.get('upload_path'), 'files', 'abracadabra.png')), true);
+		});
+
+		it('should not delete files that have no owner record', async () => {
+			await db.delete(`upload:${md5('/files/abracadabra.png')}`);
+			await db.delete(`upload:${md5('/files/test.bmp')}`);
+
+			await posts.purge(postData.pid, uid);
+			assert.strictEqual(await file.exists(path.resolve(nconf.get('upload_path'), 'files', 'abracadabra.png')), true);
+			assert.strictEqual(await file.exists(path.resolve(nconf.get('upload_path'), 'files', 'test.bmp')), true);
+		});
+
+		it('should not delete files whose owner record is not a strict integer uid', async () => {
+			// A loose parseInt() match would treat "<uid>abc" as the
+			// post author and delete the file via deleteFromDisk even
+			// though user.deleteUpload() ownership validation would fail.
+			await db.setObjectField(`upload:${md5('/files/abracadabra.png')}`, 'uid', `${uid}abc`);
+			await db.setObjectField(`upload:${md5('/files/test.bmp')}`, 'uid', `${uid}.5`);
+
+			await posts.purge(postData.pid, uid);
+			assert.strictEqual(await file.exists(path.resolve(nconf.get('upload_path'), 'files', 'abracadabra.png')), true);
+			assert.strictEqual(await file.exists(path.resolve(nconf.get('upload_path'), 'files', 'test.bmp')), true);
 		});
 
 		it('should fail to delete from sibling uploads folder', async () => {

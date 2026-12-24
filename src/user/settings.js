@@ -1,6 +1,8 @@
 
 'use strict';
 
+const _ = require('lodash');
+
 const meta = require('../meta');
 const db = require('../database');
 const activitypub = require('../activitypub');
@@ -37,14 +39,16 @@ module.exports = function (User) {
 			return [];
 		}
 
-		const keys = uids.map(uid => `user:${uid}:settings`);
-		let settings = await db.getObjects(keys);
-		settings = settings.map((userSettings, index) => {
+		const uniqueUids = _.uniq(uids);
+		const keys = uniqueUids.map(uid => `user:${uid}:settings`);
+		const settings = await db.getObjects(keys);
+		const loaded = await Promise.all(settings.map((userSettings, index) => {
 			userSettings = userSettings || {};
-			userSettings.uid = uids[index];
-			return userSettings;
-		});
-		return await Promise.all(settings.map(s => onSettingsLoaded(s.uid, s)));
+			userSettings.uid = uniqueUids[index];
+			return onSettingsLoaded(userSettings.uid, userSettings);
+		}));
+		const uidToSettings = _.zipObject(uniqueUids, loaded);
+		return uids.map(uid => ({ ...uidToSettings[uid] }));
 	};
 
 	async function onSettingsLoaded(uid, settings) {

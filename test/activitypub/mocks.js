@@ -421,6 +421,42 @@ describe('Mocking', () => {
 
 				assert(payload.content.includes('href="https://example.org/tags/something"'));
 			});
+
+			it('should drop a string url with a javascript: scheme', async () => {
+				const { note } = helpers.mocks.note({ url: 'javascript:alert(document.domain)' });
+
+				const payload = await activitypub.mocks.post(note);
+
+				assert.strictEqual(payload._activitypub.url, undefined);
+			});
+
+			it('should drop array url entries with dangerous schemes and keep the first safe one', async () => {
+				const { note } = helpers.mocks.note({
+					url: ['javascript:alert(1)', 'data:text/html;base64,PHNjcmlwdD4=', 'https://example.org/posts/1'],
+				});
+
+				const payload = await activitypub.mocks.post(note);
+
+				assert.strictEqual(payload._activitypub.url, 'https://example.org/posts/1');
+			});
+
+			it('should drop Link hrefs with dangerous schemes', async () => {
+				const { note } = helpers.mocks.note({
+					url: [{ type: 'Link', mediaType: 'text/html', href: 'JaVaScRiPt:alert(1)' }],
+				});
+
+				const payload = await activitypub.mocks.post(note);
+
+				assert.strictEqual(payload._activitypub.url, undefined);
+			});
+
+			it('should preserve a legitimate https string url', async () => {
+				const { note } = helpers.mocks.note({ url: 'https://example.org/posts/42' });
+
+				const payload = await activitypub.mocks.post(note);
+
+				assert.strictEqual(payload._activitypub.url, 'https://example.org/posts/42');
+			});
 		});
 	});
 });

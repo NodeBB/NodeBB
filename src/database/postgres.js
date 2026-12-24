@@ -47,9 +47,7 @@ postgresModule.questions = [
 ];
 
 postgresModule.init = async function (opts) {
-	const { Pool } = require('pg');
-	const connOptions = connection.getConnectionOptions(opts);
-	const pool = new Pool(connOptions);
+	const pool = connection.createPool(opts);
 	postgresModule.pool = pool;
 	postgresModule.client = pool;
 	const client = await pool.connect();

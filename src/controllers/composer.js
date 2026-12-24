@@ -40,6 +40,7 @@ exports.get = async function (req, res, callback) {
 };
 
 exports.post = async function (req, res) {
+	req.body = req.body || {};
 	const { body } = req;
 	const data = {
 		uid: req.uid,
@@ -91,6 +92,6 @@ exports.post = async function (req, res) {
 		}
 		res.redirect(path);
 	} catch (err) {
-		helpers.noScriptErrors(req, res, err.message, 400);
+		await helpers.noScriptErrors(req, res, err.message, 400);
 	}
 };

@@ -88,7 +88,7 @@ function authenticatedRoutes() {
 	setupApiRoute(router, 'post', '/:uid/exports/:type', [...middlewares, middleware.assert.user], controllers.write.users.generateExportsByType);
 
 	// Shorthand route to access user routes by userslug
-	router.all('/+bySlug/:userslug*?', [], controllers.write.users.redirectBySlug);
+	router.all('/+bySlug/:userslug*?', [], routeHelpers.tryRoute(controllers.write.users.redirectBySlug));
 }
 
 module.exports = function () {

@@ -26,10 +26,19 @@ module.exports = function (Posts) {
 
 	const _getFullPath = relativePath => path.join(upload_path, relativePath);
 	const _filterValidPaths = async function (filePaths) {
+		const filesPath = path.join(upload_path, 'files');
 		return (await Promise.all(filePaths.map(async (filePath) => {
-			const fullPath = _getFullPath(filePath);
-			const valid = file.isPathInside(upload_path, fullPath) && await file.exists(fullPath);
-			return valid ? filePath : false;
+			// reject paths explicitly outside of relative /files (as that's where post uploads live)
+			if (typeof filePath !== 'string' || filePath.includes('://')) {
+				return false;
+			}
+			const canonical = file.canonicalizePath(filePath);
+			if (typeof canonical !== 'string' || !canonical.startsWith('/files/')) {
+				return false;
+			}
+			const fullPath = _getFullPath(canonical);
+			const valid = file.isPathInside(filesPath, fullPath) && await file.exists(fullPath);
+			return valid ? canonical : false;
 		}))).filter(Boolean);
 	};
 
@@ -60,7 +69,7 @@ module.exports = function (Posts) {
 			Posts.isMain(pid),
 		]);
 
-		const currentUploads = postData.uploads || [];
+		const currentUploads = (postData.uploads || []).map(file.canonicalizePath);
 		const uploads = await Posts.uploads.getUploadsForPost(postData, isMainPost);
 
 		const add = uploads.filter(path => !currentUploads.includes(path));
@@ -71,7 +80,7 @@ module.exports = function (Posts) {
 
 	Posts.uploads.saveUploadsToPid = async function (uploads, pid) {
 		const now = Date.now();
-		await db.sortedSetAddBulk(uploads.map(path => [`upload:${md5(path)}:pids`, now, pid]));
+		await db.sortedSetAddBulk(uploads.map(path => [`upload:${md5(file.canonicalizePath(path))}:pids`, now, pid]));
 	};
 
 	Posts.uploads.getUploadsForPost = async function ({ tid, content }, isMainPost) {
@@ -81,7 +90,12 @@ module.exports = function (Posts) {
 			thumbs = thumbs.map(thumb => thumb.path).filter(path => !validator.isURL(path, {
 				require_protocol: true,
 			}));
-			thumbs.forEach(t => uploadsSet.add(t));
+			thumbs.forEach((t) => {
+				const canonical = file.canonicalizePath(t);
+				if (canonical.startsWith('/files/')) {
+					uploadsSet.add(canonical);
+				}
+			});
 		}
 		return await _filterValidPaths(Array.from(uploadsSet));
 	};
@@ -162,7 +176,7 @@ module.exports = function (Posts) {
 	};
 
 	Posts.uploads.isOrphan = async function (filePath) {
-		const length = await db.sortedSetCard(`upload:${md5(filePath)}:pids`);
+		const length = await db.sortedSetCard(`upload:${md5(file.canonicalizePath(filePath))}:pids`);
 		return length === 0;
 	};
 
@@ -188,8 +202,8 @@ module.exports = function (Posts) {
 		if (!filePaths.length) {
 			return;
 		}
-		filePaths = await _filterValidPaths(filePaths); // Only process files that exist and are within uploads directory
-		const currentUploads = await Posts.uploads.list(pid);
+		filePaths = await _filterValidPaths(filePaths); // Only process existing /files uploads
+		const currentUploads = (await Posts.uploads.list(pid)).map(file.canonicalizePath);
 		filePaths.forEach((path) => {
 			if (!currentUploads.includes(path)) {
 				currentUploads.push(path);
@@ -209,8 +223,11 @@ module.exports = function (Posts) {
 			return;
 		}
 		// Normalize so md5 keys and orphan checks use the canonical path
-		filePaths = filePaths.map(p => path.posix.normalize(p));
-		let currentUploads = (await Posts.uploads.list(pid)).map(p => path.posix.normalize(p));
+		filePaths = [...new Set(filePaths.filter(p => typeof p === 'string' && !p.includes('://')).map(file.canonicalizePath))];
+		if (!filePaths.length) {
+			return;
+		}
+		let currentUploads = (await Posts.uploads.list(pid)).map(file.canonicalizePath);
 		currentUploads = currentUploads.filter(upload => !filePaths.includes(upload));
 		const bulkRemove = filePaths.map(path => [`upload:${md5(path)}:pids`, pid]);
 		const promises = [
@@ -226,18 +243,30 @@ module.exports = function (Posts) {
 				filePaths.map(async filePath => (await Posts.uploads.isOrphan(filePath) ? filePath : false))
 			)).filter(Boolean);
 
-			// Only delete paths that are owned by the post's uid
-			const deletePaths = (await Promise.all(orphanPaths.map(async (filePath) => {
-				const uid = await db.getObjectField(`upload:${md5(filePath)}`, 'uid');
-				return !uid || parseInt(uid, 10) === parseInt(postUid, 10) ? filePath : false;
-			}))).filter(Boolean);
+			// Only delete paths that are explicitly owned by the post's uid.
+			// Files without an owner record (avatars, covers, branding) are never deleted here
+			const ownerData = await db.getObjectsFields(
+				orphanPaths.map(filePath => `upload:${md5(filePath)}`),
+				['uid']
+			);
+			const deletePaths = [];
+			const uploaderUids = [];
+			orphanPaths.forEach((filePath, idx) => {
+				const uid = ownerData[idx] && ownerData[idx].uid;
+				const uidNum = Number(uid);
+				const postUidNum = Number(postUid);
+				if (filePath.startsWith('/files/') &&
+					Number.isInteger(uidNum) && uidNum > 0 &&
+					Number.isInteger(postUidNum) && postUidNum > 0 &&
+					uidNum === postUidNum) {
+					deletePaths.push(filePath);
+					uploaderUids.push(uidNum);
+				}
+			});
 
-			const uploaderUids = (await db.getObjectsFields(
-				deletePaths.map(path => `upload:${md5(path)}`, ['uid'])
-			)).map(o => (o ? o.uid || null : null));
 			await Promise.all(uploaderUids.map((uid, idx) => (
-				uid && isFinite(uid) ? user.deleteUpload(uid, uid, deletePaths[idx]) : null
-			)).filter(Boolean));
+				user.deleteUpload(uid, uid, deletePaths[idx])
+			)));
 			await Posts.uploads.deleteFromDisk(deletePaths);
 		}
 	};
@@ -265,8 +294,8 @@ module.exports = function (Posts) {
 		});
 		await Promise.all(filePaths.map(async (fileName) => {
 			try {
-				const size = await image.size(_getFullPath(fileName));
-				await db.setObject(`upload:${md5(fileName)}`, {
+				const size = await image.size(_getFullPath(file.canonicalizePath(fileName)));
+				await db.setObject(`upload:${md5(file.canonicalizePath(fileName))}`, {
 					width: size.width,
 					height: size.height,
 				});

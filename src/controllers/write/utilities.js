@@ -20,7 +20,7 @@ Utilities.ping.post = (req, res) => {
 	});
 };
 
-Utilities.login = (req, res) => {
+Utilities.login = async (req, res, next) => {
 	res.locals.redirectAfterLogin = async (req, res) => {
 		const userData = (await user.getUsers([req.uid], req.uid)).pop();
 		helpers.formatApiResponse(200, res, userData);
@@ -29,5 +29,5 @@ Utilities.login = (req, res) => {
 		helpers.formatApiResponse(statusCode, res, new Error(err));
 	};
 
-	authenticationController.login(req, res);
+	await authenticationController.login(req, res, next);
 };

@@ -562,6 +562,52 @@ describe('new Translator(language)', () => {
 			);
 		});
 
+		it('should strip href argument containing a newline or without quotes', async function () {
+			shim.addTranslation('en-GB', 'topic', {
+				'href-test-unquoted': '<a href=%1/login>%2</a>',
+				'href-test-unquoted-end': '<a href=%1>%2</a>',
+			});
+			const translator = Translator.create('en-GB');
+
+			assert.strictEqual(
+				await translator.translate('[[topic:merged-message, javascript:void(1)&#10;, foo]]'),
+				'This topic has been merged into <a href="">foo</a>'
+			);
+			assert.strictEqual(
+				await translator.translate('[[topic:merged-message, javascript:void(1)&#13;&#10;&#9;, foo]]'),
+				'This topic has been merged into <a href="">foo</a>'
+			);
+			assert.strictEqual(
+				await translator.translate('[[topic:href-test-unquoted, javascript:void(1)//, foo]]'),
+				'<a href="">foo</a>'
+			);
+			assert.strictEqual(
+				await translator.translate('[[topic:href-test-unquoted-end, javascript:void(1), foo]]'),
+				'<a href="">foo</a>'
+			);
+			assert.strictEqual(
+				await translator.translate('[[topic:href-test-unquoted-end, /topic/1, foo]]'),
+				'<a href=/topic/1>foo</a>'
+			);
+		});
+
+		it('should strip href argument that becomes protocol relative or javascript after browser normalization', async function () {
+			const translator = Translator.create('en-GB');
+
+			assert.strictEqual(
+				await translator.translate('[[topic:merged-message, /&#9;/example.com, foo]]'),
+				'This topic has been merged into <a href="">foo</a>'
+			);
+			assert.strictEqual(
+				await translator.translate('[[topic:merged-message, /&#92;example.com, foo]]'),
+				'This topic has been merged into <a href="">foo</a>'
+			);
+			assert.strictEqual(
+				await translator.translate('[[topic:merged-message, java&#10;script:alert(1), foo]]'),
+				'This topic has been merged into <a href="">foo</a>'
+			);
+		});
+
 		it('should not strip javascript from arguments if it\'s not a href attribute', async function () {
 			const translator = Translator.create('en-GB');
 

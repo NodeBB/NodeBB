@@ -92,8 +92,13 @@ async function validateRegistrationPolicy(userData) {
 
 // POST /register
 authenticationController.register = async function (req, res) {
+	req.body = req.body || {};
 	const userData = req.body;
 	try {
+		if (req.loggedIn || parseInt(req.uid, 10) > 0) {
+			return res.sendStatus(403);
+		}
+
 		if (!await validateRegistrationPolicy(userData)) {
 			return res.sendStatus(403);
 		}
@@ -119,13 +124,22 @@ authenticationController.register = async function (req, res) {
 			res.json(data);
 		}
 	} catch (err) {
-		helpers.noScriptErrors(req, res, err.message, 400);
+		await helpers.noScriptErrors(req, res, err.message, 400);
 	}
 };
 
 // POST /register/complete
 authenticationController.registerComplete = async function (req, res) {
 	try {
+		// restrict deferred registrations to the expected uid
+		if (req.session.registration?.uid) {
+			const registrationUid = parseInt(req.session.registration.uid, 10);
+			if (req.session.registration.register === true || registrationUid !== parseInt(req.uid, 10)) {
+				delete req.session.registration;
+				return res.sendStatus(403);
+			}
+		}
+
 		if (
 			req.session.registration?.register === true &&
 			!await validateRegistrationPolicy(req.session.registration)
@@ -242,9 +256,9 @@ authenticationController.login = async (req, res, next) => {
 
 	const loginWith = meta.config.allowLoginWith || 'username-email';
 	req.body = req.body || {};
-	req.body.username = String(req.body.username).trim();
 	const errorHandler = res.locals.noScriptErrors || helpers.noScriptErrors;
 	try {
+		req.body.username = String(req.body.username).trim();
 		await plugins.hooks.fire('filter:login.check', { req: req, res: res, userData: req.body });
 	} catch (err) {
 		return errorHandler(req, res, err.message, 403);

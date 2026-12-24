@@ -36,12 +36,18 @@ module.exports = function (User) {
 			await deletePosts(callerUid, uid);
 			await deleteTopics(callerUid, uid);
 		}
-		await Promise.all([
-			deletePostsTopics(),
-			deleteUploads(callerUid, uid),
-			deleteQueued(uid),
-		]);
-		delete deletesInProgress[uid];
+		try {
+			// Purge posts/topics first: purging dissociates (and may delete)
+			// uploads referenced by them, so uploads must be cleaned up
+			// afterwards, not concurrently.
+			await deletePostsTopics();
+			await Promise.all([
+				User.deleteAllUploads(uid),
+				deleteQueued(uid),
+			]);
+		} finally {
+			delete deletesInProgress[uid];
+		}
 	};
 
 	async function deletePosts(callerUid, uid) {
@@ -56,12 +62,6 @@ module.exports = function (User) {
 			await topics.purgePostsAndTopic(tids, callerUid);
 			await db.sortedSetRemove(`uid:${uid}:topics`, tids);
 		}, { alwaysStartAt: 0, batch: 100 });
-	}
-
-	async function deleteUploads(callerUid, uid) {
-		await batch.processSortedSet(`uid:${uid}:uploads`, async (uploads) => {
-			await User.deleteUpload(callerUid, uid, uploads);
-		}, { alwaysStartAt: 0, batch: 500 });
 	}
 
 	async function deleteQueued(uid) {
@@ -114,6 +114,7 @@ module.exports = function (User) {
 			deleteVotes(uid),
 			deleteChats(uid),
 			User.auth.revokeAllSessions(uid),
+			isLocal ? require('../api/utils').tokens.deleteByUid(uid) : null,
 		]);
 		await require('../socket.io').disconnectUser(uid);
 

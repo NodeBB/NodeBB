@@ -306,6 +306,26 @@ describe('Inbox', () => {
 					assert.strictEqual(await messaging.messageExists(note.id), false);
 				});
 
+				it('should not create a message when attributedTo is an object-wrapped array naming another origin', async function () {
+					const { id: victim } = helpers.mocks.person({ id: `https://victim.example/user/${utils.generateUUID()}` });
+					const { id: attacker } = helpers.mocks.person({ id: `https://attacker.example/user/${utils.generateUUID()}` });
+					const { note } = helpers.mocks.note({
+						attributedTo: { id: [victim] },
+						to: [`${nconf.get('url')}/uid/${this.uid}`],
+						cc: [],
+					});
+					const { activity } = helpers.mocks.create({
+						actor: attacker,
+						object: note,
+						to: [`${nconf.get('url')}/uid/${this.uid}`],
+						cc: [],
+					});
+
+					const result = await activitypub.inbox.create({ body: activity });
+					assert.strictEqual(result, null);
+					assert.strictEqual(await messaging.messageExists(note.id), false);
+				});
+
 				it('should accept a Create(Note) with valid URI attributedTo', async function () {
 					const { id: actor } = helpers.mocks.person();
 					const { note } = helpers.mocks.note({
@@ -323,6 +343,26 @@ describe('Inbox', () => {
 					const result = await activitypub.inbox.create({ body: activity });
 					assert.notStrictEqual(result, null);
 					assert.strictEqual(await messaging.messageExists(note.id), true);
+				});
+
+				it('should not create a message when a same-origin actor attributes it to another actor', async function () {
+					const { id: victim } = helpers.mocks.person();
+					const { id: attacker } = helpers.mocks.person(); // same host (example.org) as the victim
+					const { note } = helpers.mocks.note({
+						attributedTo: victim,
+						to: [`${nconf.get('url')}/uid/${this.uid}`],
+						cc: [],
+					});
+					const { activity } = helpers.mocks.create({
+						actor: attacker,
+						object: note,
+						to: [`${nconf.get('url')}/uid/${this.uid}`],
+						cc: [],
+					});
+
+					const result = await activitypub.inbox.create({ body: activity });
+					assert.strictEqual(result, null);
+					assert.strictEqual(await messaging.messageExists(note.id), false);
 				});
 			});
 
@@ -437,6 +477,38 @@ describe('Inbox', () => {
 
 					const result = await activitypub.notes.assert(0, note, { skipChecks: true });
 					assert.notStrictEqual(result, null);
+				});
+
+				it('should not create a post via inbox.create when attributedTo is an object-wrapped array naming another origin', async () => {
+					const { id: victim } = helpers.mocks.person({ id: `https://victim.example/user/${utils.generateUUID()}` });
+					const { id: attacker } = helpers.mocks.person({ id: `https://attacker.example/user/${utils.generateUUID()}` });
+					const { id, note } = helpers.mocks.note({
+						id: `https://victim.example/object/${utils.generateUUID()}`,
+						attributedTo: { id: [victim] },
+						to: ['https://www.w3.org/ns/activitystreams#Public'],
+						cc: [],
+					});
+					const { activity } = helpers.mocks.create({
+						actor: attacker,
+						object: note,
+						to: ['https://www.w3.org/ns/activitystreams#Public'],
+						cc: [],
+					});
+
+					const result = await activitypub.inbox.create({ body: activity });
+					assert.strictEqual(result, null);
+					assert.strictEqual(await posts.exists(id), false);
+				});
+
+				it('should reject a note whose attributedTo is an object-wrapped array in Mocks._normalize', async () => {
+					const { id: victim } = helpers.mocks.person();
+					const { note } = helpers.mocks.note({
+						attributedTo: { id: [victim] },
+						to: ['https://www.w3.org/ns/activitystreams#Public'],
+						cc: [],
+					});
+
+					await assert.rejects(activitypub.mocks.post(note), /activitypub\.invalid-id/);
 				});
 			});
 		});
@@ -1981,15 +2053,15 @@ describe('Inbox', () => {
 				activitypub._sent.clear();
 			});
 
-			it('should lock a topic in a remote category when a same-origin actor sends a Lock activity', async function () {
+			it('should lock a topic in a remote category when the category actor sends a Lock activity', async function () {
 				// Verify topic is unlocked
 				const isLocked = await topics.getTopicField(this.tid, 'locked');
 				assert.strictEqual(isLocked, 0);
 
-				// Create a Lock activity from an actor same-origin as the topic's category
+				// Create a Lock activity from the category actor itself
 				const lockActivity = {
 					type: 'Lock',
-					actor: this.remoteActor,
+					actor: this.remoteCid,
 					object: `${nconf.get('url')}/topic/${this.tid}`,
 				};
 
@@ -2000,18 +2072,18 @@ describe('Inbox', () => {
 				assert.strictEqual(isLockedAfter, 1);
 			});
 
-			it('should attribute the lock to the remote actor in the topic event log', async function () {
+			it('should attribute the lock to the category actor in the topic event log', async function () {
 				const events = await topics.events.get(this.tid, this.uid);
 				const lockEvent = events.filter(e => e.type === 'lock').pop();
 				assert(lockEvent, 'lock event should be logged');
-				assert.strictEqual(lockEvent.uid, this.remoteActor);
+				assert.strictEqual(lockEvent.uid, this.remoteCid);
 			});
 
 			it('should do nothing when the topic is already locked', async function () {
 				// Topic is already locked from previous test
 				const lockActivity = {
 					type: 'Lock',
-					actor: this.remoteActor,
+					actor: this.remoteCid,
 					object: `${nconf.get('url')}/topic/${this.tid}`,
 				};
 
@@ -2042,7 +2114,7 @@ describe('Inbox', () => {
 				assert.strictEqual(isLocked, 0, 'topic in a local category must not be locked');
 			});
 
-			it('should throw when the actor is not same-origin as the category', async function () {
+			it('should throw when the actor is not the category actor', async function () {
 				const foreignActor = helpers.mocks.person({ id: 'https://foreign.example/user/alice' });
 				const lockActivity = {
 					type: 'Lock',
@@ -2050,11 +2122,29 @@ describe('Inbox', () => {
 					object: `${nconf.get('url')}/topic/${this.tid}`,
 				};
 
-				// This should throw an origin mismatch error
+				// This should throw a privileges error
 				await assert.rejects(
 					activitypub.inbox.lock({ body: lockActivity }),
-					{ message: '[[error:activitypub.origin-mismatch]]' },
+					{ message: '[[error:no-privileges]]' },
 				);
+			});
+
+			it('should reject a Lock from a same-origin non-category actor', async function () {
+				// Unlock first so a successful (unauthorized) lock would be visible
+				await topics.tools.unlock(this.tid, 'system');
+				const lockActivity = {
+					type: 'Lock',
+					actor: this.remoteActor, // regular account on the same host as the category
+					object: `${nconf.get('url')}/topic/${this.tid}`,
+				};
+
+				await assert.rejects(
+					activitypub.inbox.lock({ body: lockActivity }),
+					{ message: '[[error:no-privileges]]' },
+				);
+				assert.strictEqual(await topics.getTopicField(this.tid, 'locked'), 0);
+				// Restore locked state for subsequent tests
+				await topics.tools.lock(this.tid, this.remoteCid);
 			});
 
 			it('should do nothing if the object does not resolve to a local topic', async function () {
@@ -2129,7 +2219,7 @@ describe('Inbox', () => {
 				it('should lock the mirrored topic, not a topic with a colliding local pid', async function () {
 					const lockActivity = {
 						type: 'Lock',
-						actor: this.remoteActor,
+						actor: this.remoteCid,
 						object: this.remoteTopicUrl,
 					};
 
@@ -2146,11 +2236,11 @@ describe('Inbox', () => {
 				it('should unlock the mirrored topic afterwards', async function () {
 					const undoActivity = {
 						type: 'Undo',
-						actor: this.remoteActor,
+						actor: this.remoteCid,
 						object: {
 							id: `${this.remoteTopicUrl}#activity/lock/123`,
 							type: 'Lock',
-							actor: this.remoteActor,
+							actor: this.remoteCid,
 							object: this.remoteTopicUrl,
 						},
 					};
@@ -2191,14 +2281,14 @@ describe('Inbox', () => {
 				activitypub._sent.clear();
 			});
 
-			it('should unlock a topic in a remote category when a same-origin actor sends an Undo of the Lock', async function () {
+			it('should unlock a topic in a remote category when the category actor sends an Undo of the Lock', async function () {
 				const undoActivity = {
 					type: 'Undo',
-					actor: this.remoteActor,
+					actor: this.remoteCid,
 					object: {
 						id: `${nconf.get('url')}/topic/${this.tid}#activity/lock/123`,
 						type: 'Lock',
-						actor: this.remoteActor,
+						actor: this.remoteCid,
 						object: `${nconf.get('url')}/topic/${this.tid}`,
 					},
 				};
@@ -2213,11 +2303,11 @@ describe('Inbox', () => {
 			it('should do nothing when the topic is not locked', async function () {
 				const undoActivity = {
 					type: 'Undo',
-					actor: this.remoteActor,
+					actor: this.remoteCid,
 					object: {
 						id: `${nconf.get('url')}/topic/${this.tid}#activity/lock/123`,
 						type: 'Lock',
-						actor: this.remoteActor,
+						actor: this.remoteCid,
 						object: `${nconf.get('url')}/topic/${this.tid}`,
 					},
 				};
@@ -2255,7 +2345,7 @@ describe('Inbox', () => {
 				assert.strictEqual(isLocked, 1, 'topic in a local category must not be unlocked');
 			});
 
-			it('should throw when the actor is not same-origin as the category', async function () {
+			it('should throw when the actor is not the category actor', async function () {
 				const foreignActor = helpers.mocks.person({ id: 'https://foreign.example/user/alice' });
 				const undoActivity = {
 					type: 'Undo',
@@ -2268,11 +2358,32 @@ describe('Inbox', () => {
 					},
 				};
 
-				// This should throw an origin mismatch error
+				// This should throw a privileges error
 				await assert.rejects(
 					activitypub.inbox.undo({ body: undoActivity }),
-					{ message: '[[error:activitypub.origin-mismatch]]' },
+					{ message: '[[error:no-privileges]]' },
 				);
+			});
+
+			it('should reject an Undo from a same-origin non-category actor', async function () {
+				// Re-lock the topic first
+				await topics.tools.lock(this.tid, 'system');
+				const undoActivity = {
+					type: 'Undo',
+					actor: this.remoteActor, // regular account on the same host as the category
+					object: {
+						id: `${nconf.get('url')}/topic/${this.tid}#activity/lock/999`,
+						type: 'Lock',
+						actor: this.remoteActor,
+						object: `${nconf.get('url')}/topic/${this.tid}`,
+					},
+				};
+
+				await assert.rejects(
+					activitypub.inbox.undo({ body: undoActivity }),
+					{ message: '[[error:no-privileges]]' },
+				);
+				assert.strictEqual(await topics.getTopicField(this.tid, 'locked'), 1);
 			});
 
 			it('should resolve an embedded Lock activity reference', async function () {
@@ -2281,7 +2392,7 @@ describe('Inbox', () => {
 
 				const undoActivity = {
 					type: 'Undo',
-					actor: this.remoteActor,
+					actor: this.remoteCid,
 					object: {
 						id: `${nconf.get('url')}/topic/${this.tid}#activity/lock/456`,
 						type: 'Lock',
@@ -2316,5 +2427,118 @@ describe('Inbox', () => {
 				assert.strictEqual(isLocked, 1, 'topic must remain locked when Undo does not reference a Lock');
 			});
 		});
+
+		describe('.remove/.move', () => {
+			let originalGet;
+
+			const setupMirroredTopic = async function (topicUrl, mainPid) {
+				const { topicData } = await topics.post({
+					cid: this.remoteCid, uid: this.uid,
+					title: utils.generateUUID(),
+					content: utils.generateUUID(),
+				});
+				const tid = topicData.tid;
+				await topics.setTopicField(tid, 'mainPid', mainPid);
+				await db.setObject(`post:${mainPid}`, {
+					pid: mainPid,
+					uid: this.remoteActor,
+					tid: String(tid),
+					content: utils.generateUUID(),
+				});
+				await db.sortedSetAdd(`tid:${tid}:posts`, 1, mainPid);
+				this.topicUrls.set(topicUrl, mainPid);
+				return tid;
+			};
+
+			before(async function () {
+				this.uid = await user.create({ username: utils.generateUUID().slice(0, 10) });
+				this.remoteCid = 'https://example.org/category/remove-move';
+				this.remoteActor = 'https://example.org/user/mallory';
+				this.topicUrls = new Map();
+				originalGet = activitypub.get;
+				const topicUrls = this.topicUrls;
+				activitypub.get = async (type, id, url, options) => {
+					if (topicUrls.has(url)) {
+						return {
+							'@context': 'https://www.w3.org/ns/activitystreams',
+							id: url,
+							type: 'OrderedCollection',
+							totalItems: 1,
+							orderedItems: [topicUrls.get(url)],
+						};
+					}
+					return originalGet(type, id, url, options);
+				};
+			});
+
+			after(() => {
+				activitypub.get = originalGet;
+			});
+
+			it('should reject a Remove from a same-origin non-category actor', async function () {
+				const topicUrl = 'https://example.org/topic/remove-1';
+				const tid = await setupMirroredTopic.call(this, topicUrl, 'https://example.org/post/remove-1');
+				await assert.rejects(
+					activitypub.inbox.remove({
+						body: {
+							type: 'Remove',
+							actor: this.remoteActor,
+							object: { type: 'OrderedCollection', id: topicUrl },
+							target: this.remoteCid,
+						},
+					}),
+					{ message: '[[error:no-privileges]]' },
+				);
+				assert.strictEqual(await topics.getTopicField(tid, 'cid'), this.remoteCid);
+			});
+
+			it('should remove a mirrored topic when the category actor sends a Remove', async function () {
+				const topicUrl = 'https://example.org/topic/remove-2';
+				const tid = await setupMirroredTopic.call(this, topicUrl, 'https://example.org/post/remove-2');
+				await activitypub.inbox.remove({
+					body: {
+						type: 'Remove',
+						actor: this.remoteCid,
+						object: { type: 'OrderedCollection', id: topicUrl },
+						target: this.remoteCid,
+					},
+				});
+				assert.strictEqual(await topics.getTopicField(tid, 'cid'), -1);
+			});
+
+			it('should reject a Move from a same-origin non-category actor', async function () {
+				const topicUrl = 'https://example.org/topic/move-1';
+				const tid = await setupMirroredTopic.call(this, topicUrl, 'https://example.org/post/move-1');
+				await assert.rejects(
+					activitypub.inbox.move({
+						body: {
+							type: 'Move',
+							actor: this.remoteActor,
+							object: { type: 'OrderedCollection', id: topicUrl },
+							origin: this.remoteCid,
+							target: 'https://example.org/category/other',
+						},
+					}),
+					{ message: '[[error:no-privileges]]' },
+				);
+				assert.strictEqual(await topics.getTopicField(tid, 'cid'), this.remoteCid);
+			});
+
+			it('should move a mirrored topic when the source category actor sends a Move', async function () {
+				const topicUrl = 'https://example.org/topic/move-2';
+				const tid = await setupMirroredTopic.call(this, topicUrl, 'https://example.org/post/move-2');
+				await activitypub.inbox.move({
+					body: {
+						type: 'Move',
+						actor: this.remoteCid,
+						object: { type: 'OrderedCollection', id: topicUrl },
+						origin: this.remoteCid,
+						target: 'https://example.org/category/other',
+					},
+				});
+				assert.strictEqual(await topics.getTopicField(tid, 'cid'), 'https://example.org/category/other');
+			});
+		});
 	});
 });
+

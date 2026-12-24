@@ -69,6 +69,93 @@ describe('uploads.js', () => {
 			assert.strictEqual(uploads.length, 0);
 			assert.deepStrictEqual(uploads, []);
 		});
+
+		it('should reject paths outside /files (profile, system, traversal variants)', async () => {
+			const systemPath = `/system/${utils.generateUUID()}.txt`;
+			fs.mkdirSync(path.join(nconf.get('upload_path'), 'system'), { recursive: true });
+			fs.closeSync(fs.openSync(path.join(nconf.get('upload_path'), systemPath), 'w'));
+			try {
+				for (const candidate of [systemPath, `/files/../${systemPath.slice(1)}`, `//files/../${systemPath.slice(1)}`]) {
+					// eslint-disable-next-line no-await-in-loop
+					await assert.rejects(() => user.associateUpload(uid, candidate), /invalid-path/);
+				}
+			} finally {
+				await file.delete(path.join(nconf.get('upload_path'), systemPath));
+			}
+			assert.strictEqual((await db.getSortedSetMembers(`uid:${uid}:uploads`)).length, 0);
+		});
+
+		it('should canonicalize variant spellings of /files paths', async () => {
+			await user.associateUpload(uid, `//files/./${path.basename(relativePath)}`);
+			assert.deepStrictEqual(await db.getSortedSetMembers(`uid:${uid}:uploads`), [relativePath]);
+			assert.strictEqual(parseInt((await db.getObject(`upload:${md5(relativePath)}`)).uid, 10), uid);
+		});
+	});
+
+	describe('.deleteAllUploads()', () => {
+		let uid;
+		let relativePath;
+
+		beforeEach(async () => {
+			uid = await user.create({
+				username: utils.generateUUID(),
+				password: utils.generateUUID(),
+				gdpr_consent: 1,
+			});
+			relativePath = `/files/${utils.generateUUID()}`;
+
+			fs.closeSync(fs.openSync(path.join(nconf.get('upload_path'), relativePath), 'w'));
+			await user.associateUpload(uid, relativePath);
+		});
+
+		it('should delete the file and its index entries', async () => {
+			await user.deleteAllUploads(uid);
+
+			assert.strictEqual(await file.exists(path.join(nconf.get('upload_path'), relativePath)), false);
+			assert.deepStrictEqual(await db.getSortedSetMembers(`uid:${uid}:uploads`), []);
+			assert.strictEqual(await db.exists(`upload:${md5(relativePath)}`), false);
+		});
+
+		it('should not throw when the file is already gone', async () => {
+			await file.delete(path.join(nconf.get('upload_path'), relativePath));
+
+			await user.deleteAllUploads(uid);
+
+			assert.deepStrictEqual(await db.getSortedSetMembers(`uid:${uid}:uploads`), []);
+		});
+
+		it('should not follow paths outside the upload root', async () => {
+			await db.sortedSetAdd(`uid:${uid}:uploads`, Date.now(), '../../config.json');
+
+			await user.deleteAllUploads(uid);
+
+			assert.strictEqual(await file.exists(path.resolve(nconf.get('upload_path'), '../../config.json')), true);
+			assert.deepStrictEqual(await db.getSortedSetMembers(`uid:${uid}:uploads`), []);
+		});
+
+		it('should not delete non-/files files polluting the uploads zset', async () => {
+			const profilePath = `/profile/uid-${uid}/${utils.generateUUID()}.png`;
+			fs.mkdirSync(path.join(nconf.get('upload_path'), `profile/uid-${uid}`), { recursive: true });
+			fs.closeSync(fs.openSync(path.join(nconf.get('upload_path'), profilePath), 'w'));
+			await db.sortedSetAdd(`uid:${uid}:uploads`, Date.now(), profilePath);
+			try {
+				await user.deleteAllUploads(uid);
+				assert.strictEqual(await file.exists(path.join(nconf.get('upload_path'), profilePath)), true);
+			} finally {
+				await file.delete(path.join(nconf.get('upload_path'), profilePath));
+			}
+			assert.deepStrictEqual(await db.getSortedSetMembers(`uid:${uid}:uploads`), []);
+		});
+
+		it('should be a no-op for a user with no uploads', async () => {
+			const otherUid = await user.create({
+				username: utils.generateUUID(),
+				password: utils.generateUUID(),
+				gdpr_consent: 1,
+			});
+
+			await user.deleteAllUploads(otherUid);
+		});
 	});
 
 	describe('.deleteUpload', () => {
@@ -145,6 +232,28 @@ describe('uploads.js', () => {
 				assert(e);
 				assert.strictEqual(e.message, '[[error:invalid-path]]');
 			}
+		});
+
+		it('should not delete a non-/files file via a traversal variant present in the uploads zset', async () => {
+			const systemPath = `/system/${utils.generateUUID()}.txt`;
+			fs.mkdirSync(path.join(nconf.get('upload_path'), 'system'), { recursive: true });
+			fs.closeSync(fs.openSync(path.join(nconf.get('upload_path'), systemPath), 'w'));
+			// Even if a polluted zset entry spells the target as a
+			// /files traversal, deletion must be canonicalized and
+			// rejected rather than resolving outside /files.
+			await db.sortedSetAdd(`uid:${uid}:uploads`, Date.now(), `/files/../${systemPath.slice(1)}`);
+			try {
+				await assert.rejects(() => user.deleteUpload(uid, uid, `/files/../${systemPath.slice(1)}`), /invalid-path/);
+				assert.strictEqual(await file.exists(path.join(nconf.get('upload_path'), systemPath)), true);
+			} finally {
+				await file.delete(path.join(nconf.get('upload_path'), systemPath));
+			}
+		});
+
+		it('should accept canonical variant spellings of an owned /files upload', async () => {
+			await user.deleteUpload(uid, uid, `/files/./${path.basename(relativePath)}`);
+			assert.strictEqual(await file.exists(path.join(nconf.get('upload_path'), relativePath)), false);
+			assert.deepStrictEqual(await db.getSortedSetMembers(`uid:${uid}:uploads`), []);
 		});
 
 		it('should remove the post association as well, if present', async () => {

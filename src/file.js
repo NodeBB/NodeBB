@@ -84,6 +84,19 @@ file.isPathInside = function (base, targetPath) {
 	return resolvedTarget === resolvedBase || resolvedTarget.startsWith(resolvedBase + path.sep);
 };
 
+// Normalizes a relative upload path to its canonical form (e.g.
+// `//files/x`, `/files/./x`, `files\\x` all become `/files/x`).
+// Non-string inputs are returned unchanged.
+file.canonicalizePath = function (filePath) {
+	if (typeof filePath !== 'string') {
+		return filePath;
+	}
+	let normalized = path.posix.normalize(filePath.replace(/\\/g, '/'));
+	// Collapse duplicate leading slashes (posix.normalize preserves a leading '//')
+	normalized = '/' + normalized.replace(/^\/+/, '');
+	return normalized;
+};
+
 file.base64ToLocal = async function (imageData, uploadPath) {
 	const buffer = Buffer.from(imageData.slice(imageData.indexOf('base64') + 7), 'base64');
 	uploadPath = path.join(nconf.get('upload_path'), uploadPath);
@@ -257,13 +270,16 @@ async function sanitizeSvg(filePath) {
 
 const FORBIDDEN = new Set([
 	'script', 'iframe', 'object', 'embed',
-	'svg', 'animate', 'foreignObject',
-	'set', 'use', 'feImage',
+	'svg', 'animate', 'foreignobject',
+	'set', 'use', 'feimage',
 ]);
+
+const SAFE_DATA_URI_MIME = /^image\/(png|jpeg|jpg|gif|webp|bmp)$/;
 
 async function sanitizeXml(filePath) {
 	const dirty = await fs.promises.readFile(filePath, 'utf8');
-	if (dirty.includes('<!DOCTYPE') || dirty.includes('<!ENTITY')) {
+	const lower = dirty.toLowerCase();
+	if (lower.includes('<!doctype') || lower.includes('<!entity')) {
 		throw new Error('DTD not allowed');
 	}
 	const doc = new DOMParser().parseFromString(dirty, 'text/xml');
@@ -284,19 +300,19 @@ async function sanitizeXml(filePath) {
 					// eslint-disable-next-line no-control-regex
 					.replace(/[\u0000-\u001F\u007F\s]+/g, '')
 					.toLowerCase();
-				const fullName = attr.name.toLowerCase();
 
 				if (name.startsWith('on')) {
-					node.removeAttribute(fullName);
+					node.removeAttribute(attr.name);
 					continue;
 				}
 
 				if (name === 'href' || name === 'src' || name === 'data' || name.endsWith(':href')) {
+					const dataMime = value.startsWith('data:') ? value.slice(5).split(',')[0].split(';')[0] : '';
 					if (
 						value.startsWith('javascript:') ||
-						value.startsWith('data:text/html')
+						(value.startsWith('data:') && !SAFE_DATA_URI_MIME.test(dataMime))
 					) {
-						node.removeAttribute(fullName);
+						node.removeAttribute(attr.name);
 					}
 				}
 			}

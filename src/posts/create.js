@@ -43,7 +43,7 @@ module.exports = function (Posts) {
 			postData.contentWarning = data.contentWarning;
 		}
 		if (_activitypub) {
-			if (_activitypub.url) {
+			if (_activitypub.url && activitypub.helpers.isUri(_activitypub.url)) {
 				postData.url = _activitypub.url;
 			}
 			if (_activitypub.audience) {

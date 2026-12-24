@@ -44,7 +44,7 @@ _mounts.main = (app, middleware, controllers) => {
 	setupPageRoute(app, '/email/unsubscribe/:token', [], controllers.accounts.settings.unsubscribe);
 	app.post('/email/unsubscribe/:token', controllers.accounts.settings.unsubscribePost);
 
-	app.post('/compose', [middleware.applyCSRF, middleware.pluginHooks], controllers.composer.post);
+	app.post('/compose', [middleware.applyCSRF, middleware.pluginHooks], helpers.tryRoute(controllers.composer.post));
 };
 
 _mounts.mod = (app, middleware, controllers) => {
@@ -67,8 +67,8 @@ _mounts.post = (app, name, middleware, controllers) => {
 	const middlewares = [
 		middleware.maintenanceMode,
 		middleware.authenticateRequest,
-		middleware.registrationComplete,
 		middleware.pluginHooks,
+		middleware.registrationComplete,
 	];
 	app.get(`/${name}/:pid`, middleware.busyCheck, middlewares, helpers.tryRoute(controllers.posts.redirectToPost));
 	app.get(`/api/${name}/:pid`, middlewares, helpers.tryRoute(controllers.posts.redirectToPost));

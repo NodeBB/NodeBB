@@ -226,10 +226,6 @@ Users.getExportByType = async (req, res, next) => {
 			'Content-Type': data.mime,
 			'Content-Disposition': `attachment; filename=${data.filename}`,
 		},
-	}, (err) => {
-		if (err) {
-			throw err;
-		}
 	});
 };
 

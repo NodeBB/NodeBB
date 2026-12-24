@@ -7,6 +7,7 @@ const db = require('./mocks/databasemock');
 
 const user = require('../src/user');
 const groups = require('../src/groups');
+const privileges = require('../src/privileges');
 const utils = require('../src/utils');
 const request = require('../src/request');
 const helpers = require('./helpers');
@@ -103,6 +104,44 @@ describe('Middlewares', () => {
 				});
 				done();
 			});
+		});
+	});
+
+	describe('route helpers', () => {
+		it('should pass the errors of async middlewares on to next()', async () => {
+			const routeHelpers = require('../src/routes/helpers');
+			const router = require('express').Router();
+			const failing = async () => {
+				throw new Error('failed');
+			};
+			routeHelpers.setupApiRoute(router, 'get', '/failing', [[failing]], (req, res) => res.end());
+
+			const { stack } = router.stack[0].route;
+			const { handle } = stack[stack.length - 2]; // the last one is the controller
+			const err = await new Promise((resolve, reject) => {
+				Promise.resolve(handle({}, {}, resolve)).catch(reject);
+			});
+			assert.strictEqual(err.message, 'failed');
+		});
+
+		it('should answer if a shorthand redirect fails', async () => {
+			const routes = [
+				[privileges.topics, 'canRead', '/api/v3/posts/byIndex/0?tid=1'],
+				[user, 'getUidByUserslug', '/api/v3/users/bySlug/foo'],
+			];
+			for (const [module, method, path] of routes) {
+				const original = module[method];
+				module[method] = async () => {
+					throw new Error('failed');
+				};
+				try {
+					// eslint-disable-next-line no-await-in-loop
+					const { response } = await request.get(`${nconf.get('url')}${path}`);
+					assert.strictEqual(response.statusCode, 500);
+				} finally {
+					module[method] = original;
+				}
+			}
 		});
 	});
 

@@ -52,7 +52,8 @@ postsAPI.getIndex = async (caller, { pid, sort }) => {
 		return null;
 	}
 
-	return await posts.getPidIndex(pid, tid, sort);
+	// has to be a string: the sort() of an array would be taken for a callback
+	return await posts.getPidIndex(pid, tid, typeof sort === 'string' ? sort : '');
 };
 
 postsAPI.getSummary = async (caller, { pid }) => {
@@ -638,6 +639,9 @@ postsAPI.notifyQueuedPostOwner = async (caller, data) => {
 };
 
 async function canEditQueue(uid, data, action) {
+	if (!data || !data.id) {
+		throw new Error('[[error:invalid-data]]');
+	}
 	const [canEditQueue, queuedPost] = await Promise.all([
 		posts.canEditQueue(uid, data, action),
 		posts.getFromQueue(data.id),

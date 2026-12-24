@@ -158,6 +158,33 @@ UserNotifications.getNotifications = async function (nids, uid, readState) {
 	return result && result.notifications;
 };
 
+// One page of the notification list, merged as the whole list would be (count and unreadNids cover the whole merged
+// list). Only the page is loaded, translated and sanitized: building every notification a user keeps took seconds.
+UserNotifications.getPage = async function (nids, uid, start, stop) {
+	if (!Array.isArray(nids) || !nids.length) {
+		return { notifications: [], count: 0, unreadNids: [] };
+	}
+	const fields = await db.getObjectsFields(nids.map(nid => `notifications:${nid}`), ['nid', 'mergeId']);
+	// a notification whose object is gone drops out of the list, as in getNotifications()
+	const groups = await notifications.getMergeGroups(
+		fields.map((n, index) => (n && n.nid ? { nid: nids[index], mergeId: n.mergeId } : null))
+	);
+	const position = new Map(nids.map((nid, index) => [String(nid), index]));
+	// the page and every notification merged into it, in list order, so merge() picks the same ones
+	const pageNids = groups.slice(start, stop + 1)
+		.flatMap(group => group.nids)
+		.sort((a, b) => position.get(String(a)) - position.get(String(b)));
+	const [isRead, pageNotifications] = await Promise.all([
+		db.isSortedSetMembers(`uid:${uid}:notifications:read`, groups.map(group => group.nid)),
+		UserNotifications.getNotifications(pageNids, uid),
+	]);
+	return {
+		notifications: pageNotifications,
+		count: groups.length,
+		unreadNids: groups.filter((group, index) => !isRead[index]).map(group => group.nid),
+	};
+};
+
 UserNotifications.getUnreadInterval = async function (uid, interval) {
 	const dayInMs = 1000 * 60 * 60 * 24;
 	const times = {

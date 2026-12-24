@@ -507,8 +507,7 @@ Notifications.prune = async function () {
 	}
 };
 
-Notifications.merge = async function (notifications) {
-	// When passed a set of notification objects, merge any that can be merged
+Notifications.getMergeIds = async function () {
 	const { mergeIds } = await plugins.hooks.fire('filter:notifications.mergeIds', {
 		mergeIds: [
 			'notifications:upvoted-your-post-in',
@@ -524,95 +523,113 @@ Notifications.merge = async function (notifications) {
 			'notifications:activitypub.announce',
 		],
 	});
+	return mergeIds;
+};
 
-	notifications = mergeIds.reduce((notifications, mergeId) => {
-		const isolated = notifications.filter(n => n && n.hasOwnProperty('mergeId') && n.mergeId.split('|')[0] === mergeId);
-		if (isolated.length <= 1) {
-			return notifications; // Nothing to merge
+// The set a notification joins in merge(): its whole mergeId (`<mergeId>` or `<mergeId>|<differentiator>`),
+// or null when it is not merged
+function mergeTarget(mergeId, mergeIds) {
+	if (!mergeId || typeof mergeId !== 'string') {
+		return null;
+	}
+	const [prefix, differentiator] = mergeId.split('|');
+	if (!mergeIds.includes(prefix)) {
+		return null;
+	}
+	const target = differentiator ? `${prefix}|${differentiator}` : prefix;
+	return mergeId === target ? target : null;
+}
+
+// The notifications grouped the way merge() merges them, in list order; each group is kept as its first notification
+function groupForMerge(notifications, mergeIds) {
+	const groups = [];
+	const byTarget = new Map();
+	notifications.forEach((notifObj) => {
+		const target = notifObj ? mergeTarget(notifObj.mergeId, mergeIds) : null;
+		if (target && byTarget.has(target)) {
+			byTarget.get(target).set.push(notifObj);
+			return;
 		}
+		const group = { target, set: [notifObj] };
+		groups.push(group);
+		if (target) {
+			byTarget.set(target, group);
+		}
+	});
+	return groups;
+}
 
-		// Each isolated mergeId may have multiple differentiators, so process each separately
-		const differentiators = isolated.reduce((cur, next) => {
-			const differentiator = next.mergeId.split('|')[1] || 0;
-			if (!cur.includes(differentiator)) {
-				cur.push(differentiator);
+// What merge() leaves of a list ({ nid, mergeId } is enough): one entry per remaining notification, in list order,
+// with the nids merged into it. Lets a caller build only the part of a long list it shows.
+Notifications.getMergeGroups = async function (notifications) {
+	const mergeIds = await Notifications.getMergeIds();
+	return groupForMerge(notifications.filter(n => n && n.nid), mergeIds)
+		.map(({ set }) => ({ nid: set[0].nid, nids: set.map(n => n.nid) }));
+};
+
+Notifications.merge = async function (notifications) {
+	// When passed a set of notification objects, merge any that can be merged
+	const mergeIds = await Notifications.getMergeIds();
+	const groups = groupForMerge(notifications, mergeIds);
+
+	groups.forEach(({ target, set }) => {
+		if (set.length <= 1) {
+			return; // Nothing to merge
+		}
+		const mergeId = target.split('|')[0];
+		const notifObj = set[0];
+		notifObj.mergeCount = set.length;
+		switch (mergeId) {
+			case 'new-chat': {
+				const { roomId, roomName, type, user } = set[0];
+				const isGroupChat = type === 'new-group-chat';
+				notifObj.bodyShort = isGroupChat || (roomName !== `[[modules:chat.room-id, ${roomId}]]`) ?
+					tx.compile('notifications:new-messages-in', set.length, tx.escape(roomName)) :
+					tx.compile('notifications:new-messages-from', set.length, tx.escape(user.displayname));
+				break;
 			}
 
-			return cur;
-		}, []);
-
-		differentiators.forEach((differentiator) => {
-			const target = differentiator === 0 ? mergeId : `${mergeId}|${differentiator}`;
-			const set = isolated.filter(n => n.mergeId === target);
-
-			const modifyIndex = notifications.indexOf(set[0]);
-			if (modifyIndex === -1 || set.length === 1) {
-				return notifications;
-			}
-			const notifObj = notifications[modifyIndex];
-			notifObj.mergeCount = set.length;
-			switch (mergeId) {
-				case 'new-chat': {
-					const { roomId, roomName, type, user } = set[0];
-					const isGroupChat = type === 'new-group-chat';
-					notifObj.bodyShort = isGroupChat || (roomName !== `[[modules:chat.room-id, ${roomId}]]`) ?
-						tx.compile('notifications:new-messages-in', set.length, tx.escape(roomName)) :
-						tx.compile('notifications:new-messages-from', set.length, tx.escape(user.displayname));
-					break;
-				}
-
-				case 'notifications:user-flagged-message': {
-					buildMergedNotif(mergeId, notifObj, set, [
-						tx.escape(notifObj.roomName),
-					]);
-					break;
-				}
-
-				case 'notifications:user-posted-in-public-room': {
-					buildMergedNotif(mergeId, notifObj, set, [
-						notifObj.roomIcon, tx.escape(notifObj.roomName),
-					]);
-					break;
-				}
-				case 'notifications:user-flagged-user': {
-					buildMergedNotif(mergeId, notifObj, set, [
-						tx.escape(notifObj.targetDisplayname),
-					]);
-					break;
-				}
-				case 'notifications:upvoted-your-post-in':
-				case 'notifications:user-started-following-you':
-				case 'notifications:user-posted-to':
-				case 'notifications:user-flagged-post-in':
-				case 'notifications:activitypub.announce': {
-					buildMergedNotif(mergeId, notifObj, set, [
-						tx.escape(notifObj.topicTitle),
-					]);
-					break;
-				}
-
-				case 'new-register':
-				case 'post-queue':
-					notifObj.bodyShort = `[[notifications:${mergeId}-multiple, ${set.length}]]`;
-					break;
-
-				default:
-					notifObj.bodyShort = `[[notifications:merged-notifications, ${set.length}]]`;
-					break;
+			case 'notifications:user-flagged-message': {
+				buildMergedNotif(mergeId, notifObj, set, [
+					tx.escape(notifObj.roomName),
+				]);
+				break;
 			}
 
-			// Filter out duplicates
-			notifications = notifications.filter((notifObj, idx) => {
-				if (!notifObj || !notifObj.mergeId) {
-					return true;
-				}
+			case 'notifications:user-posted-in-public-room': {
+				buildMergedNotif(mergeId, notifObj, set, [
+					notifObj.roomIcon, tx.escape(notifObj.roomName),
+				]);
+				break;
+			}
+			case 'notifications:user-flagged-user': {
+				buildMergedNotif(mergeId, notifObj, set, [
+					tx.escape(notifObj.targetDisplayname),
+				]);
+				break;
+			}
+			case 'notifications:upvoted-your-post-in':
+			case 'notifications:user-started-following-you':
+			case 'notifications:user-posted-to':
+			case 'notifications:user-flagged-post-in':
+			case 'notifications:activitypub.announce': {
+				buildMergedNotif(mergeId, notifObj, set, [
+					tx.escape(notifObj.topicTitle),
+				]);
+				break;
+			}
 
-				return !(notifObj.mergeId === target && idx !== modifyIndex);
-			});
-		});
+			case 'new-register':
+			case 'post-queue':
+				notifObj.bodyShort = `[[notifications:${mergeId}-multiple, ${set.length}]]`;
+				break;
 
-		return notifications;
-	}, notifications);
+			default:
+				notifObj.bodyShort = `[[notifications:merged-notifications, ${set.length}]]`;
+				break;
+		}
+	});
+	notifications = groups.map(({ set }) => set[0]);
 
 	const data = await plugins.hooks.fire('filter:notifications.merge', {
 		notifications: notifications,

@@ -78,6 +78,16 @@ describe('Topic thumbs', () => {
 		assert.strictEqual(exists, true);
 	});
 
+	it('should match thumbs by canonical form regardless of spelling', async () => {
+		// stored as '/files/test.png'; variant spellings used by API clients must still match
+		for (const spelling of ['files/test.png', '//files/test.png', '/files/./test.png', '/files/../files/test.png']) {
+			// eslint-disable-next-line no-await-in-loop
+			assert.strictEqual(await topics.thumbs.exists(topicObj.topicData.tid, spelling), true, spelling);
+		}
+		assert.strictEqual(await topics.thumbs.exists(topicObj.topicData.tid, '/files/other.png'), false);
+		assert.strictEqual(await topics.thumbs.exists(topicObj.topicData.tid, 'http:../../profile/x.png'), false);
+	});
+
 	describe('.get()', () => {
 		it('should return an array of thumbs', async () => {
 			const thumbs = await topics.thumbs.get(topicObj.topicData.tid);

@@ -867,6 +867,26 @@ describe('Post\'s', () => {
 			});
 		});
 
+		it('should sanitize content injected by a parse.post hook running after core', async () => {
+			const method = async (data) => {
+				data.postData.content += ' <img src="https://example.com/x" onerror="alert(1)"><script>alert(2)</script>';
+				return data;
+			};
+			plugins.hooks.register('test-late-sanitize', {
+				hook: 'filter:parse.post',
+				priority: 99,
+				method,
+			});
+			try {
+				const parsed = await posts.parsePost({ pid: 987654, content: 'hello' });
+				assert.ok(!parsed.content.includes('onerror'), `unsanitized handler survived: ${parsed.content}`);
+				assert.ok(!parsed.content.includes('<script>'), `script survived: ${parsed.content}`);
+			} finally {
+				plugins.hooks.unregister('test-late-sanitize', 'filter:parse.post', method);
+				posts.clearCachedPost(987654);
+			}
+		});
+
 		it('should parse signature and remove links and images', (done) => {
 			meta.config['signatures:disableLinks'] = 1;
 			meta.config['signatures:disableImages'] = 1;
@@ -1028,6 +1048,11 @@ describe('Post\'s', () => {
 
 		it('should get pid index', async () => {
 			const index = await apiPosts.getIndex({ uid: voterUid }, { pid: pid, sort: 'oldest_to_newest' });
+			assert.strictEqual(index, 4);
+		});
+
+		it('should ignore a sort that is not a string', async () => {
+			const index = await apiPosts.getIndex({ uid: voterUid }, { pid: pid, sort: [].sort });
 			assert.strictEqual(index, 4);
 		});
 
@@ -1235,6 +1260,13 @@ describe('Post\'s', () => {
 			);
 		});
 
+		it('should fail if there is no data', async () => {
+			for (const method of ['acceptQueuedPost', 'removeQueuedPost', 'notifyQueuedPostOwner']) {
+				// eslint-disable-next-line no-await-in-loop
+				await assert.rejects(apiPosts[method]({ uid: uid }, null), { message: '[[error:invalid-data]]' });
+			}
+		});
+
 		it('should prevent regular users from approving non existing posts', async () => {
 			await assert.rejects(
 				apiPosts.acceptQueuedPost({ uid: uid }, { id: 123123 }),
@@ -1409,6 +1441,16 @@ describe('Post\'s', () => {
 
 			const canEdit = await privileges.posts.canEdit(pid, outsiderUid);
 			assert.strictEqual(canEdit.flag, false);
+		});
+
+		it('should not leave an unhandled rejection if pid is an object', async () => {
+			let unhandled = 0;
+			const count = () => { unhandled += 1; };
+			process.on('unhandledRejection', count);
+			await assert.rejects(privileges.posts.canEdit({ toString: 1 }, 1), TypeError);
+			await sleep(50);
+			process.off('unhandledRejection', count);
+			assert.strictEqual(unhandled, 0);
 		});
 
 		it('should keep group editors working when the group is renamed', async () => {

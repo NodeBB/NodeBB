@@ -12,7 +12,7 @@
 	{{{ end }}}
 	<div class="mb-3">
 		<label class="form-label" for="email">{{tx("global:email")}}</label>
-		<input class="form-control" type="text" id="email" name="email" placeholder="{email}" value="{email}" />
+		<input class="form-control" type="text" id="email" name="email" placeholder="{email}" value="{email}" {{{ if emailDisableEdit }}}readonly{{{ end }}} />
 		<p class="form-text">{{tx("user:emailUpdate.change-instructions")}}</p>
 	</div>
 

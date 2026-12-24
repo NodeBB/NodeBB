@@ -36,6 +36,7 @@ define('pictureCropper', ['alerts'], function (alerts) {
 		$('#crop-picture-modal').remove();
 		app.parseAndTranslate('modals/crop_picture', {
 			url: utils.escapeHTML(data.url),
+			allowSkippingCrop: data.allowSkippingCrop,
 		}, async function (cropperModal) {
 			cropperModal.modal({
 				backdrop: 'static',
@@ -56,35 +57,6 @@ define('pictureCropper', ['alerts'], function (alerts) {
 			if (data.aspectRatio) {
 				cropperSelection.aspectRatio = data.aspectRatio;
 			}
-
-			// restrict the selection size to data.imageDimension (cropmove in 1.x)
-			let clamping = false;
-			cropperSelection.addEventListener('change', function (changeEvent) {
-				if (clamping || !data.restrictImageDimension) {
-					return;
-				}
-
-				const maxDimension = data.imageDimension;
-				const { x, y, width, height } = changeEvent.detail;
-				if (width <= maxDimension && height <= maxDimension) {
-					return;
-				}
-
-				const scale = Math.min(maxDimension / width, maxDimension / height);
-				const newWidth = Math.round(width * scale);
-				const newHeight = Math.round(height * scale);
-
-				clamping = true;
-				cropperSelection.$change(
-					Math.round(x + ((width - newWidth) / 2)),
-					Math.round(y + ((height - newHeight) / 2)),
-					newWidth,
-					newHeight,
-				);
-				clamping = false;
-
-				changeEvent.preventDefault();
-			});
 
 			cropperImage.$ready().then(async () => {
 				if (!await checkCORS(cropperSelection, data)) {
@@ -144,10 +116,20 @@ define('pictureCropper', ['alerts'], function (alerts) {
 					});
 				});
 
-				// uploading the picture without cropping it: select the whole canvas
+				// uploading the picture without cropping it: fit the image (preserving rotation/flip) and select its bounds
 				cropperModal.find('.upload-btn').on('click', function () {
 					$(this).addClass('disabled');
-					cropperSelection.$change(0, 0, cropperCanvas.offsetWidth, cropperCanvas.offsetHeight, NaN, true);
+					cropperImage.$center(cropperImage.initialFit);
+					const canvasRect = cropperCanvas.getBoundingClientRect();
+					const imgRect = cropperImage.getBoundingClientRect();
+					cropperSelection.$change(
+						imgRect.left - canvasRect.left,
+						imgRect.top - canvasRect.top,
+						imgRect.width,
+						imgRect.height,
+						NaN,
+						true,
+					);
 					cropperModal.find('.crop-btn').trigger('click');
 				});
 			});
@@ -202,6 +184,15 @@ define('pictureCropper', ['alerts'], function (alerts) {
 		if (data.restrictImageDimension) {
 			opts.width = data.imageDimension;
 			opts.height = data.imageDimension;
+		} else if (cropperSelection.$image && cropperSelection.width > 0 && cropperSelection.height > 0) {
+			// cropperjs 2.x $toCanvas defaults to on-screen CSS pixels rather than natural image pixels;
+			// scale back up to natural cropped dimensions (without upscaling small images) to match 1.x
+			const [a, b] = cropperSelection.$image.$getTransform();
+			const imgScale = Math.hypot(a, b);
+			if (imgScale > 0 && imgScale < 1) {
+				opts.width = Math.round(cropperSelection.width / imgScale);
+				opts.height = Math.round(cropperSelection.height / imgScale);
+			}
 		}
 		// the canvas options of 1.x are applied in beforeDraw in 2.x
 		opts.beforeDraw = function (context) {

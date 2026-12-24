@@ -89,8 +89,9 @@ module.exports = function (utils, load, warn) {
 	}
 
 	function validateHrefAttributes(translated) {
-		return translated.replace(/href\s*=\s*(["'])(.*?)\1/gi, (match, quote, href) => {
-			return utils.isSafeHref(href) ? match : 'href=""';
+		// quoted values may span newlines, unquoted values end at whitespace or ">"
+		return translated.replace(/href\s*=\s*(?:(["'])([\s\S]*?)\1|([^\s"'>]+))/gi, (match, quote, quoted, unquoted) => {
+			return utils.isSafeHref(quote ? quoted : unquoted) ? match : 'href=""';
 		});
 	}
 

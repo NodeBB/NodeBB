@@ -338,6 +338,68 @@ describe('Emoji', () => {
 			assert.strictEqual(result, 'https://example.com/test');
 		});
 
+		it('should escape a malicious emoji name in the cached img title', async () => {
+			const name = 'x" data-foo="bar" onmouseover="alert(1)';
+			await db.setObjectField(emojiLookupKey, emojiModule.buildFieldKey(name, 'example.com'), JSON.stringify({
+				name: emojiModule.normalizeShortcode(name),
+				remoteUrl: 'https://example.com/x.png',
+				localPath: 'emoji/ap/example.com/x.png',
+				mediaType: 'image/png',
+			}));
+			const result = await emojiModule.processEmojiTag({
+				type: 'Emoji',
+				name,
+				icon: { url: 'https://example.com/x.png', mediaType: 'image/png' },
+			});
+			assert.ok(result, 'expected an img tag');
+			assert.ok(!result.includes('onmouseover="alert'), `title attribute broke out: ${result}`);
+			assert.ok(result.includes('&quot;'), `expected escaped quote in title: ${result}`);
+		});
+
+		it('should escape a malicious emoji name in the remote-fallback img', async () => {
+			const originalGetBuffer = request.getBuffer;
+			request.getBuffer = async () => ({ body: htmlBuffer, response: { ok: true, status: 200 }, url: '' });
+			try {
+				const result = await emojiModule.processEmojiTag({
+					type: 'Emoji',
+					name: 'x"/><img src=x onerror=alert(1)',
+					icon: { url: 'https://example.com/x.png', mediaType: 'image/png' },
+				});
+				assert.ok(result, 'expected a fallback img tag');
+				assert.ok(!result.includes('onerror=alert'), `title attribute broke out: ${result}`);
+				assert.ok(!result.includes('<img src=x'), `injected tag present: ${result}`);
+			} finally {
+				request.getBuffer = originalGetBuffer;
+			}
+		});
+
+		it('should not render a non-http(s) fallback image source', async () => {
+			const result = await emojiModule.processEmojiTag({
+				type: 'Emoji',
+				name: ':test:',
+				icon: { url: 'ftp://example.com/test.png', mediaType: 'image/png' },
+			});
+			assert.strictEqual(result, null);
+		});
+
+		it('should escape a non-image fallback URL', async () => {
+			const result = await emojiModule.processEmojiTag({
+				type: 'Emoji',
+				name: ':test:',
+				icon: { url: 'https://example.com/<script>alert(1)</script>', mediaType: 'video/mp4' },
+			});
+			assert.ok(!result.includes('<script>'), `unescaped URL: ${result}`);
+		});
+
+		it('should not render an emoji img from a URL containing a double quote', async () => {
+			const result = await emojiModule.processEmojiTag({
+				type: 'Emoji',
+				name: ':evil:',
+				icon: { url: 'https://example.com/x"/onerror="alert(1)', mediaType: 'image/png' },
+			});
+			assert.strictEqual(result, null);
+		});
+
 		it('should not treat a comma-separated list as a non-image', async () => {
 			// "image/png, text/html" used to pass the image check and be cached
 			// with the raw list as the stored media type

@@ -241,14 +241,17 @@ module.exports = function (User) {
 			single = true;
 		}
 
-		const [userSettings, isAdmin, isGlobalModerator, isModOfAny, customFields] = await Promise.all([
+		const [userSettings, isAdmin, isGlobalModerator, customFields] = await Promise.all([
 			User.getMultipleUserSettings(users.map(user => user.uid)),
 			User.isAdministrator(callerUID),
 			User.isGlobalModerator(callerUID),
-			User.isModeratorOfAnyCategory(callerUID),
 			User.customFields.getFields(),
 		]);
-
+		// skip calling User.isModeratorOfAnyCategory if already admin or global moderator,
+		// or if there are no custom fields
+		const isModOfAny = isAdmin || isGlobalModerator || (
+			customFields.length && await User.isModeratorOfAnyCategory(callerUID)
+		);
 		users = users.map((userData, idx) => {
 			const _userData = { ...userData };
 
@@ -302,10 +305,11 @@ module.exports = function (User) {
 			if (user.hasOwnProperty('apType')) {
 				user.apType = user.apType ? String(user.apType).split(',') : [];
 			}
-
-			if (user.hasOwnProperty('username')) {
-				user.username = String(user.username || '');
-			}
+			['username', 'email', 'fullname'].forEach((field) => {
+				if (user.hasOwnProperty(field)) {
+					user[field] = String(user[field] || '');
+				}
+			});
 
 			// works around renderOverride supplying `url` to templates
 			if (user.url) {
@@ -313,10 +317,6 @@ module.exports = function (User) {
 				user.remoteUrl = user.url;
 			} else {
 				delete user.url;
-			}
-
-			if (user.hasOwnProperty('email')) {
-				user.email = String(user.email || '');
 			}
 
 			if (!user.uid && !activitypub.helpers.isUri(user.uid)) {

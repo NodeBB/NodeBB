@@ -2,6 +2,7 @@
 
 
 const assert = require('assert');
+const crypto = require('crypto');
 const url = require('url');
 const nconf = require('nconf');
 
@@ -339,6 +340,21 @@ describe('authentication', () => {
 		});
 		assert.equal(response.statusCode, 400);
 		assert.equal(body, '[[error:username-too-short]]');
+	});
+
+	it('should fail to register a user if the server cannot read the body', async () => {
+		const jar = request.jar();
+		const csrf_token = await helpers.getCsrfToken(jar);
+		const { response, body } = await request.post(`${nconf.get('url')}/register`, {
+			jar,
+			body: 'some text',
+			headers: {
+				'content-type': 'text/plain',
+				'x-csrf-token': csrf_token,
+			},
+		});
+		assert.strictEqual(response.statusCode, 400);
+		assert.strictEqual(body, '[[error:username-too-short]]');
 	});
 
 	it('should register and login a user', async () => {
@@ -703,6 +719,11 @@ describe('authentication', () => {
 		assert.equal(body, '[[error:invalid-username-or-password]]');
 	});
 
+	it('should fail to login if username is an object', async () => {
+		const { response } = await helpers.loginUser({ toString: 1 }, 'some password');
+		assert.equal(response.statusCode, 403);
+	});
+
 	it('should fail to login if password is empty', async () => {
 		const { response, body } = await helpers.loginUser('someuser', '');
 		assert.equal(response.statusCode, 403);
@@ -889,6 +910,102 @@ describe('authentication', () => {
 			assert.strictEqual(victimData['email:confirmed'], 1);
 
 			meta.config.requireEmailAddress = 1;
+		});
+
+		it('should not let a logged-in session use /register to change its email via the interstitial', async () => {
+			const previousSendValidationEmail = meta.config.sendValidationEmail;
+			meta.config.sendValidationEmail = 1;
+			try {
+				const suffix = utils.generateUUID().slice(0, 8);
+				const victimPassword = 'victim-password-123';
+				const victimUid = await user.create({
+					username: `v2fa${suffix}`,
+					password: victimPassword,
+					email: `v2fa${suffix}@example.org`,
+				}, { emailVerification: 'verify' });
+				const { jar: victimJar } = await helpers.loginUser(`v2fa${suffix}`, victimPassword);
+
+				// Password-only session (as after a first-factor login, before any
+				// second-factor plugin gate): POST /register with no email used to
+				// defer into the email interstitial bound to the victim's uid.
+				const { response } = await helpers.request('post', '/register', {
+					jar: victimJar,
+					body: {
+						username: `v2fa${suffix}`,
+						password: victimPassword,
+						'password-confirm': victimPassword,
+					},
+				});
+				assert.strictEqual(response.status, 403);
+
+				const attackerEmail = `attacker${suffix}@example.org`;
+				const formData = new FormData();
+				formData.append('email', attackerEmail);
+				formData.append('password', victimPassword);
+				const { response: res2 } = await helpers.request('post', '/register/complete', {
+					jar: victimJar,
+					body: formData,
+					redirect: 'manual',
+				});
+				assert.notStrictEqual(res2.status, 200);
+				assert.strictEqual(await user.email.isValidationPending(victimUid, attackerEmail), false);
+				assert.strictEqual(await db.get(`confirm:byUid:${victimUid}`), null);
+			} finally {
+				meta.config.sendValidationEmail = previousSendValidationEmail;
+			}
+		});
+
+		it('should fire response:router.page for POST /register and POST /register/complete', async () => {
+			// Simulate a session-gating plugin (e.g. two-factor enforcement)
+			// that blocks these POSTs by sending a response from the hook.
+			const gate = async ({ req, res }) => {
+				if (req.path === '/register' || req.path === '/register/complete') {
+					res.sendStatus(403);
+				}
+			};
+			plugins.hooks.register('router-page-gate-test', {
+				hook: 'response:router.page',
+				method: gate,
+			});
+			try {
+				const blockedUsername = `gated${utils.generateUUID().slice(0, 8)}`;
+				const { response } = await helpers.request('post', '/register', {
+					jar: request.jar(),
+					body: {
+						username: blockedUsername,
+						email: `${blockedUsername}@example.org`,
+						password: 'pending-registration-password',
+						'password-confirm': 'pending-registration-password',
+						gdpr_consent: 1,
+					},
+				});
+				assert.strictEqual(response.status, 403);
+				assert.strictEqual(await user.getUidByUsername(blockedUsername), null);
+			} finally {
+				plugins.hooks.unregister('router-page-gate-test', 'response:router.page', gate);
+			}
+
+			// Park a registration, then gate only the completion POST.
+			const pendingUsername = `gated${utils.generateUUID().slice(0, 8)}`;
+			const jar = await parkRegistration(pendingUsername);
+			plugins.hooks.register('router-page-gate-test', {
+				hook: 'response:router.page',
+				method: gate,
+			});
+			try {
+				const formData = new FormData();
+				formData.append('gdpr_agree_data', 'on');
+				formData.append('gdpr_agree_email', 'on');
+				const { response } = await helpers.request('post', '/register/complete', {
+					jar,
+					body: formData,
+					redirect: 'manual',
+				});
+				assert.strictEqual(response.status, 403);
+				assert.strictEqual(await user.getUidByUsername(pendingUsername), null);
+			} finally {
+				plugins.hooks.unregister('router-page-gate-test', 'response:router.page', gate);
+			}
 		});
 	});
 
@@ -1105,6 +1222,37 @@ describe('authentication', () => {
 			assert.strictEqual(body, 'not-authorized');
 		});
 
+		it('should fail if the token in the request body is not a string', async () => {
+			for (const token of [{ toString: 1 }, [[]], ['a', 'b'], 1]) {
+				// eslint-disable-next-line no-await-in-loop
+				const { response, body } = await helpers.request('post', '/api/v3/users/reauth/verify', {
+					body: { access_token: token },
+					headers: {
+						Authorization: 'Token abc',
+					},
+				});
+				assert.strictEqual(response.statusCode, 401, JSON.stringify(token));
+				assert.strictEqual(body.status.code, 'not-authorised');
+			}
+		});
+
+		it('should only keep track of tokens that were accepted', async () => {
+			const invalidToken = crypto.randomBytes(4000).toString('base64');
+			await helpers.request('get', '/api/v3/ping', {
+				headers: {
+					Authorization: `Bearer ${invalidToken}`,
+				},
+			});
+			assert.strictEqual(await db.sortedSetScore('tokens:lastSeen', invalidToken), null);
+
+			await helpers.request('get', '/api/v3/ping', {
+				headers: {
+					Authorization: `Bearer ${userToken}`,
+				},
+			});
+			assert(await db.sortedSetScore('tokens:lastSeen', userToken));
+		});
+
 		it('should use a token tied to an uid', async () => {
 			const { response, body } = await helpers.request('get', `/api/self`, {
 				headers: {
@@ -1187,6 +1335,44 @@ describe('authentication', () => {
 				},
 			});
 			assert.strictEqual(response.statusCode, 200);
+		});
+
+		it('should remove tokens and reject them after the owner is deleted', async () => {
+			const uid = await user.create({ username: 'tokenOwnerToDelete' });
+			const token = await api.utils.tokens.generate({ uid, description: 'to be orphaned' });
+			const headers = { Authorization: `Bearer ${token}` };
+
+			let res = await helpers.request('get', '/api/self', { headers });
+			assert.strictEqual(res.response.statusCode, 200);
+
+			await user.deleteAccount(uid);
+			assert.strictEqual(await db.exists(`token:${token}`), false);
+			assert.strictEqual(await db.sortedSetScore('tokens:uid', token), null);
+			assert.strictEqual(await db.sortedSetScore('tokens:createtime', token), null);
+
+			res = await helpers.request('get', '/api/self', { headers });
+			assert.strictEqual(res.response.statusCode, 401);
+			assert.strictEqual(await db.exists(`uid:${uid}:ip`), false);
+		});
+
+		it('should reject a token whose owner no longer exists even if the token record remains', async () => {
+			const uid = await user.create({ username: 'tokenOwnerOrphan' });
+			const token = await api.utils.tokens.generate({ uid, description: 'orphan' });
+			await db.sortedSetRemove('users:joindate', uid);
+
+			const { response } = await helpers.request('get', '/api/self', {
+				headers: { Authorization: `Bearer ${token}` },
+			});
+			assert.strictEqual(response.statusCode, 401);
+			assert.strictEqual(await db.exists(`uid:${uid}:ip`), false);
+		});
+
+		it('should return an error if master api token _uid points to a nonexistent user', async () => {
+			const { response, body } = await helpers.request('get', '/api/self?_uid=987654', {
+				headers: { Authorization: `Bearer ${masterToken}` },
+			});
+			assert.strictEqual(response.statusCode, 404);
+			assert.notStrictEqual(body.username, 'apiUserTarget');
 		});
 	});
 });
