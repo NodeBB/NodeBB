@@ -21,7 +21,7 @@ const relative_path = nconf.get('relative_path');
 const url = nconf.get('url');
 
 helpers.noScriptErrors = async function (req, res, error, httpStatus) {
-	if (req.body.noscript !== 'true') {
+	if (req.body?.noscript !== 'true') {
 		if (typeof error === 'string') {
 			winston.error(`${new Error(error).stack}`);
 			return res.status(httpStatus).send(error);

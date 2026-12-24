@@ -174,6 +174,12 @@ describe('Notifications', () => {
 		assert.strictEqual(isRead, true);
 	});
 
+	it('should mark all notifications read if the data is an array', async () => {
+		await db.sortedSetAdd(`uid:${uid}:notifications:unread`, Date.now(), notification.nid);
+		await socketNotifications.markAllRead({ uid: uid }, []);
+		assert.strictEqual(await db.isSortedSetMember(`uid:${uid}:notifications:unread`, notification.nid), false);
+	});
+
 	it('should not do anything', async () => {
 		await socketNotifications.markAllRead({ uid: 1000 }, null);
 	});

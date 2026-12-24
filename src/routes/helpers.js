@@ -5,6 +5,9 @@ const winston = require('winston');
 const middleware = require('../middleware');
 const controllerHelpers = require('../controllers/helpers');
 
+// express 4 doesn't catch the errors of async functions, so async middlewares need the same wrapper as controllers
+const tryMiddlewares = middlewares => middlewares.flat(Infinity).map(fn => helpers.tryRoute(fn));
+
 // router, name, middleware(deprecated), middlewares(optional), controller
 helpers.setupPageRoute = function (...args) {
 	const [router, name] = args;
@@ -15,7 +18,7 @@ helpers.setupPageRoute = function (...args) {
 		winston.warn(`[helpers.setupPageRoute(${name})] passing \`middleware\` as the third param is deprecated, it can now be safely removed`);
 	}
 
-	middlewares = [
+	middlewares = tryMiddlewares([
 		middleware.autoLocale,
 		middleware.applyBlacklist,
 		middleware.authenticateRequest,
@@ -25,7 +28,7 @@ helpers.setupPageRoute = function (...args) {
 		middleware.registrationComplete,
 		...middlewares,
 		middleware.pageView,
-	];
+	]);
 
 	router.get(
 		name,
@@ -45,10 +48,10 @@ helpers.setupAdminPageRoute = function (...args) {
 	if (args.length === 5) {
 		winston.warn(`[helpers.setupAdminPageRoute(${name})] passing \`middleware\` as the third param is deprecated, it can now be safely removed`);
 	}
-	const adminMiddlewares = [
+	const adminMiddlewares = tryMiddlewares([
 		middleware.admin.isAdminPage,
 		...middlewares,
-	];
+	]);
 	router.get(name, middleware.autoLocale, middleware.admin.buildHeader, adminMiddlewares, helpers.tryRoute(controller));
 	router.get(`/api${name}`, adminMiddlewares, helpers.tryRoute(controller));
 };
@@ -63,7 +66,7 @@ helpers.setupApiRoute = function (...args) {
 	// pluginHooks must run before registrationComplete: gating plugins
 	// (e.g. two-factor enforcement) have to challenge a password-only
 	// session before core funnels it into the registration interstitial.
-	middlewares = [
+	middlewares = tryMiddlewares([
 		middleware.autoLocale,
 		middleware.applyBlacklist,
 		middleware.authenticateRequest,
@@ -74,7 +77,7 @@ helpers.setupApiRoute = function (...args) {
 		middleware.logApiUsage,
 		...(uploadVerbs.has(verb) ? [upload.any()] : []),
 		...middlewares,
-	];
+	]);
 
 	router[verb](name, middlewares, helpers.tryRoute(controller, (err, res) => {
 		controllerHelpers.formatApiResponse(400, res, err);

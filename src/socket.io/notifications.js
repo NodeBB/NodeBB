@@ -52,7 +52,8 @@ SocketNotifs.markUnread = async function (socket, nid) {
 };
 
 SocketNotifs.markAllRead = async function (socket, data) {
-	const filter = data && data.filter ? data.filter : '';
+	// has to be a string: the filter() of an array would be taken for a callback
+	const filter = data && typeof data.filter === 'string' ? data.filter : '';
 	await notifications.markAllRead(socket.uid, filter);
 	user.notifications.pushCount(socket.uid);
 };

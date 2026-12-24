@@ -132,14 +132,15 @@ middleware.prepareAPI = function prepareAPI(req, res, next) {
 	next();
 };
 
-middleware.logApiUsage = async function logApiUsage(req, res, next) {
-	if (req.headers.hasOwnProperty('authorization')) {
+middleware.logApiUsage = helpers.try(async (req, res, next) => {
+	// only tokens that were accepted, otherwise anyone can fill `tokens:lastSeen`
+	if (req.bearerTokenVerified) {
 		const [, token] = req.headers.authorization.split(' ');
 		await api.utils.tokens.log(token);
 	}
 
 	next();
-};
+});
 
 middleware.routeTouchIcon = function routeTouchIcon(req, res) {
 	const brandTouchIcon = meta.config['brand:touchIcon'];

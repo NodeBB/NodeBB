@@ -48,9 +48,11 @@ User.exists = async function (uids) {
 	const singular = !Array.isArray(uids);
 	uids = singular ? [uids] : uids;
 
+	// this can throw, so it has to be done before the call below is running, otherwise nobody catches its error
+	const remoteKeys = uids.map(uid => `userRemote:${uid}`);
 	const [localExists, remoteExists] = await Promise.all([
 		db.isSortedSetMembers('users:joindate', uids),
-		meta.config.activitypubEnabled ? db.exists(uids.map(uid => `userRemote:${uid}`)) : uids.map(() => false),
+		meta.config.activitypubEnabled ? db.exists(remoteKeys) : uids.map(() => false),
 	]);
 	const results = localExists.map((local, idx) => local || remoteExists[idx]);
 	return singular ? results.pop() : results;

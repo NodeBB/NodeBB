@@ -46,25 +46,23 @@ Auth.getLoginStrategies = function () {
 };
 
 Auth.verifyToken = async function (token, done) {
-	const tokenObj = await api.utils.tokens.get(token);
-	const uid = tokenObj ? tokenObj.uid : undefined;
+	let tokenUser = false;
+	try {
+		// the token can also come from the request body, so it isn't always a string
+		const tokenObj = typeof token === 'string' ? await api.utils.tokens.get(token) : null;
+		const uid = tokenObj ? tokenObj.uid : undefined;
 
-	if (uid !== undefined) {
-		if (parseInt(uid, 10) > 0) {
-			if (!await user.exists(uid)) {
-				return done(false);
+		if (uid !== undefined) {
+			if (parseInt(uid, 10) > 0) {
+				tokenUser = await user.exists(uid) ? { uid: uid } : false;
+			} else {
+				tokenUser = { master: true };
 			}
-			done(null, {
-				uid: uid,
-			});
-		} else {
-			done(null, {
-				master: true,
-			});
 		}
-	} else {
-		done(false);
+	} catch (err) {
+		return done(err);
 	}
+	done(null, tokenUser);
 };
 
 Auth.reloadRoutes = async function (params) {
@@ -167,6 +165,7 @@ Auth.reloadRoutes = async function (params) {
 	});
 
 	const upload = require('../middleware/multer');
+	const { tryRoute } = require('./helpers');
 	const middlewares = [
 		upload.any(),
 		Auth.middleware.applyCSRF,
@@ -174,11 +173,11 @@ Auth.reloadRoutes = async function (params) {
 		Auth.middleware.pluginHooks,
 	];
 
-	router.post('/register', middlewares, controllers.authentication.register);
-	router.post('/register/complete', middlewares, controllers.authentication.registerComplete);
-	router.post('/register/abort', middlewares, controllers.authentication.registerAbort);
-	router.post('/login', Auth.middleware.applyCSRF, Auth.middleware.applyBlacklist, controllers.authentication.login);
-	router.post('/logout', Auth.middleware.applyCSRF, controllers.authentication.logout);
+	router.post('/register', middlewares, tryRoute(controllers.authentication.register));
+	router.post('/register/complete', middlewares, tryRoute(controllers.authentication.registerComplete));
+	router.post('/register/abort', middlewares, tryRoute(controllers.authentication.registerAbort));
+	router.post('/login', Auth.middleware.applyCSRF, Auth.middleware.applyBlacklist, tryRoute(controllers.authentication.login));
+	router.post('/logout', Auth.middleware.applyCSRF, tryRoute(controllers.authentication.logout));
 };
 
 passport.serializeUser((user, done) => {

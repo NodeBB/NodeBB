@@ -380,15 +380,19 @@ Messaging.getTeaser = async (uid, roomId) => {
 };
 
 Messaging.getTeasers = async (uid, roomIds) => {
+	const blockedUids = await user.blocks.list(uid);
 	const mids = await Promise.all(
-		roomIds.map(roomId => Messaging.getLatestUndeletedMessage(uid, roomId))
+		roomIds.map(
+			roomId => Messaging.getLatestUndeletedMessage(uid, roomId, blockedUids)
+		)
 	);
-	const [teasers, blockedUids] = await Promise.all([
-		Messaging.getMessagesFields(mids, ['fromuid', 'content', 'timestamp']),
-		user.blocks.list(uid),
+	const teasers = await Messaging.getMessagesFields(mids, [
+		'fromuid', 'content', 'timestamp',
 	]);
+
 	const uids = _.uniq(
-		teasers.map(t => t && t.fromuid).filter(uid => uid && !blockedUids.includes(String(uid)))
+		teasers.map(t => t && t.fromuid)
+			.filter(uid => uid && !blockedUids.includes(String(uid)))
 	);
 
 	const userMap = _.zipObject(
@@ -413,7 +417,7 @@ Messaging.getTeasers = async (uid, roomIds) => {
 	}));
 };
 
-Messaging.getLatestUndeletedMessage = async (uid, roomId) => {
+Messaging.getLatestUndeletedMessage = async (uid, roomId, blockedUids = []) => {
 	// Walk backwards in batches; one message at a time meant two round trips per
 	// deleted/system message, and this runs once per room in the chat list.
 	const batchSize = 10;
@@ -426,8 +430,10 @@ Messaging.getLatestUndeletedMessage = async (uid, roomId) => {
 		if (!mids.length) {
 			return null;
 		}
-		const states = await Messaging.getMessagesFields(mids, ['deleted', 'system']);
-		const matchIndex = states.findIndex(state => state && !state.deleted && !state.system);
+		const msgData = await Messaging.getMessagesFields(mids, ['deleted', 'system', 'fromuid']);
+		const matchIndex = msgData.findIndex(
+			m => m && !m.deleted && !m.system && !blockedUids.includes(String(m.fromuid))
+		);
 		if (matchIndex !== -1) {
 			return mids[matchIndex];
 		}

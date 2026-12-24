@@ -1322,6 +1322,54 @@ describe('Messaging Library', () => {
 		});
 	});
 
+	describe('.getTeasers() with blocked users', () => {
+		it('should not leak a blocked sender\'s message, falling back to the previous visible message', async () => {
+			const blockerUid = await User.create({ username: utils.generateUUID().slice(0, 10) });
+			const blockeeUid = await User.create({ username: utils.generateUUID().slice(0, 10) });
+			const roomId = await Messaging.newRoom(blockerUid, { uids: [blockeeUid] });
+
+			await Messaging.sendMessage({ uid: blockerUid, roomId, content: 'visible hello' });
+			await Messaging.sendMessage({ uid: blockeeUid, roomId, content: 'BLOCK-BYPASS-SECRET' });
+
+			let [teaser] = await Messaging.getTeasers(blockerUid, [roomId]);
+			assert.strictEqual(teaser.content, 'BLOCK-BYPASS-SECRET');
+
+			await User.blocks.add(blockeeUid, blockerUid);
+			try {
+				[teaser] = await Messaging.getTeasers(blockerUid, [roomId]);
+				assert(teaser);
+				assert.strictEqual(teaser.content, 'visible hello');
+				assert.strictEqual(parseInt(teaser.fromuid, 10), blockerUid);
+
+				const single = await Messaging.getTeaser(blockerUid, roomId);
+				assert.strictEqual(single.content, 'visible hello');
+
+				const { rooms } = await api.chats.list({ uid: blockerUid }, { start: 0, stop: 9, uid: blockerUid });
+				const room = rooms.find(r => parseInt(r.roomId, 10) === parseInt(roomId, 10));
+				assert(room);
+				assert.strictEqual(room.teaser.content, 'visible hello');
+			} finally {
+				await User.blocks.remove(blockeeUid, blockerUid);
+			}
+		});
+
+		it('should return no teaser when the only messages are from a blocked user', async () => {
+			const blockerUid = await User.create({ username: utils.generateUUID().slice(0, 10) });
+			const blockeeUid = await User.create({ username: utils.generateUUID().slice(0, 10) });
+			const roomId = await Messaging.newRoom(blockerUid, { uids: [blockeeUid] });
+
+			await Messaging.sendMessage({ uid: blockeeUid, roomId, content: 'BLOCK-BYPASS-SECRET' });
+
+			await User.blocks.add(blockeeUid, blockerUid);
+			try {
+				const [teaser] = await Messaging.getTeasers(blockerUid, [roomId]);
+				assert.strictEqual(teaser, null);
+			} finally {
+				await User.blocks.remove(blockeeUid, blockerUid);
+			}
+		});
+	});
+
 	describe('.markRead()', () => {
 		const plugins = require('../src/plugins');
 		let markReadRoomId;

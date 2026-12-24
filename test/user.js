@@ -212,6 +212,18 @@ describe('User', () => {
 		});
 	});
 
+	describe('.exists()', () => {
+		it('should not leave an unhandled rejection if an id is an object', async () => {
+			let unhandled = 0;
+			const count = () => { unhandled += 1; };
+			process.on('unhandledRejection', count);
+			await assert.rejects(User.exists([{ toString: 1 }]), TypeError);
+			await setTimeout(50);
+			process.off('unhandledRejection', count);
+			assert.strictEqual(unhandled, 0);
+		});
+	});
+
 	describe('.isModerator()', () => {
 		it('should return false', async () => {
 			const isModerator = await User.isModerator(testUid, testCid);
@@ -3021,7 +3033,6 @@ describe('User', () => {
 			});
 
 			const { body: body1 } = await request.get(`${nconf.get('url')}/api/recent`);
-			console.log(body1.topics[0].user);
 			assert.strictEqual(body1.topics[0].user.fullname, '');
 
 			const { body: body2 } = await request.get(`${nconf.get('url')}/api/topic/${body1.topics[0].slug}`);
