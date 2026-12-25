@@ -3,6 +3,7 @@
 const assert = require('assert');
 const path = require('path');
 const nconf = require('nconf');
+const cproc = require('child_process');
 
 const fs = require('fs');
 
@@ -299,6 +300,70 @@ describe('Plugins', () => {
 
 				done();
 			});
+		});
+	});
+
+	describe('overlapping package manager commands', () => {
+		const { execFile } = cproc;
+		let events;
+		let failing;
+
+		beforeEach(() => {
+			events = [];
+			failing = '';
+			cproc.execFile = (file, args, callback) => {
+				const pkg = args[1].replace(/@[^@]*$/, '');
+				events.push(`start ${pkg}`);
+				setTimeout(() => {
+					events.push(`end ${pkg}`);
+					callback(pkg === failing ? new Error('install failed') : null, '');
+				}, 50);
+			};
+		});
+
+		afterEach(() => {
+			cproc.execFile = execFile;
+		});
+
+		it('should run upgrades one at a time, in order', async () => {
+			await Promise.all([
+				plugins.upgrade('nodebb-plugin-first', '1.0.0'),
+				plugins.upgrade('nodebb-plugin-second', '1.0.0'),
+				plugins.upgrade('nodebb-plugin-third', '1.0.0'),
+			]);
+
+			assert.deepStrictEqual(events, [
+				'start nodebb-plugin-first', 'end nodebb-plugin-first',
+				'start nodebb-plugin-second', 'end nodebb-plugin-second',
+				'start nodebb-plugin-third', 'end nodebb-plugin-third',
+			]);
+		});
+
+		it('should not run an upgrade during an install', async () => {
+			await Promise.all([
+				plugins.toggleInstall('nodebb-plugin-imgur', '1.0.16', 'install'),
+				plugins.upgrade('nodebb-plugin-second', '1.0.0'),
+			]);
+
+			assert.strictEqual(events.length, 4);
+			assert.strictEqual(events[1], events[0].replace('start', 'end'));
+			assert.strictEqual(events[3], events[2].replace('start', 'end'));
+		});
+
+		it('should run the next command after one fails', async () => {
+			failing = 'nodebb-plugin-first';
+			const [first, second] = await Promise.allSettled([
+				plugins.upgrade('nodebb-plugin-first', '1.0.0'),
+				plugins.upgrade('nodebb-plugin-second', '1.0.0'),
+			]);
+
+			assert.strictEqual(first.status, 'rejected');
+			assert.strictEqual(first.reason.message, 'install failed');
+			assert.strictEqual(second.status, 'fulfilled');
+			assert.deepStrictEqual(events, [
+				'start nodebb-plugin-first', 'end nodebb-plugin-first',
+				'start nodebb-plugin-second', 'end nodebb-plugin-second',
+			]);
 		});
 	});
 
