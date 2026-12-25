@@ -5,6 +5,7 @@ const path = require('path');
 const nconf = require('nconf');
 
 const fs = require('fs');
+const cproc = require('child_process');
 
 const db = require('./mocks/databasemock');
 const plugins = require('../src/plugins');
@@ -299,6 +300,60 @@ describe('Plugins', () => {
 
 				done();
 			});
+		});
+	});
+
+	describe('package manager commands', () => {
+		const { execFile } = cproc;
+		let events;
+		let failOn;
+
+		before(function () {
+			if (process.platform === 'win32') {
+				this.skip();
+			}
+		});
+
+		beforeEach(() => {
+			events = [];
+			failOn = '';
+			// stands in for the package manager so that nothing is really installed
+			cproc.execFile = (file, args, callback) => {
+				const pkg = args[1];
+				events.push(`start ${pkg}`);
+				setTimeout(() => {
+					events.push(`end ${pkg}`);
+					callback(pkg === failOn ? new Error('install failed') : null, '');
+				}, 20);
+			};
+		});
+
+		afterEach(() => {
+			cproc.execFile = execFile;
+		});
+
+		it('should run one at a time when plugins are upgraded together', async () => {
+			await Promise.all([
+				plugins.upgrade('nodebb-plugin-one', '1.0.0'),
+				plugins.upgrade('nodebb-plugin-two', '2.0.0'),
+			]);
+			assert.deepStrictEqual(events, [
+				'start nodebb-plugin-one@1.0.0',
+				'end nodebb-plugin-one@1.0.0',
+				'start nodebb-plugin-two@2.0.0',
+				'end nodebb-plugin-two@2.0.0',
+			]);
+		});
+
+		it('should run the next command after one fails', async () => {
+			failOn = 'nodebb-plugin-one@1.0.0';
+			const [first, second] = await Promise.allSettled([
+				plugins.upgrade('nodebb-plugin-one', '1.0.0'),
+				plugins.upgrade('nodebb-plugin-two', '2.0.0'),
+			]);
+			assert.strictEqual(first.status, 'rejected');
+			assert.strictEqual(second.status, 'fulfilled');
+			assert.strictEqual(events.length, 4);
 		});
 	});
 
