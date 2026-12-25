@@ -42,7 +42,7 @@
     "copy-code": "复制代码",
     "copy-ip": "复制IP",
     "ban-ip": "封禁 IP",
-    "ban-ip-confirm": "Add %1 to the IP blacklist? All future requests from this address will be blocked.",
+    "ban-ip-confirm": "将 %1 添加到 IP 黑名单？此后来自该地址的所有请求都将被拦截。",
     "view-history": "编辑历史",
     "wrote-ago": "编写于<a href=\"%1\" class=\"timeago text-muted\" title=\"%2\"></a>",
     "wrote-on": "发表于 <a href=\"%1\" class=\"timeago text-muted\" title=\"%2\"></a>",

@@ -41,7 +41,7 @@
     "chat.no-pinned-messages": "这里没有已置顶消息",
     "chat.pin-message": "置顶消息",
     "chat.unpin-message": "取消置顶消息",
-    "chat.pin-message-warning": "Pinned messages are visible to members who join this room after the message was pinned.",
+    "chat.pin-message-warning": "在消息被置顶之后加入本聊天室的成员，也能看到这些置顶消息。",
     "chat.public-rooms": "公开房间（%1）",
     "chat.private-rooms": "私有房间（%1）",
     "chat.create-room": "创建聊天室",
