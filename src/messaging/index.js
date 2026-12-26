@@ -43,14 +43,13 @@ Messaging.getMessages = async (params) => {
 	if (!ok) {
 		return;
 	}
-	const [mids, messageCount] = await Promise.all([
+	const [mids, count] = await Promise.all([
 		getMessageIds(roomId, uid, start, stop),
-		db.getObjectField(`chat:room:${roomId}`, 'messageCount'),
+		Messaging.getMessageCount(roomId),
 	]);
 	if (!mids.length) {
 		return [];
 	}
-	const count = parseInt(messageCount, 10) || 0;
 	const indices = {};
 	mids.forEach((mid, index) => {
 		indices[mid] = count - start - index - 1;
@@ -64,6 +63,39 @@ Messaging.getMessages = async (params) => {
 
 	return messageData;
 };
+
+// counts the messages in the room instead of relying on the `messageCount` field,
+// message indices have to match the ranks in `chat:room:<roomId>:mids`
+Messaging.getMessageCount = async roomId => await db.sortedSetCard(`chat:room:${roomId}:mids`);
+
+// number of messages `uid` can page through in the room, see getMessageIds
+Messaging.getVisibleMessageCount = async (roomId, uid) => {
+	const [isPublic, userjoinTimestamp] = await Promise.all([
+		db.getObjectField(`chat:room:${roomId}`, 'public'),
+		db.sortedSetScore(`chat:room:${roomId}:uids`, uid),
+	]);
+	if (parseInt(isPublic, 10) === 1 || !userjoinTimestamp) {
+		return await Messaging.getMessageCount(roomId);
+	}
+	const [visibleCount, preJoinPinned] = await Promise.all([
+		db.sortedSetCount(`chat:room:${roomId}:mids`, userjoinTimestamp, '+inf'),
+		getPreJoinPinnedMids(roomId, userjoinTimestamp),
+	]);
+	return visibleCount + preJoinPinned.length;
+};
+
+async function getPreJoinPinnedMids(roomId, userjoinTimestamp) {
+	const pinnedMids = await db.getSortedSetRevRange(`chat:room:${roomId}:mids:pinned`, 0, -1);
+	if (!pinnedMids.length) {
+		return [];
+	}
+	const pinnedScores = await db.sortedSetScores(`chat:room:${roomId}:mids`, pinnedMids);
+	return pinnedMids
+		.map((mid, idx) => ({ mid, score: pinnedScores[idx] }))
+		.filter(({ score }) => score !== null && score !== undefined && score < userjoinTimestamp)
+		.sort((a, b) => b.score - a.score)
+		.map(({ mid }) => mid);
+}
 
 async function getMessageIds(roomId, uid, start, stop) {
 	const isPublic = await db.getObjectField(`chat:room:${roomId}`, 'public');
@@ -83,16 +115,7 @@ async function getMessageIds(roomId, uid, start, stop) {
 	}
 
 	// Pinned messages are the exception to the join-timestamp boundary
-	const pinnedMids = await db.getSortedSetRevRange(`chat:room:${roomId}:mids:pinned`, 0, -1);
-	if (!pinnedMids.length) {
-		return mids;
-	}
-	const pinnedScores = await db.sortedSetScores(`chat:room:${roomId}:mids`, pinnedMids);
-	const preJoinPinned = pinnedMids
-		.map((mid, idx) => ({ mid, score: pinnedScores[idx] }))
-		.filter(({ score }) => score !== null && score !== undefined && score < userjoinTimestamp)
-		.sort((a, b) => b.score - a.score)
-		.map(({ mid }) => mid);
+	const preJoinPinned = await getPreJoinPinnedMids(roomId, userjoinTimestamp);
 	if (!preJoinPinned.length) {
 		return mids;
 	}

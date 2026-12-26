@@ -43,6 +43,10 @@ get:
                   scrollToIndex:
                     type: number
                     nullable: true
+                  scrollToMid:
+                    type: string
+                    nullable: true
+                    description: Message ID of the message at `scrollToIndex`
                   icon:
                     type: string
                   groups:

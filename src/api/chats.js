@@ -362,7 +362,7 @@ chatsAPI.listMessages = async (caller, { uid = caller.uid, roomId, start = 0, di
 	const count = 50;
 	let stop = start + count - 1;
 	if (direction === 1 || direction === -1) {
-		const msgCount = await db.getObjectField(`chat:room:${roomId}`, 'messageCount');
+		const msgCount = await messaging.getMessageCount(roomId);
 		start = msgCount - start;
 		if (direction === 1) {
 			start -= count + 1;

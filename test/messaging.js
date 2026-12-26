@@ -1241,6 +1241,86 @@ describe('Messaging Library', () => {
 		});
 	});
 
+	describe('direct message links', () => {
+		let ownerUid;
+		let memberUid;
+		let linkRoomId;
+		let now;
+		let jar;
+		let memberJar;
+
+		const addMessage = async (content, timestamp) => {
+			const { mid } = await Messaging.addMessage({ uid: ownerUid, roomId: linkRoomId, content, timestamp });
+			return String(mid);
+		};
+
+		const followLink = async (mid, jar) => {
+			const { body: path } = await request.get(`${nconf.get('url')}/api/message/${mid}`, { jar });
+			const { response, body } = await request.get(`${nconf.get('url')}/api${path}`, { jar });
+			assert.strictEqual(response.statusCode, 200);
+			return body;
+		};
+
+		before(async () => {
+			ownerUid = await User.create({ username: 'linkowner', password: 'barbar' });
+			memberUid = await User.create({ username: 'linkmember', password: 'barbar' });
+			({ jar } = await helpers.loginUser('linkowner', 'barbar'));
+			({ jar: memberJar } = await helpers.loginUser('linkmember', 'barbar'));
+		});
+
+		beforeEach(async () => {
+			linkRoomId = await Messaging.newRoom(ownerUid, { uids: [] });
+			now = Date.now();
+		});
+
+		it('should point to the linked message even if messageCount is out of sync', async () => {
+			const mids = [];
+			for (let i = 0; i < 5; i++) {
+				// eslint-disable-next-line no-await-in-loop
+				mids.push(await addMessage(`message ${i}`, now + i));
+			}
+			await db.incrObjectField(`chat:room:${linkRoomId}`, 'messageCount');
+
+			const body = await followLink(mids[2], jar);
+			assert.strictEqual(String(body.scrollToMid), mids[2]);
+			const target = body.messages.find(msg => String(msg.messageId) === mids[2]);
+			assert.strictEqual(target.index, body.scrollToIndex - 1);
+		});
+
+		it('should not repeat or skip messages when paging if messageCount is out of sync', async () => {
+			const mids = [];
+			for (let i = 0; i < 60; i++) {
+				// eslint-disable-next-line no-await-in-loop
+				mids.push(await addMessage(`message ${i}`, now + i));
+			}
+			await db.incrObjectFieldBy(`chat:room:${linkRoomId}`, 'messageCount', 3);
+
+			const latest = await Messaging.getMessages({ callerUid: ownerUid, uid: ownerUid, roomId: linkRoomId });
+			const { messages: older } = await api.chats.listMessages({ uid: ownerUid }, {
+				uid: ownerUid, roomId: linkRoomId, start: latest[0].index, direction: -1,
+			});
+			const loaded = [...older, ...latest].map(msg => String(msg.messageId));
+			assert.deepStrictEqual(loaded.filter(mid => mids.includes(mid)), mids);
+		});
+
+		it('should load a pinned message sent before the user joined', async () => {
+			const mids = [];
+			for (let i = 0; i < 60; i++) {
+				// eslint-disable-next-line no-await-in-loop
+				mids.push(await addMessage(`message ${i}`, now - 1000 + i));
+			}
+			await Messaging.pinMessage(mids[1], linkRoomId);
+			await Messaging.addUsersToRoom(ownerUid, [memberUid], linkRoomId);
+			await addMessage('after join', Date.now() + 1000);
+
+			const body = await followLink(mids[1], memberJar);
+			assert.strictEqual(String(body.scrollToMid), mids[1]);
+			const loaded = body.messages.map(msg => String(msg.messageId));
+			assert(loaded.includes(mids[1]));
+			assert(!loaded.includes(mids[2]));
+		});
+	});
+
 	describe('public room groups', () => {
 		it('should remove members who lose access when the room\'s groups change', async () => {
 			const memberUid = await User.create({ username: utils.generateUUID().slice(0, 10) });
