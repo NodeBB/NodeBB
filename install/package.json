@@ -37,7 +37,7 @@
         "@fontsource/inter": "5.3.2",
         "@fontsource/poppins": "5.3.1",
         "@fortawesome/fontawesome-free": "7.3.1",
-        "@isaacs/ttlcache": "2.1.5",
+        "@isaacs/ttlcache": "3.0.2",
         "@json2csv/node": "7.0.8",
         "@misskey-dev/node-http-message-signatures": "^1.0.0",
         "@nodebb/spider-detector": "2.0.3",
