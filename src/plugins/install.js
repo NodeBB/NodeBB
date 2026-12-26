@@ -119,6 +119,13 @@ module.exports = function (Plugins) {
 
 	const runPackageManagerCommandAsync = util.promisify(runPackageManagerCommand);
 
+	let packageManagerQueue = Promise.resolve();
+	function queuePackageManagerCommand(...args) {
+		const result = packageManagerQueue.then(() => runPackageManagerCommandAsync(...args));
+		packageManagerQueue = result.catch(() => {});
+		return result;
+	}
+
 	async function toggleInstall(id, version, type) {
 		const [installed, active] = await Promise.all([
 			Plugins.isInstalled(id),
@@ -132,7 +139,7 @@ module.exports = function (Plugins) {
 			await Plugins.toggleActive(id);
 		}
 
-		await runPackageManagerCommandAsync(type, id, version || 'latest');
+		await queuePackageManagerCommand(type, id, version || 'latest');
 		const pluginData = await Plugins.get(id);
 		Plugins.hooks.fire(`action:plugin.${type}`, { id, version });
 		return pluginData;
@@ -192,7 +199,7 @@ module.exports = function (Plugins) {
 	};
 
 	async function upgrade(id, version) {
-		await runPackageManagerCommandAsync('install', id, version || 'latest');
+		await queuePackageManagerCommand('install', id, version || 'latest');
 		const isActive = await Plugins.isActive(id);
 		meta.reloadRequired = isActive;
 		return isActive;
