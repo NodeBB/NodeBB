@@ -3,6 +3,7 @@
 
 const async = require('async');
 const assert = require('assert');
+const nconf = require('nconf');
 const db = require('../mocks/databasemock');
 
 describe('Hash methods', () => {
@@ -692,6 +693,54 @@ describe('Hash methods', () => {
 			assert.equal(d[0].age, 105);
 			assert.equal(d[0].newField, 10);
 			assert.equal(d[1].newField, -5);
+		});
+	});
+
+	describe('reserved field names', () => {
+		beforeEach(function () {
+			if (nconf.get('database') !== 'mongo') {
+				this.skip();
+			}
+		});
+
+		it('should not let a _key field overwrite the record key', async () => {
+			await db.sortedSetAdd('reservedFieldsSet', [1], ['existing']);
+			await db.setObject('reservedFields1', { _key: 'reservedFieldsSet', value: '10', score: 1, foo: 'bar' });
+
+			const data = await db.getObject('reservedFields1');
+			assert.strictEqual(data.foo, 'bar');
+
+			const members = await db.getSortedSetMembers('reservedFieldsSet');
+			assert.deepStrictEqual(members, ['existing']);
+		});
+
+		it('should not let bulk writes smuggle _key fields', async () => {
+			await db.sortedSetAdd('reservedFieldsBulkSet', [1], ['existing']);
+			await db.setObjectBulk([
+				['reservedFields2', { _key: 'reservedFieldsBulkSet', value: '11', score: 1, foo: 'baz' }],
+			]);
+
+			const data = await db.getObject('reservedFields2');
+			assert.strictEqual(data.foo, 'baz');
+
+			const members = await db.getSortedSetMembers('reservedFieldsBulkSet');
+			assert.deepStrictEqual(members, ['existing']);
+		});
+
+		it('should not let setObjectField smuggle a _key field', async () => {
+			await db.setObjectField('reservedFields3', '_key', 'reservedFieldsSet');
+			const data = await db.getObject('reservedFields3');
+			assert.strictEqual(data, null);
+		});
+
+		it('should not let an _id field overwrite the document id', async () => {
+			await db.setObject('reservedFields4', { _id: 'custom-id', foo: 'bar' });
+
+			const doc = await db.client.collection('objects').findOne({ _key: 'reservedFields4' });
+			assert.notStrictEqual(String(doc._id), 'custom-id');
+
+			const data = await db.getObject('reservedFields4');
+			assert.strictEqual(data.foo, 'bar');
 		});
 	});
 });

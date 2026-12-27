@@ -7,7 +7,9 @@ module.exports = function (module) {
 
 	module.objectCache = cache;
 
-	module.setObject = async function (key, data) {
+	const MAX_E11000_RETRIES = 10;
+
+	module.setObject = async function (key, data, retries = 0) {
 		const isArray = Array.isArray(key);
 		if (!key || !data || (isArray && !key.length)) {
 			return;
@@ -26,9 +28,9 @@ module.exports = function (module) {
 				await module.client.collection('objects').updateOne({ _key: key }, { $set: writeData }, { upsert: true });
 			}
 		} catch (err) {
-			if (err && err.message.includes('E11000 duplicate key error')) {
+			if (err && err.message.includes('E11000 duplicate key error') && retries < MAX_E11000_RETRIES) {
 				console.log(new Error('e11000').stack, key, data);
-				return await module.setObject(key, data);
+				return await module.setObject(key, data, retries + 1);
 			}
 			throw err;
 		}
@@ -46,6 +48,7 @@ module.exports = function (module) {
 			// conver old format to new format for backwards compatibility
 			data = args[0].map((key, i) => [key, args[1][i]]);
 		}
+		const retries = typeof args[1] === 'number' ? args[1] : 0;
 
 		try {
 			let bulk;
@@ -62,9 +65,9 @@ module.exports = function (module) {
 				await bulk.execute();
 			}
 		} catch (err) {
-			if (err && err.message.includes('E11000 duplicate key error')) {
+			if (err && err.message.includes('E11000 duplicate key error') && retries < MAX_E11000_RETRIES) {
 				console.log(new Error('e11000').stack, data);
-				return await module.setObjectBulk(data);
+				return await module.setObjectBulk(data, retries + 1);
 			}
 			throw err;
 		}
