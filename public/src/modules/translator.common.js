@@ -142,68 +142,43 @@ module.exports = function (utils, load, warn) {
 		]
 	*/
 	const TOKEN_VALIDATOR = /^\[\[[^[\]\s,]+:[^[\]\s,]+/;
+	// returns the index right after the matching ']]' for every closed '[[', in a single pass
+	function matchBrackets(str) {
+		const ends = new Map();
+		const open = [];
+		for (const { 0: bracket, index } of str.matchAll(/\[\[|\]\]/g)) {
+			if (bracket === '[[') {
+				open.push(index);
+			} else if (open.length) {
+				ends.set(open.pop(), index + 2);
+			}
+		}
+		return ends;
+	}
+
 	function parseTranslationString(str) {
 		const results = [];
-		let cursor = 0;
 		let lastCut = 0;
 		const len = str.length;
+		let nextOpen = str.indexOf('[[');
+		const ends = nextOpen === -1 ? null : matchBrackets(str);
 
-		while (cursor < len) {
-			// jump directly to the next opening bracket
-			const nextOpen = str.indexOf('[[', cursor);
-			if (nextOpen === -1) break; // No more tokens, exit loop
-
-			let depth = 1;
-			let i = nextOpen + 2;
-			let foundClose = false;
-
-			while (i < len) {
-				// jump from bracket to bracket instead of char to char
-				const closeIdx = str.indexOf(']]', i);
-				if (closeIdx === -1) {
-					break; // Missing a closing bracket entirely
+		while (nextOpen !== -1) {
+			const end = ends.get(nextOpen);
+			// Validate the token format, unclosed or invalid tokens are left as normal text
+			if (end !== undefined && TOKEN_VALIDATOR.test(str.slice(nextOpen, end))) {
+				// Push leading normal text if it exists
+				if (nextOpen > lastCut) {
+					results.push({ text: str.slice(lastCut, nextOpen), tx: false });
 				}
-				const openIdx = str.indexOf('[[', i);
-
-				// If we found another '[[', and it's BEFORE the next ']]', we are nesting
-				if (openIdx !== -1 && openIdx < closeIdx) {
-					depth++;
-					i = openIdx + 2;
-				} else {
-					// Otherwise, we are closing a bracket
-					depth--;
-					i = closeIdx + 2;
-
-					// If depth hits 0, we found the end of the outer token!
-					if (depth === 0) {
-						foundClose = true;
-						break;
-					}
-				}
+				// Push the valid token
+				results.push({ text: str.slice(nextOpen, end), tx: true });
+				lastCut = end;
+				nextOpen = str.indexOf('[[', end);
+			} else {
+				// move past the broken '[[' and try the next one
+				nextOpen = str.indexOf('[[', nextOpen + 2);
 			}
-
-			if (foundClose) {
-				const token = str.slice(nextOpen, i);
-				// Validate the token format
-				if (TOKEN_VALIDATOR.test(token)) {
-					// Push leading normal text if it exists
-					if (nextOpen > lastCut) {
-						results.push({ text: str.slice(lastCut, nextOpen), tx: false });
-					}
-					// Push the valid token
-					results.push({ text: token, tx: true });
-					// Advance our cuts and cursors past this token
-					lastCut = i;
-					cursor = i;
-					continue;
-				}
-			}
-
-			// --- BACKTRACKING ---
-			// If we get here, the token was unclosed OR invalid.
-			// We simply move the cursor past the broken '[[' and let the outer loop try again.
-			// The broken brackets will eventually just get sliced as normal text.
-			cursor = nextOpen + 2;
 		}
 
 		// Catch any remaining text at the end of the string
