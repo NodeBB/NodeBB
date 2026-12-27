@@ -3101,18 +3101,18 @@ describe('Post queue crosspost bypass', () => {
 		assert.strictEqual((await db.getSortedSetRange('post:queue', 0, -1)).length, 0);
 	});
 
-	it('should still run content validation on the queued path', async () => {
-		const result = await helpers.request('post', '/api/v3/topics', {
-			body: { title: 'Valid title here', cid, content: 'x', crosspostCid: 5 },
-			jar: guestJar,
-		});
-		assert.strictEqual(result.response.statusCode, 400);
-		assert.strictEqual((await db.getSortedSetRange('post:queue', 0, -1)).length, 0);
-	});
-
 	describe('with topics:create granted to guests', () => {
 		beforeEach(() => privileges.categories.give(['groups:topics:create'], cid, 'guests'));
 		afterEach(() => privileges.categories.rescind(['groups:topics:create'], cid, 'guests'));
+
+		it('should still run content validation on the queued path', async () => {
+			const result = await helpers.request('post', '/api/v3/topics', {
+				body: { title: 'Valid title here', cid, content: 'x', crosspostCid: 5 },
+				jar: guestJar,
+			});
+			assert.strictEqual(result.response.statusCode, 400);
+			assert.strictEqual((await db.getSortedSetRange('post:queue', 0, -1)).length, 0);
+		});
 
 		it('should queue a guest topic as a topic and strip crosspostCid', async () => {
 			const result = await helpers.request('post', '/api/v3/topics', {

@@ -108,9 +108,16 @@ module.exports = function (Topics) {
 			),
 			privileges.users.isAdministrator(uid),
 		]);
-
-
 		data.tags = data.tags || [];
+
+		if (!categoryExists) {
+			throw new Error('[[error:no-category]]');
+		}
+
+		if (!canCreate || (!canTag && Array.isArray(data.tags) && data.tags.length)) {
+			throw new Error('[[error:no-privileges]]');
+		}
+
 		data.content = String(data.content || '').trimEnd();
 
 		if (data.title) {
@@ -134,13 +141,7 @@ module.exports = function (Topics) {
 			}
 		}
 
-		if (!categoryExists) {
-			throw new Error('[[error:no-category]]');
-		}
 
-		if (!canCreate || (!canTag && data.tags.length)) {
-			throw new Error('[[error:no-privileges]]');
-		}
 
 		await guestHandleValid(data);
 		if (!data.fromQueue) {
