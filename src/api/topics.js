@@ -55,6 +55,7 @@ topicsAPI.create = async function (caller, data) {
 	delete payload.pid;
 	delete payload.generatedTitle;
 	delete payload._activitypub;
+	delete payload.titleEmoji;
 	delete payload.crosspostCid;
 	payload.tags = payload.tags || [];
 	apiHelpers.setDefaultPostData(caller, payload);

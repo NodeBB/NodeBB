@@ -92,7 +92,11 @@ function modifyTopic(topic, fields) {
 	}
 
 	if (hasField('titleEmoji')) {
-		topic.titleEmoji = topic.titleEmoji ? JSON.parse(String(topic.titleEmoji)) : [];
+		try {
+			topic.titleEmoji = topic.titleEmoji ? JSON.parse(String(topic.titleEmoji)) : [];
+		} catch (e) {
+			topic.titleEmoji = [];
+		}
 	}
 
 	if (hasField('timestamp')) {
