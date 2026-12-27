@@ -109,7 +109,7 @@ async function canGet(hook, callerUid, uid) {
 	const data = await plugins.hooks.fire(hook, {
 		callerUid: callerUid,
 		uid: uid,
-		canGet: parseInt(callerUid, 10) === parseInt(uid, 10),
+		canGet: String(callerUid) === String(uid),
 	});
 
 	return data ? data.canGet : false;
