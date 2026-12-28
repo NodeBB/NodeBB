@@ -179,7 +179,7 @@ groupsAPI.join = async function (caller, data) {
 		throw new Error('[[error:invalid-uid]]');
 	}
 
-	const isSelf = parseInt(caller.uid, 10) === parseInt(data.uid, 10);
+	const isSelf = String(caller.uid) === String(data.uid);
 	if (!meta.config.allowPrivateGroups && isSelf) {
 		// all groups are public!
 		await groups.join(groupName, data.uid);
@@ -406,7 +406,7 @@ groupsAPI.acceptInvite = async (caller, { slug, uid }) => {
 
 	// Can only be called by the invited user
 	const invited = await groups.isInvited(uid, groupName);
-	if (caller.uid !== parseInt(uid, 10)) {
+	if (String(caller.uid) !== String(uid)) {
 		throw new Error('[[error:not-allowed]]');
 	}
 	if (!invited) {
@@ -424,7 +424,7 @@ groupsAPI.rejectInvite = async (caller, { slug, uid }) => {
 	const owner = await isOwner(caller, groupName, false);
 	const invited = await groups.isInvited(uid, groupName);
 
-	if (!owner && caller.uid !== parseInt(uid, 10)) {
+	if (!owner && String(caller.uid) !== String(uid)) {
 		throw new Error('[[error:not-allowed]]');
 	}
 	if (!invited) {

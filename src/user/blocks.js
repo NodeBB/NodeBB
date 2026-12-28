@@ -41,7 +41,7 @@ module.exports = function (User) {
 		if (isBlockeeAdminOrMod && type === 'block') {
 			throw new Error('[[error:cannot-block-privileged]]');
 		}
-		if (parseInt(callerUid, 10) !== parseInt(blockerUid, 10) && !isCallerAdminOrMod) {
+		if (String(callerUid) !== String(blockerUid) && !isCallerAdminOrMod) {
 			throw new Error('[[error:no-privileges]]');
 		}
 	};

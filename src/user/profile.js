@@ -334,7 +334,7 @@ module.exports = function (User) {
 	}
 
 	User.checkMinReputation = async function (callerUid, uid, setting) {
-		const isSelf = parseInt(callerUid, 10) === parseInt(uid, 10);
+		const isSelf = String(callerUid) === String(uid);
 		if (!isSelf || meta.config['reputation:disabled']) {
 			return;
 		}

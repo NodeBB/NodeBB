@@ -1059,6 +1059,22 @@ describe('User', () => {
 			assert.strictEqual(fs.existsSync(coverPath), false);
 		});
 
+		it('should not allow path traversal via uid when updating/removing cover image', async () => {
+			const badUid = `${uid}/../../files/zz2`;
+			await assert.rejects(
+				socketUser.updateCover({ uid: uid }, { uid: badUid, imageData: goodImage }),
+				{ message: '[[error:no-privileges]]' }
+			);
+			await assert.rejects(
+				socketUser.removeCover({ uid: uid }, { uid: badUid }),
+				{ message: '[[error:no-privileges]]' }
+			);
+			await assert.rejects(
+				User.updateCoverPicture({ uid: badUid, imageData: goodImage }),
+				{ message: '[[error:invalid-uid]]' }
+			);
+		});
+
 		it('should set user status', (done) => {
 			socketUser.setStatus({ uid: uid }, 'away', (err, data) => {
 				assert.ifError(err);
