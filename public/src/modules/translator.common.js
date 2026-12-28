@@ -396,12 +396,14 @@ module.exports = function (utils, load, warn) {
 				language = Translator.getLanguage();
 			}
 
-			Translator.cache[language] = Translator.cache[language] || new Translator(language);
+			if (!Translator.cache.has(language)) {
+				Translator.cache.set(language, new Translator(language));
+			}
 
-			return Translator.cache[language];
+			return Translator.cache.get(language);
 		};
 
-		Translator.cache = {};
+		Translator.cache = new Map();
 
 		/**
 		 * Regional translation fallbacks, `pt-BR` is more thoroughly maintained than `pt-PT`
@@ -419,8 +421,7 @@ module.exports = function (utils, load, warn) {
 		Translator.registerModule = function registerModule(namespace, factory) {
 			Translator.moduleFactories[namespace] = factory;
 
-			Object.keys(Translator.cache).forEach(function (key) {
-				const translator = Translator.cache[key];
+			Translator.cache.forEach(function (translator) {
 				translator.modules[namespace] = factory(translator.lang);
 			});
 		};
@@ -554,18 +555,15 @@ module.exports = function (utils, load, warn) {
 		resolveKey: resolveKey,
 
 		flush: function () {
-			Object.keys(Translator.cache).forEach(function (code) {
-				Translator.cache[code].translations = {};
+			Translator.cache.forEach(function (translator) {
+				translator.translations = {};
 			});
 		},
 
 		flushNamespace: function (namespace) {
-			Object.keys(Translator.cache).forEach(function (code) {
-				if (Translator.cache[code] &&
-					Translator.cache[code].translations &&
-					Translator.cache[code].translations[namespace]
-				) {
-					Translator.cache[code].translations[namespace] = null;
+			Translator.cache.forEach(function (translator) {
+				if (translator.translations && translator.translations[namespace]) {
+					translator.translations[namespace] = null;
 				}
 			});
 		},

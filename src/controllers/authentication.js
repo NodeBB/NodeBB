@@ -17,6 +17,7 @@ const slugify = require('../slugify');
 const helpers = require('./helpers');
 const privileges = require('../privileges');
 const sockets = require('../socket.io');
+const languages = require('../languages');
 
 const authenticationController = module.exports;
 
@@ -119,7 +120,9 @@ authenticationController.register = async function (req, res) {
 		const data = await registerAndLoginUser(req, res, userData);
 		if (data) {
 			if (data.uid && req.body?.userLang) {
-				await user.setSetting(data.uid, 'userLang', req.body.userLang);
+				if (await languages.isValidLang(req.body.userLang)) {
+					await user.setSetting(data.uid, 'userLang', req.body.userLang);
+				}
 			}
 			res.json(data);
 		}
