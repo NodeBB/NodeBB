@@ -394,6 +394,10 @@ groupsAPI.issueInvite = async (caller, { slug, uid }) => {
 	await isOwner(caller, groupName);
 	await adminGroupCheck(caller, groupName);
 
+	if (!await user.exists(uid)) {
+		throw new Error('[[error:invalid-uid]]');
+	}
+
 	await groups.invite(groupName, uid);
 	await logGroupEvent(caller, 'group-invite', {
 		groupName,

@@ -1280,6 +1280,16 @@ describe('Groups', () => {
 			assert(isInvited);
 		});
 
+		it('should not issue an invite for a malformed uid', async () => {
+			const uid = await User.create({ username: 'invite-malformed' });
+			const fake = `${uid}:cid:0:privileges:admin`;
+			await assert.rejects(
+				apiGroups.issueInvite({ uid: adminUid }, { slug: 'privatecanjoin', uid: fake }),
+				{ message: '[[error:invalid-uid]]' }
+			);
+			assert.strictEqual(await Groups.isInvited(fake, 'PrivateCanJoin'), false);
+		});
+
 		it('should rescind invite', async () => {
 			const uid = await User.create({ username: 'invite3' });
 			await apiGroups.issueInvite({ uid: adminUid }, { slug: 'privatecanjoin', uid });

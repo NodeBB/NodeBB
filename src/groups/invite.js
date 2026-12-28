@@ -9,6 +9,8 @@ const plugins = require('../plugins');
 const notifications = require('../notifications');
 const tx = require('../translator');
 
+const isValidUid = uid => /^[1-9]\d*$/.test(String(uid));
+
 module.exports = function (Groups) {
 	Groups.getPending = async function (groupName) {
 		return await Groups.getUsersFromSet(`group:${groupName}:pending`, ['username', 'userslug', 'picture']);
@@ -83,7 +85,7 @@ module.exports = function (Groups) {
 
 	async function inviteOrRequestMembership(groupName, uids, type) {
 		uids = Array.isArray(uids) ? uids : [uids];
-		uids = uids.filter(uid => parseInt(uid, 10) > 0);
+		uids = uids.filter(isValidUid);
 		const [exists, isMember, isPending, isInvited] = await Promise.all([
 			Groups.exists(groupName),
 			Groups.isMembers(uids, groupName),
@@ -118,7 +120,7 @@ module.exports = function (Groups) {
 	async function checkInvitePending(uids, set) {
 		const isArray = Array.isArray(uids);
 		uids = isArray ? uids : [uids];
-		const checkUids = uids.filter(uid => parseInt(uid, 10) > 0);
+		const checkUids = uids.filter(isValidUid);
 		const isMembers = await db.isSetMembers(set, checkUids);
 		const map = _.zipObject(checkUids, isMembers);
 		return isArray ? uids.map(uid => !!map[uid]) : !!map[uids[0]];
