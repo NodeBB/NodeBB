@@ -8,6 +8,7 @@ const meta = require('../../meta');
 const posts = require('../../posts');
 const topics = require('../../topics');
 const user = require('../../user');
+const categories = require('../../categories');
 const groups = require('../../groups');
 const privileges = require('../../privileges');
 const activitypub = require('../../activitypub');
@@ -371,7 +372,7 @@ Controller.getCategoryModerators = async (req, res) => {
 		return res.sendStatus(404);
 	}
 
-	const moderatorUids = await user.getModeratorUids([cid]);
+	const [moderatorUids] = await categories.getModeratorUids([cid]);
 	const adminsAndGlobalMods = await groups.getMembersOfGroups(['administrators', groups.GLOBAL_MODERATORS]);
 	const allModerators = [...new Set([...moderatorUids, ...adminsAndGlobalMods.flat()])];
 
