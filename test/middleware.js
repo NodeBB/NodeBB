@@ -11,6 +11,7 @@ const privileges = require('../src/privileges');
 const utils = require('../src/utils');
 const request = require('../src/request');
 const helpers = require('./helpers');
+const plugins = require('../src/plugins');
 
 describe('Middlewares', () => {
 	describe('expose', () => {
@@ -137,10 +138,49 @@ describe('Middlewares', () => {
 				try {
 					// eslint-disable-next-line no-await-in-loop
 					const { response } = await request.get(`${nconf.get('url')}${path}`);
-					assert.strictEqual(response.statusCode, 500);
+					// Shorthand redirectors now go through setupApiRoute: an error
+					// thrown in the controller is formatted as an API 400, while
+					// one thrown in exposeUid middleware propagates as a 500.
+					assert.strictEqual(response.statusCode, path.includes('posts') ? 400 : 500);
 				} finally {
 					module[method] = original;
 				}
+			}
+		});
+
+		it('should fire response:router.page for shorthand redirectors', async () => {
+			// Session-gating plugins (e.g. two-factor enforcement) block via
+			// this hook; bare router.all shorthand routes never fired it.
+			const gate = async ({ req, res }) => {
+				if (req.path.includes('byIndex') || req.path.includes('bySlug')) {
+					res.sendStatus(403);
+				}
+			};
+			plugins.hooks.register('shorthand-gate-test', {
+				hook: 'response:router.page',
+				method: gate,
+			});
+			try {
+				// Note: the route pattern '/+byIndex' matches a literal slash
+				// (the '+' quantifies the slash), so the matching form is 'byIndex'.
+				const { response: postsResponse } = await request.get(`${nconf.get('url')}/api/v3/posts/byIndex/0?tid=1`);
+				assert.strictEqual(postsResponse.statusCode, 403);
+				const { response: usersResponse } = await request.get(`${nconf.get('url')}/api/v3/users/bySlug/foo`);
+				assert.strictEqual(usersResponse.statusCode, 403);
+			} finally {
+				plugins.hooks.unregister('shorthand-gate-test', 'response:router.page', gate);
+			}
+		});
+
+		it('should not let guests enumerate userslugs when view:users is disabled', async () => {
+			const userslug = `slugprobe${utils.generateUUID().slice(0, 8)}`;
+			await user.create({ username: userslug, password: '123456' });
+			await privileges.global.rescind(['groups:view:users'], 'guests');
+			try {
+				const { response } = await request.get(`${nconf.get('url')}/api/v3/users/bySlug/${userslug}`);
+				assert.strictEqual(response.statusCode, 401);
+			} finally {
+				await privileges.global.give(['groups:view:users'], 'guests');
 			}
 		});
 	});

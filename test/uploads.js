@@ -19,6 +19,7 @@ const file = require('../src/file');
 const image = require('../src/image');
 const uploads = require('../src/middleware/uploads');
 const request = require('../src/request');
+const plugins = require('../src/plugins');
 
 const emptyUploadsFolder = async () => {
 	const files = await fs.readdir(`${nconf.get('upload_path')}/files`);
@@ -371,6 +372,40 @@ describe('Upload Controllers', () => {
 			}
 		});
 
+
+		it('should fire response:router.page for logged-in privateUploads downloads', async () => {
+			const oldPrivateUploads = meta.config.privateUploads;
+			const oldPrivateUploadsExtensions = meta.config.privateUploadsExtensions;
+			const uploadPath = nconf.get('upload_path');
+			const filename = `private-gate-${Date.now()}.pdf`;
+			const filePath = path.join(uploadPath, 'files', filename);
+			const publicPath = `${nconf.get('relative_path') || ''}/assets/uploads/files/${filename}`;
+
+			meta.config.privateUploads = 1;
+			meta.config.privateUploadsExtensions = 'pdf';
+
+			// Session-gating plugins (e.g. two-factor enforcement) block via
+			// this hook; privateUploads used to short-circuit on req.loggedIn.
+			const gate = async ({ req, res }) => {
+				if (req.path.includes('/uploads/files/')) {
+					res.sendStatus(403);
+				}
+			};
+			try {
+				await fs.writeFile(filePath, 'PDFSECRET', 'utf8');
+				plugins.hooks.register('private-uploads-gate-test', {
+					hook: 'response:router.page',
+					method: gate,
+				});
+				const { response: gatedResponse } = await request.get(`${nconf.get('url')}${publicPath}`, { jar });
+				assert.strictEqual(gatedResponse.statusCode, 403);
+			} finally {
+				plugins.hooks.unregister('private-uploads-gate-test', 'response:router.page', gate);
+				await file.delete(filePath);
+				meta.config.privateUploads = oldPrivateUploads;
+				meta.config.privateUploadsExtensions = oldPrivateUploadsExtensions;
+			}
+		});
 
 		it('should fail to upload image to post if image dimensions are too big', async () => {
 			const { response, body } = await helpers.uploadFile(`${nconf.get('url')}/api/post/upload`, path.join(__dirname, '../test/files/toobig.png'), {}, jar, csrf_token);

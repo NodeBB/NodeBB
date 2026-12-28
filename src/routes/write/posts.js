@@ -3,9 +3,8 @@
 const router = require('express').Router();
 const middleware = require('../../middleware');
 const controllers = require('../../controllers');
-const routeHelpers = require('../helpers');
 
-const { setupApiRoute } = routeHelpers;
+const { setupApiRoute } = require('../helpers');
 
 module.exports = function () {
 	const middlewares = [middleware.ensureLoggedIn, middleware.assert.post];
@@ -50,7 +49,7 @@ module.exports = function () {
 	setupApiRoute(router, 'post', '/owner', [middleware.ensureLoggedIn, middleware.checkRequired.bind(null, ['pids', 'uid'])], controllers.write.posts.changeOwner);
 
 	// Shorthand route to access post routes by topic index
-	router.all('/+byIndex/:index*?', [middleware.checkRequired.bind(null, ['tid'])], routeHelpers.tryRoute(controllers.write.posts.redirectByIndex));
+	setupApiRoute(router, 'all', '/+byIndex/:index*?', [middleware.checkRequired.bind(null, ['tid'])], controllers.write.posts.redirectByIndex);
 
 	return router;
 };
