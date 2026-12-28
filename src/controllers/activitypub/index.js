@@ -366,6 +366,11 @@ Controller.getCategoryOutbox = async (req, res) => {
 
 Controller.getCategoryModerators = async (req, res) => {
 	const { cid } = req.params;
+	const uid = activitypub.helpers.isUri(req.uid) ? activitypub._constants.uid : req.uid;
+	if (!await privileges.categories.can('read', cid, uid)) {
+		return res.sendStatus(404);
+	}
+
 	const moderatorUids = await user.getModeratorUids([cid]);
 	const adminsAndGlobalMods = await groups.getMembersOfGroups(['administrators', groups.GLOBAL_MODERATORS]);
 	const allModerators = [...new Set([...moderatorUids, ...adminsAndGlobalMods.flat()])];
