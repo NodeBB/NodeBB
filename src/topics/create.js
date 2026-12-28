@@ -108,9 +108,16 @@ module.exports = function (Topics) {
 			),
 			privileges.users.isAdministrator(uid),
 		]);
-
-
 		data.tags = data.tags || [];
+
+		if (!categoryExists) {
+			throw new Error('[[error:no-category]]');
+		}
+
+		if (!canCreate || (!canTag && Array.isArray(data.tags) && data.tags.length)) {
+			throw new Error('[[error:no-privileges]]');
+		}
+
 		data.content = String(data.content || '').trimEnd();
 
 		if (data.title) {
@@ -134,13 +141,7 @@ module.exports = function (Topics) {
 			}
 		}
 
-		if (!categoryExists) {
-			throw new Error('[[error:no-category]]');
-		}
 
-		if (!canCreate || (!canTag && data.tags.length)) {
-			throw new Error('[[error:no-privileges]]');
-		}
 
 		await guestHandleValid(data);
 		if (!data.fromQueue) {
@@ -231,10 +232,6 @@ module.exports = function (Topics) {
 			await Topics.follow(postData.tid, uid);
 		}
 
-		if (parseInt(uid, 10) || activitypub.helpers.isUri(uid)) {
-			user.setUserField(uid, 'lastonline', Date.now());
-		}
-
 		if (parseInt(uid, 10) || activitypub.helpers.isUri(uid) || meta.config.allowGuestReplyNotifications) {
 			setImmediate(async () => {
 				try {
@@ -275,7 +272,11 @@ module.exports = function (Topics) {
 		return postData;
 	};
 
-	async function onNewPost({ pid, tid, content, uid: postOwner }, { uid, handle }) {
+	async function onNewPost({ pid, tid, content, timestamp, uid: postOwner }, { uid, handle }) {
+		// Public posts reveal activity even for hidden users. Save it before loading the author for live updates.
+		if (timestamp <= Date.now() && (parseInt(postOwner, 10) || activitypub.helpers.isUri(postOwner))) {
+			await user.setUserField(postOwner, 'lastonline', Date.now());
+		}
 		const postData = await Topics.getNewPostDataForUser(pid, uid);
 		await Promise.all([
 			Topics.syncBacklinks({ ...postData, content }),

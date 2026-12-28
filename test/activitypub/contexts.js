@@ -14,6 +14,7 @@
  */
 
 const assert = require('assert');
+const nconf = require('nconf');
 
 const db = require('../mocks/databasemock');
 const meta = require('../../src/meta');
@@ -284,6 +285,98 @@ describe('ActivityPub context origin checks', () => {
 		});
 	});
 
+	describe('non-string context and unknown origin', () => {
+		it('should refuse a note whose context is an array instead of a string', async () => {
+			const collectionUrl = `https://evil.example.org/ctx/array-${utils.generateUUID()}`;
+			const noteId = `https://evil.example.org/objects/array-ctx-${utils.generateUUID()}`;
+			activitypub._cache.set(`0;${collectionUrl}`, {
+				type: 'OrderedCollection',
+				id: collectionUrl,
+				orderedItems: [],
+			});
+			activitypub._cache.set(`0;${noteId}`, {
+				id: noteId,
+				type: 'Note',
+				attributedTo: 'https://evil.example.org/user/mallory',
+				context: [collectionUrl],
+				content: '<p>array context</p>',
+				published: new Date().toISOString(),
+				to: [PUBLIC],
+			});
+
+			const result = await activitypub.contexts.get(0, noteId);
+			assert.strictEqual(result, false, 'array context must not be resolved');
+		});
+
+		it('should not ingest items when the collection id is an array (unknown origin)', async () => {
+			const victim = seedActor('https://victim.test/u/alice', 'alice');
+			const collectionUrl = `https://peer.test/ctx/array-id-${utils.generateUUID()}`;
+			const forgedId = `https://victim.test/objects/forged-${utils.generateUUID()}`;
+			activitypub._cache.set(`0;${collectionUrl}`, {
+				type: 'OrderedCollection',
+				id: collectionUrl,
+				orderedItems: [{
+					id: forgedId,
+					type: 'Note',
+					attributedTo: victim.id,
+					content: '<p>FORGED via array id</p>',
+					published: new Date().toISOString(),
+					to: [PUBLIC],
+				}],
+			});
+
+			const chain = await activitypub.contexts.getItems(0, [collectionUrl], {});
+			assert.strictEqual(chain, false, 'non-URI collection id must be refused');
+		});
+
+		it('should not ingest inline items from an inlined collection with no known origin', async () => {
+			const victim = seedActor('https://victim.test/u/alice', 'alice');
+			const forgedId = `https://victim.test/objects/forged-inline-${utils.generateUUID()}`;
+			const collection = {
+				type: 'OrderedCollection',
+				id: `https://peer.test/ctx/inline-${utils.generateUUID()}`,
+				orderedItems: [{
+					id: forgedId,
+					type: 'Note',
+					attributedTo: victim.id,
+					content: '<p>FORGED via unknown origin</p>',
+					published: new Date().toISOString(),
+					to: [PUBLIC],
+				}],
+			};
+
+			const chain = await activitypub.contexts.getItems(0, false, { object: collection });
+			assert(chain instanceof Set, 'inlined collection should still return a chain');
+			const pids = Array.from(chain).map(p => p && p.pid);
+			assert(!pids.includes(forgedId), 'items with unknown origin must not be ingested');
+		});
+
+		it('should not ingest inline items claiming local /post/ or /topic/ ids from a remote collection', async () => {
+			const localUrl = nconf.get('url');
+			const collectionUrl = `https://peer.test/ctx/local-forge-${utils.generateUUID()}`;
+			const forgedPostId = `${localUrl}/post/${utils.generateUUID()}`;
+			const forgedTopicId = `${localUrl}/topic/${utils.generateUUID()}`;
+			const makeLocalItem = (id) => ({
+				id,
+				type: 'Note',
+				attributedTo: `${localUrl}/uid/1`,
+				content: '<p>FORGED as local post</p>',
+				published: new Date().toISOString(),
+				to: [PUBLIC],
+			});
+			activitypub._cache.set(`0;${collectionUrl}`, {
+				type: 'OrderedCollection',
+				id: collectionUrl,
+				orderedItems: [makeLocalItem(forgedPostId), makeLocalItem(forgedTopicId)],
+			});
+
+			const chain = await activitypub.contexts.getItems(0, collectionUrl, {});
+			const pids = Array.from(chain).map(p => p && p.pid);
+			assert(!pids.includes(forgedPostId), 'local /post/ forgery must not be ingested');
+			assert(!pids.includes(forgedTopicId), 'local /topic/ forgery must not be ingested');
+		});
+	});
+
 	describe('parent chain (inReplyTo) origin', () => {
 		it('should not attribute a parent to an actor on a different origin than the parent id', async () => {
 			const victim = seedActor('https://example.org/user/victim', 'victim');
@@ -353,6 +446,42 @@ describe('ActivityPub context origin checks', () => {
 			// The forged reply (attributed to the victim, hosted on the victim's origin but
 			// served from the attacker's collection) must not be stored.
 			assert.strictEqual(await posts.exists(forgedId), false, 'forged reply must not be stored');
+		});
+
+		it('should not store a forged reply when the note context is an array', async () => {
+			const victim = seedActor('https://victim.test/u/alice', 'alice');
+			const mallory = seedActor('https://peer.test/u/mallory', 'mallory');
+			await activitypub.actors.assert([victim.id, mallory.id]);
+
+			const forgedId = `https://victim.test/objects/forged-array-${utils.generateUUID()}`;
+			const collectionUrl = `https://peer.test/context/forged-array-${utils.generateUUID()}`;
+			activitypub._cache.set(`0;${collectionUrl}`, {
+				type: 'OrderedCollection',
+				id: collectionUrl,
+				orderedItems: [{
+					id: forgedId,
+					type: 'Note',
+					attributedTo: victim.id,
+					content: '<p>This is a forged reply with more than enough content to be stored.</p>',
+					published: new Date().toISOString(),
+					to: [PUBLIC],
+				}],
+			});
+
+			const attackerNoteId = `https://peer.test/objects/attacker-array-${utils.generateUUID()}`;
+			activitypub._cache.set(`0;${attackerNoteId}`, {
+				id: attackerNoteId,
+				type: 'Note',
+				attributedTo: mallory.id,
+				context: [collectionUrl],
+				content: '<p>This is the attacker note with more than enough content to be stored.</p>',
+				published: new Date().toISOString(),
+				to: [PUBLIC],
+			});
+
+			await activitypub.notes.assert(0, attackerNoteId, { skipChecks: true });
+
+			assert.strictEqual(await posts.exists(forgedId), false, 'forged reply via array context must not be stored');
 		});
 	});
 });

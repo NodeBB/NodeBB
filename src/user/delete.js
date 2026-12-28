@@ -15,6 +15,7 @@ const plugins = require('../plugins');
 const activitypub = require('../activitypub');
 const batch = require('../batch');
 const utils = require('../utils');
+const file = require('../file');
 
 module.exports = function (User) {
 	const deletesInProgress = {};
@@ -170,6 +171,7 @@ module.exports = function (User) {
 			deleteUserFromIgnoredTopics(uid),
 			deleteUserFromFollowedTags(uid),
 			deleteImages(uid),
+			deleteExports(uid),
 			groups.leaveAllGroups(uid),
 			flags.resolveFlag('user', uid, uid),
 			User.reset.cleanByUid(uid),
@@ -266,6 +268,17 @@ module.exports = function (User) {
 		if (utils.isNumber(uid)) {
 			const folder = path.join(nconf.get('upload_path'), 'profile', `uid-${uid}`);
 			await rimraf(folder);
+		}
+	}
+
+	async function deleteExports(uid) {
+		if (utils.isNumber(uid)) {
+			const exportDir = path.join(__dirname, '../../build/export');
+			await Promise.all([
+				file.delete(path.join(exportDir, `${uid}_profile.json`)),
+				file.delete(path.join(exportDir, `${uid}_posts.csv`)),
+				file.delete(path.join(exportDir, `${uid}_uploads.zip`)),
+			]);
 		}
 	}
 };

@@ -1,3 +1,22 @@
+#### v4.17.3 (2026-12-24)
+
+##### Chores
+
+*  incrementing version number - v4.17.3 (bddc337a)
+*  update changelog for v4.17.2 (c0bed61e)
+
+##### Bug Fixes
+
+* **public:**
+  *  prevent vote hover tooltip from sticking over modal on touch devices (#15300) (0e83cada)
+  *  allow nested namespaces in translator loadClient (#15298) (0da6039e)
+* **errors:**  return HTTP 500 status in notBuiltHandler (#15299) (98b29396)
+*  handle ActivityPub inbox promise rejections (3cf44f79)
+
+##### Tests
+
+*  add loadClient tests (4ded4c59)
+
 #### v4.17.2 (2026-12-24)
 
 ##### Chores

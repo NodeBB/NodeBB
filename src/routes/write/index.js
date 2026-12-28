@@ -66,8 +66,12 @@ Write.reload = async (params) => {
 	router.use('/api/v3/plugins', pluginRouter);
 
 	// 404 handling
-	router.use('/api/v3', (req, res) => {
-		helpers.formatApiResponse(404, res);
+	router.use('/api/v3', async (req, res, next) => {
+		try {
+			await helpers.formatApiResponse(404, res);
+		} catch (err) {
+			next(err);
+		}
 	});
 };
 

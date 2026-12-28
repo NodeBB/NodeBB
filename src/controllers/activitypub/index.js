@@ -8,6 +8,7 @@ const meta = require('../../meta');
 const posts = require('../../posts');
 const topics = require('../../topics');
 const user = require('../../user');
+const categories = require('../../categories');
 const groups = require('../../groups');
 const privileges = require('../../privileges');
 const activitypub = require('../../activitypub');
@@ -55,7 +56,7 @@ Controller.fetch = async (req, res, next) => {
 			}
 		}
 
-		if (!req.uid) { // Challenge guests with login
+		if (!req.loggedIn) { // Challenge guests (and spiders) with login
 			req.session.returnTo = `/ap?resource=${req.query.resource}`;
 			url = new URL(`login`, nconf.get('url'));
 		} else if (!res.locals.isAPI) { // Force outgoing links page on direct access
@@ -299,7 +300,7 @@ Controller.getCategoryOutbox = async (req, res) => {
 
 	const allowed = await privileges.categories.can('topics:read', cid, req.uid);
 	if (!allowed) {
-		return res.sendStatus(403);
+		return helpers.formatApiResponse(404, res, new Error('[[error:no-category]]'));
 	}
 
 	const set = `cid:${cid}:pids`;
@@ -366,7 +367,13 @@ Controller.getCategoryOutbox = async (req, res) => {
 
 Controller.getCategoryModerators = async (req, res) => {
 	const { cid } = req.params;
-	const moderatorUids = await user.getModeratorUids([cid]);
+	const uid = activitypub.helpers.isUri(req.uid) ? activitypub._constants.uid : req.uid;
+	if (!await privileges.categories.can('read', cid, uid)) {
+		// Indistinguishable from a non-existent category (see Assert.category)
+		return helpers.formatApiResponse(404, res, new Error('[[error:no-category]]'));
+	}
+
+	const [moderatorUids] = await categories.getModeratorUids([cid]);
 	const adminsAndGlobalMods = await groups.getMembersOfGroups(['administrators', groups.GLOBAL_MODERATORS]);
 	const allModerators = [...new Set([...moderatorUids, ...adminsAndGlobalMods.flat()])];
 

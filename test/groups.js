@@ -604,6 +604,27 @@ describe('Groups', () => {
 			}
 		});
 
+		it('should fail to rename a group to an invalid name that has the same slug', async () => {
+			const oldName = 'report-sameslug members';
+			const invalidName = 'report-sameslug:members';
+
+			await Groups.create({ name: oldName, system: 0 });
+			try {
+				await assert.rejects(
+					apiGroups.update(
+						{ uid: adminUid },
+						{ slug: slugify(oldName), name: invalidName }
+					),
+					{ message: '[[error:invalid-group-name]]' }
+				);
+				assert.strictEqual(await Groups.exists(oldName), true);
+				assert.strictEqual(await Groups.exists(invalidName), false);
+			} finally {
+				await Groups.destroy(oldName);
+				await Groups.destroy(invalidName);
+			}
+		});
+
 		it('should fail to rename group to an existing group', (done) => {
 			Groups.create({
 				name: 'group2',
@@ -1257,6 +1278,16 @@ describe('Groups', () => {
 			await apiGroups.issueInvite({ uid: adminUid }, { slug: 'privatecanjoin', uid });
 			const isInvited = await Groups.isInvited(uid, 'PrivateCanJoin');
 			assert(isInvited);
+		});
+
+		it('should not issue an invite for a malformed uid', async () => {
+			const uid = await User.create({ username: 'invite-malformed' });
+			const fake = `${uid}:cid:0:privileges:admin`;
+			await assert.rejects(
+				apiGroups.issueInvite({ uid: adminUid }, { slug: 'privatecanjoin', uid: fake }),
+				{ message: '[[error:invalid-uid]]' }
+			);
+			assert.strictEqual(await Groups.isInvited(fake, 'PrivateCanJoin'), false);
 		});
 
 		it('should rescind invite', async () => {

@@ -45,13 +45,13 @@ middleware.applyCSRF = function (req, res, next) {
 };
 middleware.applyCSRFasync = util.promisify(middleware.applyCSRF);
 
-middleware.ensureLoggedIn = (req, res, next) => {
+middleware.ensureLoggedIn = helpers.try(async (req, res, next) => {
 	if (!req.loggedIn) {
-		return controllers.helpers.notAllowed(req, res);
+		return await controllers.helpers.notAllowed(req, res);
 	}
 
 	setImmediate(next);
-};
+});
 
 Object.assign(middleware, {
 	admin: require('./admin'),

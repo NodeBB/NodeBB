@@ -3,10 +3,9 @@
 const router = require('express').Router();
 const middleware = require('../../middleware');
 const controllers = require('../../controllers');
-const routeHelpers = require('../helpers');
 const user = require('../../user');
 
-const { setupApiRoute } = routeHelpers;
+const { setupApiRoute } = require('../helpers');
 
 // eslint-disable-next-line no-unused-vars
 function guestRoutes() {
@@ -88,7 +87,7 @@ function authenticatedRoutes() {
 	setupApiRoute(router, 'post', '/:uid/exports/:type', [...middlewares, middleware.assert.user], controllers.write.users.generateExportsByType);
 
 	// Shorthand route to access user routes by userslug
-	router.all('/+bySlug/:userslug*?', [], routeHelpers.tryRoute(controllers.write.users.redirectBySlug));
+	setupApiRoute(router, 'all', '/+bySlug/:userslug*?', [middleware.exposeUid, middleware.canViewUsers], controllers.write.users.redirectBySlug);
 }
 
 module.exports = function () {

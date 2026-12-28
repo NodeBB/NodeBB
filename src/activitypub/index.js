@@ -442,6 +442,13 @@ ActivityPub.get = async (type, id, uri, options) => {
 			throw e;
 		}
 
+		if (resolvedHostname !== hostname && body.id && new URL(body.id).hostname !== resolvedHostname) {
+			ActivityPub.helpers.log(`[activitypub/get] ${uri} redirected to ${resolvedUrl}, which returned an id of a different origin (${body.id})`);
+			const e = new Error(`[[error:activitypub.get-failed]]`);
+			e.code = 'ap_get_origin_mismatch';
+			throw e;
+		}
+
 		requestCache.set(cacheKey, body);
 		return body;
 	} catch (err) {

@@ -3,6 +3,7 @@
 const path = require('path');
 const cacheCreate = require('../cache/ttl');
 const meta = require('../meta');
+const plugins = require('../plugins');
 const helpers = require('./helpers');
 const user = require('../user');
 
@@ -36,14 +37,25 @@ exports.ratelimit = helpers.try(async (req, res, next) => {
 	next();
 });
 
-exports.privateUploads = helpers.try(function privateUploads(req, res, next) {
-	if (req.loggedIn || !meta.config.privateUploads) {
+exports.privateUploads = helpers.try(async function privateUploads(req, res, next) {
+	if (!meta.config.privateUploads) {
 		return next();
 	}
 
 	const uploadPrefix = `/uploads/files`;
 	const requestPath = normalizeUploadRequestPath(req.path);
 	if (requestPath === uploadPrefix || requestPath.startsWith(`${uploadPrefix}/`)) {
+		if (req.loggedIn) {
+			await meta.blacklist.test(req.ip);
+			if (!await user.bans.canLoginIfBanned(req.uid) || req.session?.registration) {
+				return res.status(403).json('not-allowed');
+			}
+			await plugins.hooks.fire('response:router.page', { req, res });
+			if (res.headersSent) {
+				return;
+			}
+			return next();
+		}
 		const privateExtensions = (meta.config.privateUploadsExtensions || '')
 			.split(',')
 			.map(ext => ext.trim().toLowerCase())

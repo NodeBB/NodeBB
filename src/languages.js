@@ -46,6 +46,11 @@ Languages.listCodes = async function () {
 	}
 };
 
+Languages.isValidLang = async function (lang) {
+	const langs = await Languages.listCodes();
+	return langs.includes(lang);
+};
+
 let listCache = null;
 Languages.list = async function () {
 	if (listCache && listCache.length) {

@@ -14,6 +14,7 @@ const plugins = require('../plugins');
 const meta = require('../meta');
 const middlewareHelpers = require('../middleware/helpers');
 const utils = require('../utils');
+const languages = require('../languages');
 
 const helpers = module.exports;
 
@@ -672,8 +673,12 @@ const statusCodeMap = new Map([
 helpers.generateError = async (statusCode, message, res) => {
 	async function translateMessage(message) {
 		const { req } = res;
-		const settings = req?.query?.lang ? null : await user.getSettings(req.uid);
-		const language = String(req?.query?.lang || settings.userLang || meta.config.defaultLang);
+		let lang = req?.query?.lang;
+		if (lang && !await languages.isValidLang(lang)) {
+			lang = null;
+		}
+		const settings = lang ? null : await user.getSettings(req.uid);
+		const language = String(lang || settings?.userLang || meta.config.defaultLang);
 		return await translator.translate(message, language);
 	}
 	if (message && message.startsWith('[[')) {

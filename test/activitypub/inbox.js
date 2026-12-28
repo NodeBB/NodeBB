@@ -500,6 +500,50 @@ describe('Inbox', () => {
 					assert.strictEqual(await posts.exists(id), false);
 				});
 
+				it('should not create a post via inbox.create when a same-origin actor attributes a public Note to another actor', async () => {
+					const { id: victim } = helpers.mocks.person();
+					const { id: attacker } = helpers.mocks.person(); // same host (example.org) as the victim
+					const { id, note } = helpers.mocks.note({
+						attributedTo: victim,
+						to: ['https://www.w3.org/ns/activitystreams#Public'],
+						cc: [],
+					});
+					const { activity } = helpers.mocks.create({
+						actor: attacker,
+						object: note,
+						to: ['https://www.w3.org/ns/activitystreams#Public'],
+						cc: [],
+					});
+					// Seed a follower relation for the victim so the forged note
+					// would otherwise be asserted (hasRelation) under victim's uid.
+					const uid = await user.create({ username: utils.generateUUID() });
+					await db.sortedSetAdd(`followersRemote:${victim}`, Date.now(), uid);
+
+					const result = await activitypub.inbox.create({ body: activity });
+					assert.strictEqual(result, null);
+					assert.strictEqual(await posts.exists(id), false);
+				});
+
+				it('should create a post via inbox.create when a public Note attributedTo matches the actor', async () => {
+					const { id: actor } = helpers.mocks.person();
+					const { id, note } = helpers.mocks.note({
+						attributedTo: actor,
+						to: ['https://www.w3.org/ns/activitystreams#Public'],
+						cc: [],
+					});
+					const { activity } = helpers.mocks.create({
+						actor,
+						object: note,
+						to: ['https://www.w3.org/ns/activitystreams#Public'],
+						cc: [],
+					});
+					const uid = await user.create({ username: utils.generateUUID() });
+					await db.sortedSetAdd(`followersRemote:${actor}`, Date.now(), uid);
+
+					await activitypub.inbox.create({ body: activity });
+					assert.strictEqual(await posts.exists(id), true);
+				});
+
 				it('should reject a note whose attributedTo is an object-wrapped array in Mocks._normalize', async () => {
 					const { id: victim } = helpers.mocks.person();
 					const { note } = helpers.mocks.note({

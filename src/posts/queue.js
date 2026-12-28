@@ -377,16 +377,6 @@ module.exports = function (Posts) {
 			crosspost: 'topics:crosspost',
 		};
 
-		if (type !== 'crosspost') {
-			topics.checkContent(data.sourceContent || data.content);
-		}
-		if (type === 'topic') {
-			topics.checkTitle(data.title);
-			if (data.tags) {
-				await topics.validateTags(data.tags, cid, data.uid);
-			}
-		}
-
 		if (type === 'crosspost') {
 			// tid may be a numeric id or a UUID (ActivityPub topics); topics.exists accepts both
 			if (!data.tid || !(await topics.exists(data.tid))) {
@@ -428,6 +418,16 @@ module.exports = function (Posts) {
 		]);
 		if (!canPost) {
 			throw new Error('[[error:no-privileges]]');
+		}
+
+		if (type !== 'crosspost') {
+			topics.checkContent(data.sourceContent || data.content);
+		}
+		if (type === 'topic') {
+			topics.checkTitle(data.title);
+			if (data.tags) {
+				await topics.validateTags(data.tags, cid, data.uid);
+			}
 		}
 	}
 

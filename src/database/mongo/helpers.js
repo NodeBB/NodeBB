@@ -2,6 +2,8 @@
 
 const helpers = module.exports;
 
+const RESERVED_FIELDS = new Set(['_key', '_id']);
+
 helpers.noop = function () {};
 
 helpers.toMap = function (data) {
@@ -30,7 +32,7 @@ helpers.fieldToString = function (field) {
 helpers.serializeData = function (data) {
 	const serialized = {};
 	for (const [field, value] of Object.entries(data)) {
-		if (field !== '') {
+		if (field !== '' && !RESERVED_FIELDS.has(field)) {
 			serialized[helpers.fieldToString(field)] = value;
 		}
 	}

@@ -334,7 +334,7 @@ module.exports = function (User) {
 	}
 
 	User.checkMinReputation = async function (callerUid, uid, setting) {
-		const isSelf = parseInt(callerUid, 10) === parseInt(uid, 10);
+		const isSelf = String(callerUid) === String(uid);
 		if (!isSelf || meta.config['reputation:disabled']) {
 			return;
 		}
@@ -471,6 +471,12 @@ module.exports = function (User) {
  */
 function findMeLink(html, baseUrl, uid, userslug) {
 	const expected = getExpectedProfileUrls(uid, userslug);
+	// No tag can end after the last ">"; without this cut every unterminated "<a" is scanned to the end of the page
+	html = String(html);
+	html = html.slice(0, html.lastIndexOf('>') + 1);
+	// Relative links stay on the page's origin, so its (possibly very long) path only matters on our own origin
+	const { origin } = new URL(baseUrl);
+	const base = expected.some(url => new URL(url).origin === origin) ? baseUrl : origin;
 	const tagRegex = /<(?:link|a)\b[^>]*>/gi;
 	let tag;
 	while ((tag = tagRegex.exec(html)) !== null) {
@@ -487,7 +493,7 @@ function findMeLink(html, baseUrl, uid, userslug) {
 		if (!hrefMatch) {
 			continue;
 		}
-		const candidate = normalizeUrl(hrefMatch[2], baseUrl);
+		const candidate = normalizeUrl(hrefMatch[2], base);
 		if (candidate && expected.includes(candidate)) {
 			return candidate;
 		}
@@ -516,8 +522,13 @@ function normalizeUrl(raw, base) {
 	u.hash = '';
 	u.search = '';
 	u.hostname = u.hostname.toLowerCase();
-	while (u.pathname.length > 1 && u.pathname.endsWith('/')) {
-		u.pathname = u.pathname.slice(0, -1);
+	const { pathname } = u;
+	let end = pathname.length;
+	while (end > 1 && pathname[end - 1] === '/') {
+		end -= 1;
+	}
+	if (end < pathname.length) {
+		u.pathname = pathname.slice(0, end);
 	}
 	return u.href;
 }

@@ -300,7 +300,12 @@ const utils = {
 	// https://github.com/jprichardson/string.js/blob/master/lib/string.js
 	stripHTMLTags: function (str, tags) {
 		const pattern = (tags || ['']).join('|');
-		return String(str).replace(new RegExp('<(\\/)?(' + (pattern || '[^\\s>]+') + ')(\\s+[^<>]*?)?\\s*(\\/)?>', 'gi'), '');
+		if (!pattern) {
+			// Matches from "<" as far as a tag could reach, and keeps the text if there is no closing ">".
+			// It always matches in one go, so there is no backtracking and run time stays linear.
+			return String(str).replace(/<[^\s>]+(?:\s[^<>]*)?(>?)/g, (match, end) => (end ? '' : match));
+		}
+		return String(str).replace(new RegExp('<\\/?(?:' + pattern + ')(?:\\s[^<>]*|\\/)?>', 'gi'), '');
 	},
 	stripBidiControls: function (input) {
 		return input.replace(/[\u202A-\u202E\u2066-\u2069]/gi, '');

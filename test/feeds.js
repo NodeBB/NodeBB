@@ -12,6 +12,7 @@ const meta = require('../src/meta');
 const privileges = require('../src/privileges');
 const utils = require('../src/utils');
 const helpers = require('./helpers');
+const plugins = require('../src/plugins');
 
 describe('feeds', () => {
 	let tid;
@@ -177,6 +178,36 @@ describe('feeds', () => {
 			const { response: response1, body: body1 } = await request.get(`${nconf.get('url')}/category/${cid}/recentposts.rss?uid=${fooUid}&token=${rssToken}`);
 			assert.equal(response1.statusCode, 200);
 			assert(!body1.includes('Login to your account'), 'Should not redirect to login page');
+		});
+
+		it('should fire response:router.page for feeds', async () => {
+			// Session-gating plugins (e.g. two-factor enforcement) block via
+			// this hook; feed routes used to run without pluginHooks.
+			const gate = async ({ req, res }) => {
+				if (req.path.endsWith('.rss')) {
+					res.sendStatus(403);
+				}
+			};
+			plugins.hooks.register('feeds-gate-test', {
+				hook: 'response:router.page',
+				method: gate,
+			});
+			try {
+				const { response } = await request.get(`${nconf.get('url')}/topics.rss`);
+				assert.equal(response.statusCode, 403);
+			} finally {
+				plugins.hooks.unregister('feeds-gate-test', 'response:router.page', gate);
+			}
+		});
+
+		it('should not allow a banned user to use a valid RSS token', async () => {
+			await user.bans.ban(fooUid, 0, 'test ban');
+			try {
+				const { body } = await request.get(`${nconf.get('url')}/category/${cid}.rss?uid=${fooUid}&token=${rssToken}`);
+				assert(!body.startsWith('<?xml version="1.0"'), 'Banned user RSS token must not serve a feed');
+			} finally {
+				await user.bans.unban(fooUid);
+			}
 		});
 	});
 });
