@@ -293,4 +293,56 @@ describe('Outbox', () => {
 			assertNoScheduledLeak(responseStr, scheduled);
 		});
 	});
+
+	describe('category existence oracle', () => {
+		// Unreadable categories must respond exactly like non-existent
+		// ones (404, [[error:no-category]]), never 403 or 200.
+		function captureResponse(callerUid) {
+			const res = {
+				req: { method: 'GET', uid: callerUid, query: {}, headers: {} },
+				statusCode: null,
+				body: null,
+				status(code) { this.statusCode = code; return this; },
+				json(payload) { this.body = payload; return this; },
+				sendStatus(code) { this.statusCode = code; return this; },
+			};
+			return res;
+		}
+
+		async function hiddenCidFor() {
+			const { cid: privateCid } = await categories.create({ name: utils.generateUUID() });
+			for (const group of ['guests', 'registered-users']) {
+				// eslint-disable-next-line no-await-in-loop
+				await privileges.categories.rescind(['groups:read', 'groups:topics:read'], privateCid, group);
+			}
+			return privateCid;
+		}
+
+		async function assertNotFound(controller, callerUid, cid) {
+			const res = captureResponse(callerUid);
+			await controller({ params: { cid }, query: {}, uid: callerUid }, res);
+			assert.strictEqual(res.statusCode, 404, JSON.stringify(res.body));
+			assert.strictEqual(res.body.status.code, 'not-found');
+			assert.strictEqual(res.body.status.message, 'Category does not exist');
+		}
+
+		it('getCategoryOutbox returns 404 (not 403) for a category the caller cannot read', async () => {
+			const privateCid = await hiddenCidFor();
+			await assertNotFound(controllers.activitypub.getCategoryOutbox, uid, privateCid);
+			await assertNotFound(controllers.activitypub.getCategoryOutbox, uid, Number.MAX_SAFE_INTEGER);
+		});
+
+		it('getCategoryModerators returns 404 (not 200) for a category the caller cannot read', async () => {
+			const privateCid = await hiddenCidFor();
+			await assertNotFound(controllers.activitypub.getCategoryModerators, uid, privateCid);
+			await assertNotFound(controllers.activitypub.getCategoryModerators, uid, Number.MAX_SAFE_INTEGER);
+		});
+
+		it('getCategoryModerators still serves a readable category', async () => {
+			const res = captureResponse(uid);
+			await controllers.activitypub.getCategoryModerators({ params: { cid }, query: {}, uid }, res);
+			assert.strictEqual(res.statusCode, 200, JSON.stringify(res.body));
+			assert(res.body.totalItems >= 0);
+		});
+	});
 });

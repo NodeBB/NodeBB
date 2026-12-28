@@ -300,7 +300,7 @@ Controller.getCategoryOutbox = async (req, res) => {
 
 	const allowed = await privileges.categories.can('topics:read', cid, req.uid);
 	if (!allowed) {
-		return res.sendStatus(403);
+		return helpers.formatApiResponse(404, res, new Error('[[error:no-category]]'));
 	}
 
 	const set = `cid:${cid}:pids`;
@@ -369,7 +369,8 @@ Controller.getCategoryModerators = async (req, res) => {
 	const { cid } = req.params;
 	const uid = activitypub.helpers.isUri(req.uid) ? activitypub._constants.uid : req.uid;
 	if (!await privileges.categories.can('read', cid, uid)) {
-		return res.sendStatus(404);
+		// Indistinguishable from a non-existent category (see Assert.category)
+		return helpers.formatApiResponse(404, res, new Error('[[error:no-category]]'));
 	}
 
 	const [moderatorUids] = await categories.getModeratorUids([cid]);
