@@ -1,3 +1,46 @@
+#### v4.17.4 (2026-12-28)
+
+##### Chores
+
+*  incrementing version number - v4.17.4 (5acc8815)
+*  up fetch-cookie (e696b4b1)
+*  up composer (6603de39)
+*  update changelog for v4.17.3 (00dfc893)
+
+##### Bug Fixes
+
+*  prevent reused uids from accessing old exports (a0089069)
+*  harden category watch and socket callbacks (1b4354e3)
+*  validate language codes and harden error handling (63ac74ff)
+*  reject invalid uids in group invites (765a8a1d)
+*  group rename with invalid slug (e924e22c)
+*  req.uid checks for spiders (b80642d6)
+*  harden uid comparisons (aadc1c1d)
+*  category moderators info leak (6f83d1b0)
+*  dont return moderators if user cant read category (32e8c666)
+*  optimize profile link matching (56577999)
+*  optimize translation token bracket matching (995c8d29)
+*  check posting privileges before validation (c5cc276e)
+*  prevent titleEmoji from breaking topic load (282acc1e)
+*  uid check, and uid passed in like "4aaa" would pass against "4" (6ea0ea2c)
+*  dont show replies/parents from disabled categories or ones that you cant read (8710e940)
+*  guests by passing privilege check in crossposts.get (908a37c6)
+*  origin mismatch in ap.get (914b0ada)
+*  key smuggling via setObject (6e77817a)
+*  refresh public post activity before loading author data (#15192) (92e22f82)
+*  run plugin installs one at a time (#15303) (9f833fe9)
+* **activitypub:**
+  *  require attributedTo match actor for public Creates (81ee5fd8)
+  *  bound anchor regex segments to prevent ReDoS (25518535)
+  *  reject context items with unknown origin (a9ddd0a4)
+  *  close category existence oracle and gate moderators (0678c057)
+* **deps:**  bump 2factor (c2e30bd7)
+* **routes:**  gate feeds, private uploads and shorthand redirects (45ffdec4)
+
+##### Tests
+
+* **uploads:**  resolve privateUploads gate URL against base_url (69537152)
+
 #### v4.17.3 (2026-12-24)
 
 ##### Chores
