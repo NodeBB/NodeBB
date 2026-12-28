@@ -135,16 +135,12 @@ inbox._reject = function (type, object, target, senderType = 'uid', id = 0) {
 inbox.create = async (req) => {
 	const { object, actor } = req.body;
 
-	const isPublic = inbox.helpers.publiclyAddressed([...(object.to || []), ...(object.cc || [])]);
-	if (!isPublic && !inbox.helpers.attributedToMatchesActor(actor, object.attributedTo)) {
-		activitypub.helpers.log(`[activitypub/inbox.create] attributedTo does not match actor for non-public object, rejecting.`);
+	if (!inbox.helpers.attributedToMatchesActor(actor, object.attributedTo)) {
+		activitypub.helpers.log('[activitypub/inbox.create] attributedTo does not match actor, rejecting.');
 		return null;
 	}
 
-	if (!inbox.helpers.attributedToIsSameOrigin(actor, object.attributedTo)) {
-		activitypub.helpers.log('[activitypub/inbox.create] attributedTo is missing, non-string, or on a different origin than the actor, rejecting.');
-		return null;
-	}
+	const isPublic = inbox.helpers.publiclyAddressed([...(object.to || []), ...(object.cc || [])]);
 
 	// Alternative logic for non-public objects
 	if (!isPublic) {

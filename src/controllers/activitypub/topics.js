@@ -14,7 +14,7 @@ const helpers = require('../helpers');
 const controller = module.exports;
 
 controller.list = async function (req, res) {
-	if (!req.uid && !req.query.sort && !req.query.local) {
+	if (!req.loggedIn && !req.query.sort && !req.query.local) {
 		return helpers.redirect(res, '/world?local=1', false);
 	}
 
@@ -140,7 +140,7 @@ controller.list = async function (req, res) {
 	data.showSelect = isAdminOrGlobalMod;
 
 	// Tracked/watched categories
-	if (req.uid) {
+	if (req.loggedIn) {
 		let cids = await user.getCategoriesByStates(req.uid, [
 			categories.watchStates.tracking, categories.watchStates.watching,
 		]);

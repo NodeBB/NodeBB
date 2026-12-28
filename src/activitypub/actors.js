@@ -21,6 +21,20 @@ const failedWebfingerCache = TTLCache({
 
 const activitypub = module.parent.exports;
 
+function sanitizeRemotePublicKey(publicKey) {
+	if (!publicKey || typeof publicKey !== 'object') {
+		return null;
+	}
+
+	const sanitized = {};
+	for (const field of ['id', 'owner', 'publicKeyPem']) {
+		if (publicKey[field] !== undefined) {
+			sanitized[field] = publicKey[field];
+		}
+	}
+	return sanitized;
+}
+
 const Actors = module.exports;
 Actors._followerCache = TTLCache({
 	name: 'ap-follower-cache',
@@ -212,7 +226,10 @@ Actors.assert = async (ids, options = {}) => {
 			}
 
 			// Public keys
-			pubKeysMap.set(actor.id, actor.publicKey);
+			const publicKey = sanitizeRemotePublicKey(actor.publicKey);
+			if (publicKey) {
+				pubKeysMap.set(actor.id, publicKey);
+			}
 
 			return actor;
 		} catch (e) {
@@ -241,7 +258,11 @@ Actors.assert = async (ids, options = {}) => {
 
 	const bulkSet = profiles.reduce((memo, profile) => {
 		const key = `userRemote:${profile.uid}`;
-		memo.push([key, profile], [`${key}:keys`, pubKeysMap.get(profile.uid)]);
+		memo.push([key, profile]);
+		const publicKey = pubKeysMap.get(profile.uid);
+		if (publicKey) {
+			memo.push([`${key}:keys`, publicKey]);
+		}
 		return memo;
 	}, []);
 	if (urlMap.size) {
@@ -396,7 +417,10 @@ Actors.assertGroup = async (ids, options = {}) => {
 			}
 
 			// Public keys
-			pubKeysMap.set(actor.id, actor.publicKey);
+			const publicKey = sanitizeRemotePublicKey(actor.publicKey);
+			if (publicKey) {
+				pubKeysMap.set(actor.id, publicKey);
+			}
 
 			return actor;
 		} catch (e) {
@@ -418,7 +442,11 @@ Actors.assertGroup = async (ids, options = {}) => {
 
 	const bulkSet = categoryObjs.reduce((memo, category) => {
 		const key = `categoryRemote:${category.cid}`;
-		memo.push([key, category], [`${key}:keys`, pubKeysMap.get(category.cid)]);
+		memo.push([key, category]);
+		const publicKey = pubKeysMap.get(category.cid);
+		if (publicKey) {
+			memo.push([`${key}:keys`, publicKey]);
+		}
 		return memo;
 	}, []);
 	if (urlMap.size) {

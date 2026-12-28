@@ -226,7 +226,11 @@ async function onMessage(socket, payload) {
 			callback(null, result);
 		} else {
 			methodToCall(socket, params, (err, result) => {
-				callback(err ? { message: err.message } : null, result);
+				try {
+					callback(err ? { message: err.message } : null, result);
+				} catch (err) {
+					winston.error(`[socket.io] Error in callback for event ${event}: ${err.stack ? err.stack : err.message}`);
+				}
 			});
 		}
 	} catch (err) {

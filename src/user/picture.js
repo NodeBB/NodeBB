@@ -34,7 +34,14 @@ module.exports = function (User) {
 		await User.setUserField(uid, 'cover:position', position);
 	};
 
+	function validateUid(uid) {
+		if (!(parseInt(uid, 10) > 0) || String(parseInt(uid, 10)) !== String(uid)) {
+			throw new Error('[[error:invalid-uid]]');
+		}
+	}
+
 	User.updateCoverPicture = async function (data) {
+		validateUid(data.uid);
 		const picture = {
 			name: 'profileCover',
 			uid: data.uid,
@@ -201,6 +208,7 @@ module.exports = function (User) {
 	}
 
 	User.removeCoverPicture = async function (data) {
+		validateUid(data.uid);
 		await deletePicture(data.uid, 'cover:url');
 		await db.deleteObjectFields(`user:${data.uid}`, ['cover:url', 'cover:position']);
 	};

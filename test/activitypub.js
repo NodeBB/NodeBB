@@ -287,6 +287,42 @@ describe('ActivityPub integration', () => {
 				assert.strictEqual(converted, `adsf <a href="/user/${localSlug}">@${localSlug}</a> asdf`);
 			});
 
+			it('should convert a markdown link pointing to a remote user URL', async () => {
+				const content = `adsf [${uuid1}](${url1}) asdf`;
+				const converted = await activitypub.helpers.remoteAnchorToLocalProfile(content, true);
+				assert.strictEqual(converted, `adsf [${uuid1}](/user/${uuid1}) asdf`);
+			});
+
+			it('should not treat <abbr> as an <a> anchor', async () => {
+				const content = `<abbr href="${url1}">@${uuid1}</abbr>`;
+				const converted = await activitypub.helpers.remoteAnchorToLocalProfile(content);
+				assert.strictEqual(converted, content);
+			});
+
+			it('should return a markdown payload of `[` characters unchanged', async () => {
+				const content = '['.repeat(400000);
+				const converted = await activitypub.helpers.remoteAnchorToLocalProfile(content, true);
+				assert.strictEqual(converted, content);
+			});
+
+			it('should return HTML payloads of unterminated anchor runs unchanged', async () => {
+				const contents = [
+					'<abbr href="x">yyyy'.repeat(2000),
+					'<a href="x">yyyy'.repeat(2000),
+				];
+				const converted = await Promise.all(contents.map(
+					content => activitypub.helpers.remoteAnchorToLocalProfile(content)
+				));
+				assert.deepStrictEqual(converted, contents);
+			});
+
+			it('should skip matches longer than 255 characters', async () => {
+				const mdContent = `[${'y'.repeat(300)}](${url1})`;
+				assert.strictEqual(await activitypub.helpers.remoteAnchorToLocalProfile(mdContent, true), mdContent);
+				const htmlContent = `<a href="${url1}">${'y'.repeat(300)}</a>`;
+				assert.strictEqual(await activitypub.helpers.remoteAnchorToLocalProfile(htmlContent), htmlContent);
+			});
+
 			after(async () => {
 				await Promise.all([
 					db.deleteObjectField('remoteUrl:uid', url1),

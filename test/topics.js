@@ -56,6 +56,41 @@ describe('Topic\'s', () => {
 		};
 	});
 
+	describe('public post last activity', () => {
+		['topic', 'reply'].forEach((type) => {
+			it(`should include current last activity when a hidden user publishes a ${type}`, async () => {
+				const uid = await User.create({ username: `hidden-${type}-activity` });
+				const { topicData } = await topics.post({
+					uid, cid: categoryObj.cid, title: 'Activity test topic', content: 'Activity test content',
+				});
+				await User.setUserFields(uid, { status: 'offline', lastonline: Date.now() - (3 * 86400000) });
+				const beforePost = Date.now();
+				const result = type === 'topic' ?
+					(await topics.post({ uid, cid: categoryObj.cid, title: 'Hidden user topic', content: 'Public topic content' })).postData :
+					await topics.reply({ uid, tid: topicData.tid, content: 'Public reply content' });
+				assert(result.user.lastonline >= beforePost, 'live post data must include the new last activity');
+				const storedTime = await User.getUserField(uid, 'lastonline');
+				assert(storedTime >= beforePost, 'the saved last activity must reflect the public post');
+				assert.strictEqual(result.user.lastonline, storedTime);
+				assert.strictEqual(result.user.status, 'offline');
+				assert.strictEqual(await db.getObjectField(`user:${uid}`, 'status'), 'offline');
+			});
+		});
+
+		it('should preserve hidden activity when scheduling a topic for later', async () => {
+			const uid = await User.create({ username: 'hidden-scheduled-activity' });
+			await groups.join('administrators', uid);
+			const lastonline = Date.now() - (3 * 86400000);
+			await User.setUserFields(uid, { status: 'offline', lastonline });
+			const { postData } = await topics.post({
+				uid, cid: categoryObj.cid, title: 'Scheduled activity test', content: 'Scheduled topic content',
+				timestamp: Date.now() + 3600000,
+			});
+			assert.strictEqual(await User.getUserField(uid, 'lastonline'), lastonline);
+			assert.strictEqual(postData.user.lastonline, lastonline);
+		});
+	});
+
 	describe('.post', () => {
 		it('should fail to create topic with invalid data', async () => {
 			try {
@@ -3066,18 +3101,18 @@ describe('Post queue crosspost bypass', () => {
 		assert.strictEqual((await db.getSortedSetRange('post:queue', 0, -1)).length, 0);
 	});
 
-	it('should still run content validation on the queued path', async () => {
-		const result = await helpers.request('post', '/api/v3/topics', {
-			body: { title: 'Valid title here', cid, content: 'x', crosspostCid: 5 },
-			jar: guestJar,
-		});
-		assert.strictEqual(result.response.statusCode, 400);
-		assert.strictEqual((await db.getSortedSetRange('post:queue', 0, -1)).length, 0);
-	});
-
 	describe('with topics:create granted to guests', () => {
 		beforeEach(() => privileges.categories.give(['groups:topics:create'], cid, 'guests'));
 		afterEach(() => privileges.categories.rescind(['groups:topics:create'], cid, 'guests'));
+
+		it('should still run content validation on the queued path', async () => {
+			const result = await helpers.request('post', '/api/v3/topics', {
+				body: { title: 'Valid title here', cid, content: 'x', crosspostCid: 5 },
+				jar: guestJar,
+			});
+			assert.strictEqual(result.response.statusCode, 400);
+			assert.strictEqual((await db.getSortedSetRange('post:queue', 0, -1)).length, 0);
+		});
 
 		it('should queue a guest topic as a topic and strip crosspostCid', async () => {
 			const result = await helpers.request('post', '/api/v3/topics', {

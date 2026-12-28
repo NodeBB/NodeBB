@@ -43,6 +43,9 @@ Contexts.get = async (uid, id) => {
 		} else if (!context) {
 			activitypub.helpers.log(`[activitypub/context] ${id} contains no context.`);
 			return false;
+		} else if (typeof context !== 'string' || !activitypub.helpers.isUri(context)) {
+			activitypub.helpers.log(`[activitypub/context] ${id} context is not a URI string; refusing.`);
+			return false;
 		}
 
 		// context provided; try to resolve it.
@@ -74,6 +77,11 @@ Contexts.getItems = async (uid, id, options) => {
 		options._traversal = { visited: new Set(), pages: 0 };
 	}
 	const traversal = options._traversal;
+
+	if (!options.object && id && !activitypub.helpers.isUri(id)) {
+		activitypub.helpers.log(`[activitypub/context] Refusing non-URI collection id.`);
+		return false;
+	}
 
 	// Page object instead of id
 	let object;
@@ -176,13 +184,15 @@ async function parseString(uid, item) {
 		const object = await activitypub.get('uid', uid, pid);
 		activitypub.helpers.log(`[activitypub/context] Retrieved ${pid}`);
 
-		// fetched item is cross-origin: ❌
-		if (type !== 'post' && getHostname(item) && getHostname(object.id) !== getHostname(item)) {
-			activitypub.helpers.log(`[activitypub/context(parseString)] Object ${object.id} origin does not match its source ${item}; skipping.`);
+		// fetched item is cross-origin or loopback: ❌
+		const sourceHostname = getHostname(item);
+		if (!sourceHostname || !activitypub.helpers.isUri(object && object.id) ||
+			getHostname(object.id) !== sourceHostname) {
+			activitypub.helpers.log(`[activitypub/context(parseString)] Object ${object && object.id} origin does not match its source ${item}; skipping.`);
 			return null;
 		}
 
-		return parseItem(uid, object, getHostname(item));
+		return parseItem(uid, object, sourceHostname);
 	} catch (e) {
 		// Unresolvable, either temporarily or permanent, ignore for now.
 		activitypub.helpers.log(`[activitypub/context] Cannot retrieve ${pid}`);
@@ -211,7 +221,8 @@ async function parseItem(uid, item, sourceOrigin) {
 	}
 
 	// Inlined (or expanded, via parseString) item is cross origin: ❌
-	if (sourceOrigin && !type && activitypub.helpers.isUri(item.id) && getHostname(item.id) !== sourceOrigin) {
+	const itemHostname = activitypub.helpers.isUri(item.id) ? getHostname(item.id) : null;
+	if (!sourceOrigin || !itemHostname || itemHostname !== sourceOrigin) {
 		activitypub.helpers.log(`[activitypub/context] Skipping item ${item.id}: origin does not match source origin ${sourceOrigin}.`);
 		return null;
 	}

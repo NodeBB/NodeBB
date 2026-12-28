@@ -1048,5 +1048,68 @@ describe('Categories', () => {
 		assert(body.includes('<meta name="title" content="This topic has been merged into &lt;a href&#x3D;&quot;&quot;&gt;foobar&lt;/a&gt;" />'), debug);
 		assert(body.includes('<meta name="description" content="This topic was forked from &lt;a href&#x3D;&quot;&quot;&gt;foobar&lt;/a&gt;" />'), debug);
 	});
+
+	describe('restricted category existence (api/v3)', () => {
+		// Read endpoints must respond identically to a category the caller
+		// cannot access as they do to one that does not exist, so hidden
+		// category ids cannot be enumerated via a 403-vs-404 oracle.
+		let hiddenCid;
+		let publicCid;
+		let fooJar;
+
+		const missingCid = Number.MAX_SAFE_INTEGER;
+
+		before(async () => {
+			hiddenCid = (await Categories.create({
+				name: 'Hidden Category',
+				slug: 'hidden-category-existence',
+			})).cid;
+			publicCid = (await Categories.create({
+				name: 'Public Category',
+				slug: 'public-category-existence',
+			})).cid;
+			for (const group of ['guests', 'registered-users']) {
+				// eslint-disable-next-line no-await-in-loop
+				await privileges.categories.rescind(['groups:find', 'groups:read', 'groups:topics:read'], hiddenCid, group);
+			}
+			await User.create({ username: 'hiddenfoo', password: '12345678' });
+			fooJar = (await helpers.loginUser('hiddenfoo', '12345678')).jar;
+		});
+
+		const probes = [
+			'/api/v3/categories/:cid/count',
+			'/api/v3/categories/:cid/children',
+			'/api/v3/categories/:cid/topics',
+		];
+
+		for (const path of probes) {
+			for (const who of ['guest', 'logged in']) {
+				it(`GET ${path} (${who}) is indistinguishable from a missing category`, async () => {
+					const opts = who === 'logged in' ? { jar: fooJar } : {};
+					const hidden = await helpers.statusCode('get', path.replace(':cid', hiddenCid), opts);
+					const missing = await helpers.statusCode('get', path.replace(':cid', missingCid), opts);
+					assert.strictEqual(hidden, 404, `hidden=${hidden}`);
+					assert.strictEqual(hidden, missing, `hidden=${hidden} missing=${missing}`);
+				});
+			}
+		}
+
+		it('still serves count/topics/children for a readable category', async () => {
+			const statuses = await Promise.all(['count', 'children', 'topics'].map(suffix =>
+				helpers.statusCode('get', `/api/v3/categories/${publicCid}/${suffix}`)));
+			assert.deepStrictEqual(statuses, [200, 200, 200]);
+		});
+
+		it('bare Assert.category (posts) still works: existing hidden cid reaches the handler, missing cid 404s', async () => {
+			// /:cid/posts uses Assert.category with no argument, invoked
+			// directly as a route middleware rather than via a factory call.
+			// The handler filters posts by topics:read, so a hidden cid
+			// returns 200 with an empty list instead of leaking posts.
+			const hidden = await helpers.statusCode('get', `/api/v3/categories/${hiddenCid}/posts`);
+			const missing = await helpers.statusCode('get', `/api/v3/categories/${missingCid}/posts`);
+			assert.strictEqual(hidden, 200, `hidden=${hidden}`);
+			assert.strictEqual(missing, 404, `missing=${missing}`);
+		});
+	});
 });
 

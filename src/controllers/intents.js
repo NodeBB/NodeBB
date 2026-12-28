@@ -15,7 +15,7 @@ Intents.create = async (req, res, next) => {
 		return next();
 	}
 
-	if (!req.uid) {
+	if (!req.loggedIn) {
 		req.session.returnTo = req.originalUrl;
 		return helpers.redirect(res, '/login');
 	}

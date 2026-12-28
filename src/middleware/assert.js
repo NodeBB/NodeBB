@@ -49,13 +49,28 @@ Assert.group = helpers.try(async (req, res, next) => {
 	next();
 });
 
-Assert.category = helpers.try(async (req, res, next) => {
-	if (!await categories.exists(req.params.cid)) {
-		return controllerHelpers.formatApiResponse(404, res, new Error('[[error:no-category]]'));
+Assert.category = function (first, res, next) {
+	// pass in a privilege (in `first`), otherwise expects req
+	const isMiddlewareCall = first && typeof first === 'object' && first.params &&
+		typeof res === 'object' && res !== null && typeof next === 'function';
+
+	const check = async (req, res, next, privilege) => {
+		if (
+			!await categories.exists(req.params.cid) ||
+			(privilege && !await privileges.categories.can(privilege, req.params.cid, req.uid))
+		) {
+			return controllerHelpers.formatApiResponse(404, res, new Error('[[error:no-category]]'));
+		}
+
+		next();
+	};
+
+	if (isMiddlewareCall) {
+		return helpers.try(async (req, res, next) => check(req, res, next, undefined))(first, res, next);
 	}
 
-	next();
-});
+	return helpers.try(async (req, res, next) => check(req, res, next, first));
+};
 
 Assert.topic = helpers.try(async (req, res, next) => {
 	if (!await topics.exists(req.params.tid)) {

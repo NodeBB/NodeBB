@@ -90,11 +90,11 @@ SocketCategories.setWatchState = async function (socket, data) {
 	if (!data || !data.cid || !data.state) {
 		throw new Error('[[error:invalid-data]]');
 	}
+	const cid = Array.isArray(data.cid) ? data.cid.map(cid => String(cid)) : [String(data.cid)];
+	const state = categories.watchStates[data.state];
 
-	data.state = categories.watchStates[data.state];
-
-	await api.categories.setWatchState(socket, data);
-	return data.cid;
+	await api.categories.setWatchState(socket, { cid, state, uid: data.uid });
+	return Array.isArray(data.cid) ? cid : cid[0];
 };
 
 SocketCategories.watch = async function (socket, data) {

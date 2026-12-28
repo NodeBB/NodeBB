@@ -587,7 +587,10 @@ postsAPI.getReplies = async (caller, { pid }) => {
 	]);
 	postData = await topics.addPostData(postData, uid);
 	postData.forEach((postData, index) => posts.modifyPostByPrivilege(postData, postPrivileges[index]));
-	postData = postData.filter((postData, index) => postData && postPrivileges[index].read);
+	postData = postData.filter((postData, index) => {
+		const privs = postPrivileges[index];
+		return postData && privs.read && privs['topics:read'] && !privs.disabled;
+	});
 	postData = await user.blocks.filter(uid, postData);
 
 	return postData;

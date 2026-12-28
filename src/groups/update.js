@@ -165,12 +165,15 @@ module.exports = function (Groups) {
 		if (Groups.isPrivilegeGroup(newName) || isSystemGroupName(newName)) {
 			throw new Error('[[error:invalid-group-name]]');
 		}
-		const currentSlug = slugify(currentName);
-		const newSlug = slugify(newName);
-		if (currentName === newName || currentSlug === newSlug) {
+		if (currentName === newName) {
 			return;
 		}
 		Groups.validateGroupName(newName);
+		const currentSlug = slugify(currentName);
+		const newSlug = slugify(newName);
+		if (currentSlug === newSlug) {
+			return;
+		}
 		const [group, exists] = await Promise.all([
 			Groups.getGroupData(currentName),
 			Groups.existsBySlug(newSlug),

@@ -25,7 +25,7 @@ Crossposts.get = async function (tids, uid) {
 	const allCrossposts = await db.getObjects(allCrosspostIds.map(id => `crosspost:${id}`));
 
 	const allCids = _.uniq(allCrossposts.map(c => c.cid));
-	const allowedCids = uid ? await privileges.categories.filterCids('find', allCids, uid) : allCids;
+	const allowedCids = uid === undefined ? allCids : await privileges.categories.filterCids('find', allCids, uid);
 
 	const categoriesData = await categories.getCategoriesFields(
 		allowedCids, ['cid', 'name', 'icon', 'bgColor', 'color', 'slug']
@@ -38,7 +38,7 @@ Crossposts.get = async function (tids, uid) {
 
 	const allowedCidSet = new Set(allowedCids);
 	const crosspostEntries = allCrosspostIds.map((id, index) => ({ id, crosspost: allCrossposts[index] }))
-		.filter(({ crosspost }) => !uid || allowedCidSet.has(crosspost.cid));
+		.filter(({ crosspost }) => uid === undefined || allowedCidSet.has(crosspost.cid));
 
 	const crosspostMap = crosspostEntries.reduce((map, { id, crosspost }) => {
 		if (id && crosspost) {

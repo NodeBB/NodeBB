@@ -29,7 +29,15 @@ module.exports = function (app, middleware) {
 		}
 		next();
 	}
-	const middlewares = [handle404, middleware.maintenanceMode];
+	const middlewares = [
+		handle404,
+		middleware.applyBlacklist,
+		middleware.authenticateRequest,
+		middleware.redirectToHomeIfBanned,
+		middleware.maintenanceMode,
+		middleware.pluginHooks,
+		routeHelpers.tryRoute(middleware.registrationComplete),
+	];
 	app.get('/topic/:topic_id.rss', middlewares, routeHelpers.tryRoute(generateForTopic));
 	app.get('/category/:category_id.rss', middlewares, routeHelpers.tryRoute(generateForCategory));
 	app.get('/topics.rss', middlewares, routeHelpers.tryRoute(generateForTopics));
@@ -401,6 +409,9 @@ async function generateForUserTopics(req, res, next) {
 	if (!ok) {
 		return;
 	}
+	if (parseInt(authUid, 10) !== parseInt(uid, 10) && !await privileges.global.can('view:users', authUid)) {
+		return next();
+	}
 	let cids = await db.getSortedSetRangeByScore(`uid:${uid}:cids`, 0, -1, 1, '+inf');
 	cids = await privileges.categories.filterCids('topics:read', cids, authUid);
 	const sets = cids.map(c => `cid:${c}:uid:${userData.uid}:tids`);
@@ -413,10 +424,13 @@ async function generateForUserTopics(req, res, next) {
 	}, sets, res, 'timestamp');
 }
 
-async function generateForTag(req, res) {
+async function generateForTag(req, res, next) {
 	const { uid, ok } = await getUidFromToken(req, res);
 	if (!ok) {
 		return;
+	}
+	if (!await privileges.global.can('view:tags', uid)) {
+		return next();
 	}
 	const tag = stripUnicodeControlChars(String(req.params.tag));
 	const page = parseInt(req.query.page, 10) || 1;
@@ -464,6 +478,11 @@ async function getUidFromToken(req, res) {
 
 	const userToken = await db.getObjectField(`user:${queryUid}`, 'rss_token');
 	if (userToken !== token) {
+		await controllerHelpers.notAllowed(req, res);
+		return { uid: authUid, ok: false };
+	}
+
+	if (!await user.bans.canLoginIfBanned(queryUid)) {
 		await controllerHelpers.notAllowed(req, res);
 		return { uid: authUid, ok: false };
 	}

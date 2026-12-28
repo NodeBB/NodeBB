@@ -265,7 +265,7 @@ User.isPrivilegedOrSelf = async function (callerUid, uid) {
 };
 
 async function isSelfOrMethod(callerUid, uid, method) {
-	if (parseInt(callerUid, 10) === parseInt(uid, 10)) {
+	if (String(callerUid) === String(uid)) {
 		return;
 	}
 	const isPass = await method(callerUid);

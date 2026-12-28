@@ -353,7 +353,7 @@ usersAPI.unmute = async function (caller, data) {
 usersAPI.generateToken = async (caller, { uid, description }) => {
 	const api = require('.');
 	await hasAdminPrivilege(caller.uid, 'settings');
-	if (parseInt(uid, 10) !== parseInt(caller.uid, 10)) {
+	if (String(uid) !== String(caller.uid)) {
 		throw new Error('[[error:invalid-uid]]');
 	}
 
@@ -371,7 +371,7 @@ usersAPI.generateToken = async (caller, { uid, description }) => {
 usersAPI.deleteToken = async (caller, { uid, token }) => {
 	const api = require('.');
 	await hasAdminPrivilege(caller.uid, 'settings');
-	if (parseInt(uid, 10) !== parseInt(caller.uid, 10)) {
+	if (String(uid) !== String(caller.uid)) {
 		throw new Error('[[error:invalid-uid]]');
 	}
 
@@ -386,7 +386,7 @@ usersAPI.deleteToken = async (caller, { uid, token }) => {
 
 usersAPI.revokeSession = async (caller, { uid, uuid }) => {
 	// Only admins or global mods (besides the user themselves) can revoke sessions
-	if (parseInt(uid, 10) !== caller.uid && !await user.isAdminOrGlobalMod(caller.uid)) {
+	if (String(uid) !== String(caller.uid) && !await user.isAdminOrGlobalMod(caller.uid)) {
 		throw new Error('[[error:invalid-uid]]');
 	}
 
@@ -414,7 +414,7 @@ usersAPI.invite = async (caller, { emails, groupsToJoin, uid }) => {
 	}
 
 	// For simplicity, this API route is restricted to self-use only. This can change if needed.
-	if (parseInt(caller.uid, 10) !== parseInt(uid, 10)) {
+	if (String(caller.uid) !== String(uid)) {
 		throw new Error('[[error:no-privileges]]');
 	}
 
@@ -454,7 +454,7 @@ usersAPI.invite = async (caller, { emails, groupsToJoin, uid }) => {
 
 usersAPI.getInviteGroups = async (caller, { uid }) => {
 	// For simplicity, this API route is restricted to self-use only. This can change if needed.
-	if (parseInt(uid, 10) !== parseInt(caller.uid, 10)) {
+	if (String(uid) !== String(caller.uid)) {
 		throw new Error('[[error:no-privileges]]');
 	}
 
@@ -463,7 +463,7 @@ usersAPI.getInviteGroups = async (caller, { uid }) => {
 };
 
 usersAPI.addEmail = async (caller, { email, skipConfirmation, uid }) => {
-	const isSelf = parseInt(caller.uid, 10) === parseInt(uid, 10);
+	const isSelf = String(caller.uid) === String(uid);
 	const [canManage, [isAdmin, isTargetAdmin]] = await Promise.all([
 		privileges.admin.can('admin:users', caller.uid),
 		privileges.users.isAdministrator([caller.uid, uid]),
@@ -539,7 +539,7 @@ usersAPI.confirmEmail = async (caller, { uid, email, sessionId }) => {
 
 async function isPrivilegedOrSelfAndPasswordMatch(caller, data) {
 	const { uid } = caller;
-	const isSelf = parseInt(uid, 10) === parseInt(data.uid, 10);
+	const isSelf = String(uid) === String(data.uid);
 	const canEdit = await privileges.users.canEdit(uid, data.uid);
 
 	if (!canEdit) {
@@ -730,7 +730,14 @@ const prepareExport = async ({ uid, type }) => {
 	try {
 		const [extension] = exportMetadata.get(type);
 		const filename = `${uid}_${type}.${extension}`;
-		const stat = await fs.stat(path.join(__dirname, '../../build/export', filename));
+		const [stat, joindate] = await Promise.all([
+			fs.stat(path.join(__dirname, '../../build/export', filename)),
+			user.getUserField(uid, 'joindate'),
+		]);
+		// a file older than the account belongs to a previous owner of this uid
+		if (stat.mtimeMs < joindate) {
+			return false;
+		}
 		return stat;
 	} catch (e) {
 		return false;

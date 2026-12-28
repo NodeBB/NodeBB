@@ -1906,7 +1906,9 @@ describe('restricted post existence', () => {
 		['delete', p => `/api/v3/posts/${p}/state`],
 		['delete', p => `/api/v3/posts/${p}`],
 		['put', p => `/api/v3/posts/${p}/move`, () => ({ body: { tid: publicTid } })],
-		['get', p => `/api/v3/posts/+byIndex/0?tid=${p}`],
+		// The route pattern '/+byIndex' matches a literal slash (the '+'
+		// quantifies the slash), so the matching form is 'byIndex'.
+		['get', p => `/api/v3/posts/byIndex/0?tid=${p}`],
 	];
 
 	for (const [method, path, extra] of probes) {
