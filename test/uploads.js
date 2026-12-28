@@ -380,6 +380,7 @@ describe('Upload Controllers', () => {
 			const filename = `private-gate-${Date.now()}.pdf`;
 			const filePath = path.join(uploadPath, 'files', filename);
 			const publicPath = `${nconf.get('relative_path') || ''}/assets/uploads/files/${filename}`;
+			const directUrl = new URL(publicPath, nconf.get('base_url')).href;
 
 			meta.config.privateUploads = 1;
 			meta.config.privateUploadsExtensions = 'pdf';
@@ -397,7 +398,7 @@ describe('Upload Controllers', () => {
 					hook: 'response:router.page',
 					method: gate,
 				});
-				const { response: gatedResponse } = await request.get(`${nconf.get('url')}${publicPath}`, { jar });
+				const { response: gatedResponse } = await request.get(directUrl, { jar });
 				assert.strictEqual(gatedResponse.statusCode, 403);
 			} finally {
 				plugins.hooks.unregister('private-uploads-gate-test', 'response:router.page', gate);
