@@ -655,24 +655,25 @@ Helpers.rewriteHashtagAnchors = (content, tag) => {
 	});
 };
 
+// Dirty ReDoS guard for remoteAnchorToLocalProfile
+const MAX_ANCHOR_SEGMENT_LENGTH = 255;
+
 Helpers.remoteAnchorToLocalProfile = async (content, isMarkdown = false) => {
+	const cap = MAX_ANCHOR_SEGMENT_LENGTH;
 	let anchorRegex;
 	if (isMarkdown) {
-		anchorRegex = /\[(.*?)\]\((.+?)\)/ig;
+		anchorRegex = new RegExp(`\\[(.{0,${cap}}?)\\]\\((.{1,${cap}}?)\\)`, 'ig');
 	} else {
-		anchorRegex = /<a.*?href=['"](.+?)['"].*?>(.*?)<\/a>/ig;
+		anchorRegex = new RegExp(`<a(?=[\\s/>])[^>]{0,${cap}}?href=(['"])([^'"]{1,${cap}})\\1[^>]{0,${cap}}?>(.{0,${cap}}?)<\\/a>`, 'ig');
 	}
 
 	const anchors = content.matchAll(anchorRegex);
 	const urls = new Set();
 	const matches = [];
 	for (const anchor of anchors) {
-		let match;
-		let url;
-		if (isMarkdown) {
-			[match,, url] = anchor;
-		} else {
-			[match, url] = anchor;
+		const [match,, url] = anchor; // url is group 2 in both patterns
+		if (match.length > MAX_ANCHOR_SEGMENT_LENGTH) {
+			continue; // too long: skip rather than rewrite
 		}
 		matches.push([match, url]);
 		urls.add(url);
