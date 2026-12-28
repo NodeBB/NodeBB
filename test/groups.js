@@ -604,6 +604,27 @@ describe('Groups', () => {
 			}
 		});
 
+		it('should fail to rename a group to an invalid name that has the same slug', async () => {
+			const oldName = 'report-sameslug members';
+			const invalidName = 'report-sameslug:members';
+
+			await Groups.create({ name: oldName, system: 0 });
+			try {
+				await assert.rejects(
+					apiGroups.update(
+						{ uid: adminUid },
+						{ slug: slugify(oldName), name: invalidName }
+					),
+					{ message: '[[error:invalid-group-name]]' }
+				);
+				assert.strictEqual(await Groups.exists(oldName), true);
+				assert.strictEqual(await Groups.exists(invalidName), false);
+			} finally {
+				await Groups.destroy(oldName);
+				await Groups.destroy(invalidName);
+			}
+		});
+
 		it('should fail to rename group to an existing group', (done) => {
 			Groups.create({
 				name: 'group2',
