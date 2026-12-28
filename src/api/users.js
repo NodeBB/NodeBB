@@ -730,7 +730,14 @@ const prepareExport = async ({ uid, type }) => {
 	try {
 		const [extension] = exportMetadata.get(type);
 		const filename = `${uid}_${type}.${extension}`;
-		const stat = await fs.stat(path.join(__dirname, '../../build/export', filename));
+		const [stat, joindate] = await Promise.all([
+			fs.stat(path.join(__dirname, '../../build/export', filename)),
+			user.getUserField(uid, 'joindate'),
+		]);
+		// a file older than the account belongs to a previous owner of this uid
+		if (stat.mtimeMs < joindate) {
+			return false;
+		}
 		return stat;
 	} catch (e) {
 		return false;

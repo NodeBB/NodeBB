@@ -1365,6 +1365,14 @@ describe('Controllers', () => {
 				assert(body);
 			});
 
+			it('should not serve an export file that predates the account', async () => {
+				const joindate = await db.getObjectField(`user:${fooUid}`, 'joindate');
+				await db.setObjectField(`user:${fooUid}`, 'joindate', Date.now() + 100000);
+				const { response } = await request.get(`${nconf.get('url')}/api/v3/users/${fooUid}/exports/profile`, { jar: jar });
+				await db.setObjectField(`user:${fooUid}`, 'joindate', joindate);
+				assert.equal(response.statusCode, 404);
+			});
+
 			it('should error if the requested range is not in the file', async () => {
 				const { response, body } = await request.get(`${nconf.get('url')}/api/v3/users/${fooUid}/exports/profile`, {
 					jar: jar,

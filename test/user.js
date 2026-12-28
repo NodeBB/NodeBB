@@ -529,6 +529,18 @@ describe('User', () => {
 			assert.strictEqual(exists, false);
 		});
 
+		it('should delete export files when the account is deleted', async () => {
+			const uid = await User.create({ username: 'exportdelete', password: '123456' });
+			const exportDir = path.join(nconf.get('base_dir'), 'build/export');
+			const files = [`${uid}_profile.json`, `${uid}_posts.csv`, `${uid}_uploads.zip`].map(f => path.join(exportDir, f));
+			await fs.promises.mkdir(exportDir, { recursive: true });
+			await Promise.all(files.map(f => fs.promises.writeFile(f, 'x')));
+
+			await User.deleteAccount(uid);
+
+			assert.deepStrictEqual(await Promise.all(files.map(f => file.exists(f))), [false, false, false]);
+		});
+
 		it('should preserve user uploads when only the account is deleted', async () => {
 			// Uploads belong to the user's content, not the account: posts
 			// survive deleteAccount, so their uploads must survive too.
