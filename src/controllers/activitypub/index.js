@@ -56,7 +56,7 @@ Controller.fetch = async (req, res, next) => {
 			}
 		}
 
-		if (!req.uid) { // Challenge guests with login
+		if (!req.loggedIn) { // Challenge guests (and spiders) with login
 			req.session.returnTo = `/ap?resource=${req.query.resource}`;
 			url = new URL(`login`, nconf.get('url'));
 		} else if (!res.locals.isAPI) { // Force outgoing links page on direct access
