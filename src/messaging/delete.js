@@ -1,6 +1,7 @@
 'use strict';
 
 const db = require('../database');
+const cache = require('../cache');
 const sockets = require('../socket.io');
 const plugins = require('../plugins');
 const activitypub = require('../activitypub');
@@ -54,6 +55,7 @@ module.exports = function (Messaging) {
 			db.incrObjectFieldBy('global', 'messageCount', -totalPurgeCount),
 			db.sortedSetRemoveBulk(bulkRemoveFromParent),
 		]);
+		cache.del(Object.keys(midsPerRoom).map(roomId => `chat:room:${roomId}:mids:count`));
 
 		plugins.hooks.fire('action:messaging.purge', { messages: msgData });
 	};

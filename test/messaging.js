@@ -1287,6 +1287,16 @@ describe('Messaging Library', () => {
 			assert.strictEqual(target.index, body.scrollToIndex - 1);
 		});
 
+		it('should update the cached message count when messages are added and purged', async () => {
+			const initial = await Messaging.getMessageCount(linkRoomId);
+			const mid = await addMessage('first', now);
+			await addMessage('second', now + 1);
+			assert.strictEqual(await Messaging.getMessageCount(linkRoomId), initial + 2);
+
+			await Messaging.purgeMessage(mid);
+			assert.strictEqual(await Messaging.getMessageCount(linkRoomId), initial + 1);
+		});
+
 		it('should not repeat or skip messages when paging if messageCount is out of sync', async () => {
 			const mids = [];
 			for (let i = 0; i < 60; i++) {

@@ -66,7 +66,11 @@ Messaging.getMessages = async (params) => {
 
 // counts the messages in the room instead of relying on the `messageCount` field,
 // message indices have to match the ranks in `chat:room:<roomId>:mids`
-Messaging.getMessageCount = async roomId => await db.sortedSetCard(`chat:room:${roomId}:mids`);
+// cached because counting is expensive in large rooms, cleared when a message is added or purged
+Messaging.getMessageCount = async roomId => await cache.get(
+	`chat:room:${roomId}:mids:count`,
+	() => db.sortedSetCard(`chat:room:${roomId}:mids`)
+);
 
 // number of messages `uid` can page through in the room, see getMessageIds
 Messaging.getVisibleMessageCount = async (roomId, uid) => {
