@@ -12,6 +12,8 @@ const file = require('../file');
 
 module.exports = function (Groups) {
 	const allowedTypes = ['image/png', 'image/jpeg', 'image/bmp'];
+
+	const thumbWidth = 1000;
 	Groups.updateCoverPosition = async function (groupName, position) {
 		if (!groupName) {
 			throw new Error('[[error:invalid-data]]');
@@ -54,7 +56,9 @@ module.exports = function (Groups) {
 			await image.resizeImage({
 				path: tempPath,
 				type: type,
-				width: 358,
+				width: thumbWidth,
+				withoutEnlargement: true,
+				quality: type === 'image/jpeg' ? 85 : undefined,
 			});
 			const thumbFilename = `groupCoverThumb-${data.groupName}-${Date.now()}${path.extname(tempPath)}`;
 			const thumbUploadData = await image.uploadImage(thumbFilename, 'files', {

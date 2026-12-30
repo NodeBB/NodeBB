@@ -42,6 +42,7 @@ image.resizeImage = async function (data) {
 			height: data.height,
 			quality: data.quality,
 			type: data.type,
+			withoutEnlargement: data.withoutEnlargement,
 		});
 	} else {
 		const sharp = requireSharp();
@@ -55,7 +56,9 @@ image.resizeImage = async function (data) {
 		sharpImage.rotate(); // auto-orients based on exif data
 		// don't resize if width/height not changing or not specificied
 		if ((data.width && metadata.width !== data.width) || (data.height && metadata.height !== data.height)) {
-			sharpImage.resize(data.width || null, data.height || null);
+			sharpImage.resize(data.width || null, data.height || null, {
+				withoutEnlargement: !!data.withoutEnlargement,
+			});
 		}
 
 		if (data.quality) {
