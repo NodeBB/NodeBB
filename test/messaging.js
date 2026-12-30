@@ -1313,21 +1313,91 @@ describe('Messaging Library', () => {
 			assert.deepStrictEqual(loaded.filter(mid => mids.includes(mid)), mids);
 		});
 
-		it('should load a pinned message sent before the user joined', async () => {
-			const mids = [];
-			for (let i = 0; i < 60; i++) {
-				// eslint-disable-next-line no-await-in-loop
-				mids.push(await addMessage(`message ${i}`, now - 1000 + i));
-			}
-			await Messaging.pinMessage(mids[1], linkRoomId);
-			await Messaging.addUsersToRoom(ownerUid, [memberUid], linkRoomId);
-			await addMessage('after join', Date.now() + 1000);
+		describe('pinned messages sent before the user joined', () => {
+			const addMessages = async (count, timestamp) => {
+				const mids = [];
+				for (let i = 0; i < count; i++) {
+					// eslint-disable-next-line no-await-in-loop
+					mids.push(await addMessage(`message ${i}`, timestamp + i));
+				}
+				return mids;
+			};
 
-			const body = await followLink(mids[1], memberJar);
-			assert.strictEqual(String(body.scrollToMid), mids[1]);
-			const loaded = body.messages.map(msg => String(msg.messageId));
-			assert(loaded.includes(mids[1]));
-			assert(!loaded.includes(mids[2]));
+			const pinMessages = async (mids) => {
+				for (const mid of mids) {
+					// eslint-disable-next-line no-await-in-loop
+					await Messaging.pinMessage(mid, linkRoomId);
+				}
+			};
+
+			const joinRoom = async (visibleCount) => {
+				await Messaging.addUsersToRoom(ownerUid, [memberUid], linkRoomId);
+				await addMessages(visibleCount, Date.now() + 1000);
+			};
+
+			const getMids = messages => messages.map(msg => String(msg.messageId));
+
+			it('should load the linked message', async () => {
+				const mids = await addMessages(60, now - 1000);
+				await pinMessages([mids[1]]);
+				await joinRoom(1);
+
+				const body = await followLink(mids[1], memberJar);
+				assert.strictEqual(String(body.scrollToMid), mids[1]);
+				const loaded = getMids(body.messages);
+				assert(loaded.includes(mids[1]));
+				assert(!loaded.includes(mids[2]));
+			});
+
+			it('should load the linked message if the user can see more than a page of messages', async () => {
+				const mids = await addMessages(60, now - 1000);
+				await pinMessages([mids[1], mids[5], mids[50]]);
+				await joinRoom(60);
+
+				for (const mid of [mids[1], mids[5], mids[50]]) {
+					// eslint-disable-next-line no-await-in-loop
+					const body = await followLink(mid, memberJar);
+					assert.strictEqual(String(body.scrollToMid), mid);
+					assert(getMids(body.messages).includes(mid));
+				}
+			});
+
+			it('should load the linked message if there is more than a page of pinned messages', async () => {
+				const mids = await addMessages(120, now - 1000);
+				const pinned = mids.slice(0, 60);
+				await pinMessages(pinned);
+				await joinRoom(1);
+
+				for (const mid of [pinned[0], pinned[30], pinned[59]]) {
+					// eslint-disable-next-line no-await-in-loop
+					const body = await followLink(mid, memberJar);
+					assert(getMids(body.messages).includes(mid), `message ${mid} is not loaded`);
+				}
+			});
+
+			it('should not repeat or skip messages when paging from them', async () => {
+				const mids = await addMessages(120, now - 1000);
+				const pinned = mids.slice(0, 60);
+				await pinMessages(pinned);
+				await joinRoom(1);
+
+				const { messages } = await followLink(pinned[59], memberJar);
+				const { messages: older } = await api.chats.listMessages({ uid: memberUid }, {
+					uid: memberUid, roomId: linkRoomId, start: messages[0].index, direction: -1,
+				});
+				const loaded = getMids([...older, ...messages]);
+				assert.deepStrictEqual(loaded.filter(mid => mids.includes(mid)), pinned);
+			});
+
+			it('should not try to scroll to a message the user can not see', async () => {
+				const mids = await addMessages(3, now - 1000);
+				await joinRoom(1);
+
+				const body = await followLink(mids[1], memberJar);
+				assert.strictEqual(body.scrollToMid, null);
+				assert(body.messages.length > 0);
+				assert(!getMids(body.messages).includes(mids[1]));
+			});
 		});
 	});
 

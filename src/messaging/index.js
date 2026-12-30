@@ -72,20 +72,26 @@ Messaging.getMessageCount = async roomId => await cache.get(
 	() => db.sortedSetCard(`chat:room:${roomId}:mids`)
 );
 
-// number of messages `uid` can page through in the room, see getMessageIds
-Messaging.getVisibleMessageCount = async (roomId, uid) => {
-	const [isPublic, userjoinTimestamp] = await Promise.all([
+// position of the message in the list `uid` pages through, starting from the newest message,
+// null if they can't see it. Has to match the order in getMessageIds
+Messaging.getMessageRevIndex = async (mid, roomId, uid) => {
+	const set = `chat:room:${roomId}:mids`;
+	const [isPublic, userjoinTimestamp, timestamp] = await Promise.all([
 		db.getObjectField(`chat:room:${roomId}`, 'public'),
 		db.sortedSetScore(`chat:room:${roomId}:uids`, uid),
+		db.sortedSetScore(set, mid),
 	]);
-	if (parseInt(isPublic, 10) === 1 || !userjoinTimestamp) {
-		return await Messaging.getMessageCount(roomId);
+	// there is no join timestamp if uid isn't in the room, the list isn't limited in that case
+	if (parseInt(isPublic, 10) === 1 || !userjoinTimestamp || timestamp >= userjoinTimestamp) {
+		return await db.sortedSetRevRank(set, mid);
 	}
-	const [visibleCount, preJoinPinned] = await Promise.all([
-		db.sortedSetCount(`chat:room:${roomId}:mids`, userjoinTimestamp, '+inf'),
-		getPreJoinPinnedMids(roomId, userjoinTimestamp),
-	]);
-	return visibleCount + preJoinPinned.length;
+	// pinned messages sent before the user joined come after all the messages sent since
+	const preJoinPinned = await getPreJoinPinnedMids(roomId, userjoinTimestamp);
+	const pinnedIndex = preJoinPinned.indexOf(String(mid));
+	if (pinnedIndex === -1) {
+		return null;
+	}
+	return await db.sortedSetCount(set, userjoinTimestamp, '+inf') + pinnedIndex;
 };
 
 async function getPreJoinPinnedMids(roomId, userjoinTimestamp) {

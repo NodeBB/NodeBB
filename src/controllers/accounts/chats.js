@@ -62,19 +62,16 @@ chatsController.get = async function (req, res, next) {
 	payload.scrollToIndex = null;
 	payload.scrollToMid = null;
 	if (index) {
-		const [msgCount, visibleCount] = await Promise.all([
-			messaging.getMessageCount(req.params.roomid),
-			messaging.getVisibleMessageCount(req.params.roomid, uid),
-		]);
+		const { roomid } = req.params;
+		const msgCount = await messaging.getMessageCount(roomid);
 		payload.scrollToIndex = Math.min(msgCount, Math.max(1, parseInt(index, 10) || 1));
-		if (payload.scrollToIndex > 0) {
-			const rank = payload.scrollToIndex - 1;
-			[payload.scrollToMid = null] = await db.getSortedSetRange(`chat:room:${req.params.roomid}:mids`, rank, rank);
+		const rank = Math.max(0, payload.scrollToIndex - 1);
+		const [mid] = await db.getSortedSetRange(`chat:room:${roomid}:mids`, rank, rank);
+		const revIndex = mid ? await messaging.getMessageRevIndex(mid, roomid, uid) : null;
+		if (revIndex !== null) {
+			payload.scrollToMid = mid;
+			start = Math.max(0, revIndex - 49);
 		}
-		// messages sent before the user joined are not visible to them unless they are pinned,
-		// don't start past the oldest message they can see
-		const revIndex = Math.min(msgCount - payload.scrollToIndex, visibleCount - 1);
-		start = Math.max(0, revIndex - 49);
 	}
 	const room = await messaging.loadRoom(req.uid, {
 		uid: uid,
