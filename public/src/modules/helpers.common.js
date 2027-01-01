@@ -180,20 +180,44 @@ module.exports = function (utils, Benchpress, tx, relative_path) {
 		return `<span class="icon d-inline-flex justify-content-center align-items-center align-middle ${rounded}" style="${generateCategoryBackground(category)} width:${sizeEscaped}; height: ${sizeEscaped}; font-size: ${fontSize}px;">${icon}</span>`;
 	}
 
+	// Category badges take their colours inline, so a near-white badge
+	// (near-white background, dark text) stays white in dark mode.
+	// There is no marker for colours an admin picked on purpose:
+	// created categories get a coloured palette (categories/create.js)
+	// and only the uncategorized category defaults to #eee/#333
+	// (categories/data.js), so this is a heuristic on the colour pair
+	// itself. Near-white/dark pairs -- including an explicit #fff/#000
+	// -- get a dark-mode counterpart via light-dark(); every other
+	// pair is left exactly as set. The plain declarations come first
+	// as a fallback for browsers without light-dark().
+	const lightBadgeBackgrounds = ['#fff', '#ffffff', '#eee', '#eeeeee', '#ddd', '#dddddd', '#f8f9fa'];
+	const lightBadgeColors = ['#000', '#000000', '#333', '#333333', '#212529'];
+	function categoryBadgeStyle(category) {
+		const bgColor = escape(category.bgColor);
+		const color = escape(category.color);
+		const isNearWhitePair = lightBadgeBackgrounds.includes(String(category.bgColor).trim().toLowerCase()) &&
+			lightBadgeColors.includes(String(category.color).trim().toLowerCase());
+		if (!isNearWhitePair) {
+			return `color: ${color};background-color: ${bgColor};border-color: ${bgColor}!important;`;
+		}
+		return `color: ${color};background-color: ${bgColor};border-color: ${bgColor}!important;` +
+			`color: light-dark(${color}, var(--bs-body-color));` +
+			`background-color: light-dark(${bgColor}, var(--bs-tertiary-bg));` +
+			`border-color: light-dark(${bgColor}, var(--bs-tertiary-bg))!important;`;
+	}
+
 	function buildCategoryLabel(category, tag = 'a', className = '') {
 		if (!category) {
 			return '';
 		}
 		className = className ? escape(className) : '';
 		const icon = category.icon ? escape(category.icon) : '';
-		const bgColor = escape(category.bgColor);
-		const color = escape(category.color);
 		if (!['a', 'span'].includes(tag)) {
 			tag = 'span';
 		}
 		const href = tag === 'a' ? `href="${relative_path}/category/${escape(category.slug)}"` : '';
 		const categoryName = stripTags(_tx.call(this, String(category.name)));
-		return `<${tag} component="topic/category" ${href} class="badge px-1 text-truncate text-decoration-none ${className}" style="color: ${color};background-color: ${bgColor};border-color: ${bgColor}!important; max-width: 70vw;">
+		return `<${tag} component="topic/category" ${href} class="badge px-1 text-truncate text-decoration-none ${className}" style="${categoryBadgeStyle(category)} max-width: 70vw;">
 			${icon && icon !== 'fa-nbb-none' ? `<i class="fa fa-fw ${icon}"></i>` : ''}
 			${categoryName}
 		</${tag}>`;
