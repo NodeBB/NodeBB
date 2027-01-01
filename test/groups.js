@@ -526,6 +526,13 @@ describe('Groups', () => {
 			);
 		});
 
+		it('should update a system group when its unchanged name is sent', async () => {
+			await Groups.update('administrators', { name: 'administrators', userTitle: 'admin' });
+			const groupObj = await Groups.get('administrators', {});
+			assert.strictEqual(groupObj.name, 'administrators');
+			assert.strictEqual(groupObj.userTitle, 'admin');
+		});
+
 		it('should fail to rename a system group with a case-only change', async () => {
 			await assert.rejects(
 				Groups.update('administrators', { name: 'Administrators' }),
