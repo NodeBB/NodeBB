@@ -159,14 +159,14 @@ module.exports = function (Groups) {
 	}
 
 	async function checkNameChange(currentName, newName) {
+		if (currentName === newName) {
+			return;
+		}
 		if (isSystemGroupName(currentName)) {
 			throw new Error('[[error:not-allowed-to-rename-system-group]]');
 		}
 		if (Groups.isPrivilegeGroup(newName) || isSystemGroupName(newName)) {
 			throw new Error('[[error:invalid-group-name]]');
-		}
-		if (currentName === newName) {
-			return;
 		}
 		Groups.validateGroupName(newName);
 		const currentSlug = slugify(currentName);

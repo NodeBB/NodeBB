@@ -519,6 +519,20 @@ describe('Groups', () => {
 			assert.strictEqual(navItems[0].route, '/categories');
 		});
 
+		it('should update system group settings when the name is unchanged', async () => {
+			const original = await Groups.getGroupFields('administrators', ['userTitle', 'hidden']);
+			const group = await apiGroups.update({ uid: adminUid }, {
+				slug: 'administrators',
+				name: 'administrators',
+				userTitle: 'Forum staff',
+				hidden: !original.hidden,
+			});
+			await Groups.update('administrators', { ...original });
+
+			assert.strictEqual(group.userTitle, 'Forum staff');
+			assert.strictEqual(group.hidden, original.hidden ? 0 : 1);
+		});
+
 		it('should fail if system groups is being renamed', async () => {
 			await assert.rejects(
 				Groups.update('administrators', { name: 'administrators_fail' }),
