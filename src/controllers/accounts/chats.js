@@ -60,10 +60,18 @@ chatsController.get = async function (req, res, next) {
 	const { index } = req.params;
 	let start = 0;
 	payload.scrollToIndex = null;
+	payload.scrollToMid = null;
 	if (index) {
-		const msgCount = await db.getObjectField(`chat:room:${req.params.roomid}`, 'messageCount');
-		start = Math.max(0, parseInt(msgCount, 10) - index - 49);
-		payload.scrollToIndex = Math.min(msgCount, Math.max(0, parseInt(index, 10) || 1));
+		const { roomid } = req.params;
+		const msgCount = await messaging.getMessageCount(roomid);
+		payload.scrollToIndex = Math.min(msgCount, Math.max(1, parseInt(index, 10) || 1));
+		const rank = Math.max(0, payload.scrollToIndex - 1);
+		const [mid] = await db.getSortedSetRange(`chat:room:${roomid}:mids`, rank, rank);
+		const revIndex = mid ? await messaging.getMessageRevIndex(mid, roomid, uid) : null;
+		if (revIndex !== null) {
+			payload.scrollToMid = mid;
+			start = Math.max(0, revIndex - 49);
+		}
 	}
 	const room = await messaging.loadRoom(req.uid, {
 		uid: uid,
