@@ -180,20 +180,24 @@ module.exports = function (utils, Benchpress, tx, relative_path) {
 		return `<span class="icon d-inline-flex justify-content-center align-items-center align-middle ${rounded}" style="${generateCategoryBackground(category)} width:${sizeEscaped}; height: ${sizeEscaped}; font-size: ${fontSize}px;">${icon}</span>`;
 	}
 
-	// Categories created with the default light colours (near-white
-	// background, dark text) keep those colours in dark mode, so the
-	// badge stays white on a dark page. Give that pair a dark-mode
-	// counterpart with light-dark(); colours an admin picked on
-	// purpose are left exactly as they are. The plain declarations
-	// come first as a fallback for browsers without light-dark().
+	// Category badges take their colours inline, so a near-white badge
+	// (near-white background, dark text) stays white in dark mode.
+	// There is no marker for colours an admin picked on purpose:
+	// created categories get a coloured palette (categories/create.js)
+	// and only the uncategorized category defaults to #eee/#333
+	// (categories/data.js), so this is a heuristic on the colour pair
+	// itself. Near-white/dark pairs -- including an explicit #fff/#000
+	// -- get a dark-mode counterpart via light-dark(); every other
+	// pair is left exactly as set. The plain declarations come first
+	// as a fallback for browsers without light-dark().
 	const lightBadgeBackgrounds = ['#fff', '#ffffff', '#eee', '#eeeeee', '#ddd', '#dddddd', '#f8f9fa'];
 	const lightBadgeColors = ['#000', '#000000', '#333', '#333333', '#212529'];
 	function categoryBadgeStyle(category) {
 		const bgColor = escape(category.bgColor);
 		const color = escape(category.color);
-		const isDefaultLight = lightBadgeBackgrounds.includes(String(category.bgColor).toLowerCase()) &&
-			lightBadgeColors.includes(String(category.color).toLowerCase());
-		if (!isDefaultLight) {
+		const isNearWhitePair = lightBadgeBackgrounds.includes(String(category.bgColor).trim().toLowerCase()) &&
+			lightBadgeColors.includes(String(category.color).trim().toLowerCase());
+		if (!isNearWhitePair) {
 			return `color: ${color};background-color: ${bgColor};border-color: ${bgColor}!important;`;
 		}
 		return `color: ${color};background-color: ${bgColor};border-color: ${bgColor}!important;` +
