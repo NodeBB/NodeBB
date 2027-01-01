@@ -125,6 +125,26 @@ describe('helpers', () => {
 		done();
 	});
 
+	it('should adapt default light category colours to dark mode', (done) => {
+		const label = helpers.buildCategoryLabel({
+			bgColor: '#eee',
+			color: '#333',
+			name: 'Category 1',
+			slug: 'category-1',
+		}, 'a', '');
+		assert(label.includes('background-color: light-dark(#eee, var(--bs-tertiary-bg));'));
+		assert(label.includes('color: light-dark(#333, var(--bs-body-color));'));
+		// Colours picked on purpose are not rewritten.
+		const custom = helpers.buildCategoryLabel({
+			bgColor: '#ff0000',
+			color: '#ffffff',
+			name: 'Category 1',
+			slug: 'category-1',
+		}, 'a', '');
+		assert(!custom.includes('light-dark'));
+		done();
+	});
+
 	it('should return empty string if category is falsy', (done) => {
 		assert.equal(helpers.buildCategoryIcon(null), '');
 		assert.equal(helpers.buildCategoryLabel(null), '');
