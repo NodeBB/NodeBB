@@ -74,7 +74,7 @@
         "csrf-sync": "4.2.1",
         "csv-parse": "7.0.3",
         "daemon": "1.1.0",
-        "diff": "9.0.0",
+        "diff": "10.0.1",
         "esbuild": "0.28.2",
         "express": "4.22.3",
         "express-session": "1.19.0",
