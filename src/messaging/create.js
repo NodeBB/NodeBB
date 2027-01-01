@@ -5,6 +5,7 @@ const _ = require('lodash');
 const meta = require('../meta');
 const plugins = require('../plugins');
 const db = require('../database');
+const cache = require('../cache');
 const user = require('../user');
 const utils = require('../utils');
 const tx = require('../translator');
@@ -140,6 +141,7 @@ module.exports = function (Messaging) {
 
 	Messaging.addMessageToRoom = async (roomId, mid, timestamp) => {
 		await db.sortedSetAdd(`chat:room:${roomId}:mids`, timestamp, mid);
+		cache.del(`chat:room:${roomId}:mids:count`);
 		await db.incrObjectField(`chat:room:${roomId}`, 'messageCount');
 	};
 };

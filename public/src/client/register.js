@@ -135,14 +135,19 @@ define('forum/register', [
 		} else if (username.length > maximumUsernameLength) {
 			showError(usernameInput, username_notify, '[[error:username-too-long]]');
 		} else {
-			Promise.allSettled([
-				api.head(`/users/bySlug/${userslug}`, {}),
-				api.head(`/groups/${username}`, {}),
-			]).then((results) => {
-				if (results.every(obj => obj.status === 'rejected')) {
-					showSuccess(usernameInput, username_notify, successIcon);
-				} else {
+			// Use the callback form so a rejected availability check does not trigger
+			// the global 401 re-authentication modal for guests.
+			const exists = route => new Promise((resolve) => {
+				api.head(route, {}, err => resolve(!err));
+			});
+			Promise.all([
+				exists(`/users/bySlug/${userslug}`),
+				exists(`/groups/${username}`),
+			]).then(([userExists, groupExists]) => {
+				if (userExists || groupExists) {
 					showError(usernameInput, username_notify, '[[error:username-taken]]');
+				} else {
+					showSuccess(usernameInput, username_notify, successIcon);
 				}
 
 				callback();

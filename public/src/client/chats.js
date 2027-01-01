@@ -76,9 +76,11 @@ define('forum/chats', [
 
 		const chatContentEl = chatMainWrapper.find('[component="chat/message/content"]');
 		messages.wrapImagesInLinks(chatContentEl);
-		if (ajaxify.data.scrollToIndex) {
+		const scrollToEl = ajaxify.data.scrollToMid ?
+			chatContentEl.find(`[component="chat/message"][data-mid="${ajaxify.data.scrollToMid}"]`) :
+			$();
+		if (scrollToEl.length) {
 			messages.toggleScrollUpAlert(chatContentEl);
-			const scrollToEl = chatContentEl.find(`[data-index="${ajaxify.data.scrollToIndex - 1}"]`);
 			messages.scrollToMessageAfterImageLoad(chatContentEl, scrollToEl);
 		} else {
 			messages.scrollToBottomAfterImageLoad(chatContentEl);
